@@ -1,0 +1,97 @@
+@testable import GrandGear
+import GrandGearSim
+import XCTest
+
+final class RaceLogicTests: XCTestCase {
+    private func goldenFinish(_ id: String) throws -> Double {
+        guard let races = try Json.parse(try SharedData.text("sim/golden/races.json")).object?["races"]?.array,
+              let race = races.first(where: { $0.object?["id"]?.string == id })?.object else {
+            throw SimError("golden: \(id) is missing")
+        }
+        return try double(race["result"]?.object?["timeFinish"], "\(id) timeFinish")
+    }
+
+    private func heldGasFinish(frames: [Double]) throws -> Double? {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let runner = try RaceRunner(car: data.car, distanceM: Sim.halfMileM, autoShift: true, suspension: data.suspension)
+        var frame = 0
+        while !runner.race.finished {
+            runner.advance(delta: frames[frame % frames.count], gas: true)
+            frame += 1
+        }
+        return runner.race.result().timeFinish
+    }
+
+    func testHeldGasRunOnTheScreenLoopMatchesTheGoldenRace() throws {
+        let golden = try goldenFinish("kaze_sx2.half.auto_suspension")
+        XCTAssertEqual(try heldGasFinish(frames: [1.0 / 60.0])?.bitPattern, golden.bitPattern)
+        XCTAssertEqual(try heldGasFinish(frames: [1.0 / 60.0, 0.031, 0.004, 0.25])?.bitPattern, golden.bitPattern)
+    }
+
+    func testRaceDoesNotMoveUntilGasIsPressed() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let runner = try RaceRunner(car: data.car, distanceM: Sim.halfMileM, autoShift: true, suspension: data.suspension)
+        runner.advance(delta: 1, gas: false)
+        XCTAssertFalse(runner.started)
+        XCTAssertEqual(runner.race.time, 0)
+    }
+
+    func testTextsParseFormatAndFallBack() {
+        let english = Texts.parse("# note\nrun={0}: {1}\ntime = {0} s\nonly_english=YES\n")
+        let texts = Texts(language: "ru", table: Texts.parse("time={0} с\n"), fallback: english)
+        XCTAssertEqual(texts.format("run", "Kaze SX-2", "HALF MILE"), "Kaze SX-2: HALF MILE")
+        XCTAssertEqual(texts.format("time", texts.number(22.3207)), "22,32 с")
+        XCTAssertEqual(texts.get("only_english"), "YES")
+        XCTAssertEqual(texts.get("absent"), "absent")
+        XCTAssertEqual(Texts.language(preferred: ["ru-RU", "en-US"]), "ru")
+        XCTAssertEqual(Texts.language(preferred: ["de-DE"]), "en")
+    }
+
+    func testRaceScreenTextsExistInBothLanguages() throws {
+        let keys = [
+            "grand_gear_race_button_gas", "grand_gear_race_button_up", "grand_gear_race_button_down", "grand_gear_race_button_auto",
+            "grand_gear_race_button_retry", "grand_gear_race_hud_kmh", "grand_gear_race_hud_mph", "grand_gear_race_hud_distance",
+            "grand_gear_race_hud_time", "grand_gear_race_hint_start", "grand_gear_race_result_title", "grand_gear_race_result_eighth",
+            "grand_gear_race_result_quarter", "grand_gear_race_result_speed", "grand_gear_race_result_max_rpm", "grand_gear_race_result_knock",
+            "grand_gear_race_cluster_rpm_unit", "grand_gear_race_cluster_speed_unit", "grand_gear_race_hud_distance_label",
+            "grand_gear_race_hud_time_label", "grand_gear_race_result_run", "grand_gear_menu_button_half_mile",
+        ]
+        let english = try GameData.load(preferredLanguages: ["en"]).texts
+        let russian = try GameData.load(preferredLanguages: ["ru"]).texts
+        for key in keys {
+            XCTAssertNotEqual(english.get(key), key)
+            XCTAssertNotEqual(russian.get(key), key)
+        }
+        XCTAssertNotEqual(english.get("grand_gear_race_button_gas"), russian.get("grand_gear_race_button_gas"))
+    }
+
+    func testGaugeScalesFollowTheCar() throws {
+        let car = try GameData.load(preferredLanguages: ["en"]).car
+        XCTAssertEqual(Gauges.tachMaxRpm(redlineRpm: car.engine.redlineRpm), 8000)
+        XCTAssertEqual(Gauges.tachMaxRpm(redlineRpm: 8000), 9000)
+        XCTAssertEqual(Gauges.speedMaxKmh(topSpeedKmh: Gauges.topSpeedKmh(car)), 280)
+        XCTAssertEqual(Gauges.speedMaxKmh(topSpeedKmh: 180), 240)
+        XCTAssertEqual(Gauges.speedMaxKmh(topSpeedKmh: 370), 400)
+        XCTAssertEqual(Gauges.angle(value: 4000, max: 8000, zeroDeg: 220, sweepDeg: 260), 90)
+    }
+
+    func testShiftLampsStepUpToTheShiftLight() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let light = data.car.shiftLightRpm
+        XCTAssertEqual(data.shiftLights.shown(car: data.car, rpm: 3000, seconds: 0), 0)
+        XCTAssertEqual(data.shiftLights.shown(car: data.car, rpm: light - 1, seconds: 0), 2)
+        XCTAssertEqual(data.shiftLights.shown(car: data.car, rpm: light, seconds: 0), 3)
+    }
+
+    func testEngineMixCrossfadesBetweenBands() {
+        var mix = EngineMix(redlineRpm: 7200)
+        mix.at(rpm: mix.natives[0])
+        XCTAssertEqual(mix.weights, [1, 0, 0])
+        mix.at(rpm: 7200)
+        XCTAssertEqual(mix.weights, [0, 0, 1])
+        XCTAssertEqual(mix.pitches[2], 1.85, accuracy: 1e-9)
+        mix.at(rpm: (mix.natives[0] * mix.natives[1]).squareRoot())
+        XCTAssertEqual(mix.weights[0], mix.weights[1], accuracy: 1e-9)
+        XCTAssertEqual(mix.weights[0] * mix.weights[0] + mix.weights[1] * mix.weights[1], 1, accuracy: 1e-9)
+    }
+}

@@ -1,0 +1,302 @@
+import GrandGearSim
+import SpriteKit
+
+struct FrameStats {
+    private static let longFrameS = 1.5 / 60.0
+
+    private(set) var count = 0
+    private(set) var total = 0.0
+    private(set) var worst = 0.0
+    private(set) var long = 0
+
+    mutating func add(_ delta: Double) {
+        guard delta > 0 else { return }
+        count += 1
+        total += delta
+        worst = Swift.max(worst, delta)
+        if delta > FrameStats.longFrameS { long += 1 }
+    }
+
+    var summary: String {
+        count == 0 ? "" : String(format: "fps %.1f, worst %.1f ms", locale: Locale(identifier: "en_US_POSIX"), Double(count) / total, worst * 1000) + ", long \(long)/\(count)"
+    }
+}
+
+final class RaceScene: SKScene {
+    static let viewH: CGFloat = 720
+    private static let ppm: CGFloat = 20
+    private static let roadTop: CGFloat = 330
+    private static let roadBottom: CGFloat = 230
+    private static let carScale: CGFloat = 0.7
+    private static let carSink: CGFloat = 14
+    private static let carScreenX: CGFloat = 360
+    private static let clusterX: CGFloat = 24
+    private static let clusterY: CGFloat = 458
+    private static let infoX: CGFloat = 604
+    private static let infoW: CGFloat = 380
+    private static let barY: CGFloat = 594
+    private static let barH: CGFloat = 12
+    private static let hintTop: CGFloat = 430
+    private static let edge: CGFloat = 24
+    private static let minProgress = 0.03
+
+    weak var game: RaceGame?
+    private let data: GameData
+    private let distanceM = Sim.halfMileM
+    private var runner: RaceRunner
+    private let stage = SKNode()
+    private let road = SKNode()
+    private let hud = SKNode()
+    private let ground = SKSpriteNode(color: Theme.panel, size: .zero)
+    private let lane = SKSpriteNode(color: Theme.track, size: .zero)
+    private let car: CarNode
+    private let cluster: ClusterNode
+    private let distanceLabel: SKLabelNode
+    private let distanceValue: SKLabelNode
+    private let timeLabel: SKLabelNode
+    private let timeValue: SKLabelNode
+    private let pace: SKLabelNode
+    private let hint: SKLabelNode
+    private let bar = SKShapeNode()
+    private var insetLeft: CGFloat = 0
+    private var insetRight: CGFloat = 0
+    private var noseX: CGFloat = RaceScene.carScreenX
+    private var infoRoom: CGFloat = RaceScene.infoW
+    private var lastTime: TimeInterval?
+    private var shownSeconds = 0.0
+    private var shownAccel = 0.0
+    private var soundRpm: Double
+    private var stats = FrameStats()
+    private var distanceKey = Int.min
+    private var timeKey = Int.min
+    private var paceKey = Int.min
+    private var barKey = Int.min
+
+    init(data: GameData, size: CGSize, pixelsPerUnit: CGFloat) throws {
+        self.data = data
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: true, suspension: data.suspension)
+        soundRpm = data.car.engine.idleRpm
+        car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)
+        cluster = ClusterNode(art: data.cluster, car: data.car, texts: data.texts, pixelsPerUnit: pixelsPerUnit)
+        let x = RaceScene.infoX
+        distanceLabel = RaceScene.label(FontName.regular, FontSize.small, Theme.muted, x: x, top: 704)
+        distanceValue = RaceScene.label(FontName.bold, FontSize.title, Theme.text, x: x, top: 672)
+        timeLabel = RaceScene.label(FontName.regular, FontSize.small, Theme.muted, x: x, top: 576)
+        timeValue = RaceScene.label(FontName.bold, FontSize.title, Theme.text, x: x, top: 544)
+        pace = RaceScene.label(FontName.regular, FontSize.small, Theme.muted, x: x, top: 482)
+        hint = RaceScene.label(FontName.bold, FontSize.title, Theme.text, x: 0, top: RaceScene.hintTop)
+        super.init(size: size)
+        scaleMode = .resizeFill
+        anchorPoint = .zero
+        backgroundColor = Theme.bg
+        build()
+        layout()
+        draw()
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    private static func label(_ font: String, _ size: CGFloat, _ color: UIColor, x: CGFloat, top: CGFloat) -> SKLabelNode {
+        let node = SKLabelNode(fontNamed: font)
+        node.fontSize = size
+        node.fontColor = color
+        node.horizontalAlignmentMode = .left
+        node.verticalAlignmentMode = .top
+        node.position = CGPoint(x: x, y: top)
+        return node
+    }
+
+    private func build() {
+        addChild(stage)
+        ground.anchorPoint = .zero
+        lane.anchorPoint = .zero
+        lane.position = CGPoint(x: 0, y: RaceScene.roadBottom)
+        lane.zPosition = 1
+        stage.addChild(ground)
+        stage.addChild(lane)
+        road.zPosition = 2
+        stage.addChild(road)
+        buildRoad()
+        car.setScale(RaceScene.carScale)
+        car.zPosition = 10
+        stage.addChild(car)
+        hud.zPosition = 20
+        stage.addChild(hud)
+
+        cluster.position = CGPoint(x: RaceScene.clusterX, y: RaceScene.clusterY)
+        hud.addChild(cluster)
+        let trackBar = SKShapeNode(rect: CGRect(x: RaceScene.infoX, y: RaceScene.barY, width: RaceScene.infoW, height: RaceScene.barH), cornerRadius: RaceScene.barH / 2)
+        trackBar.fillColor = Theme.track
+        trackBar.strokeColor = .clear
+        hud.addChild(trackBar)
+        bar.fillColor = Theme.accent
+        bar.strokeColor = .clear
+        bar.zPosition = 1
+        hud.addChild(bar)
+        distanceLabel.text = data.texts.get("grand_gear_race_hud_distance_label")
+        timeLabel.text = data.texts.get("grand_gear_race_hud_time_label")
+        for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { hud.addChild(node) }
+        hint.text = data.texts.get("grand_gear_race_hint_start")
+        hint.horizontalAlignmentMode = .center
+        hint.zPosition = 20
+        stage.addChild(hint)
+    }
+
+    private func buildRoad() {
+        let height = RaceScene.roadTop - RaceScene.roadBottom
+        func strip(_ color: UIColor, metres: Double, width: CGFloat) {
+            let node = SKSpriteNode(color: color, size: CGSize(width: width, height: height))
+            node.anchorPoint = .zero
+            node.position = CGPoint(x: CGFloat(metres) * RaceScene.ppm - width / 2, y: RaceScene.roadBottom)
+            road.addChild(node)
+        }
+        var mark = 0
+        while Double(mark * 100) <= distanceM {
+            strip(Theme.muted, metres: Double(mark * 100), width: 4)
+            let number = RaceScene.label(FontName.regular, FontSize.roadMark, Theme.text, x: CGFloat(mark * 100) * RaceScene.ppm + 6, top: RaceScene.roadBottom - 8)
+            number.text = String(mark * 100)
+            road.addChild(number)
+            mark += 1
+        }
+        for metres in [Sim.eighthMileM, Sim.quarterMileM] where metres < distanceM {
+            strip(Theme.accent2, metres: metres, width: 6)
+        }
+        for i in 0..<10 {
+            let square = SKSpriteNode(color: i % 2 == 0 ? Theme.text : Theme.bg, size: CGSize(width: 14, height: 10))
+            square.anchorPoint = .zero
+            square.position = CGPoint(x: CGFloat(distanceM) * RaceScene.ppm, y: RaceScene.roadBottom + CGFloat(i) * 10)
+            road.addChild(square)
+        }
+    }
+
+    func setInsets(left: CGFloat, right: CGFloat) {
+        insetLeft = left
+        insetRight = right
+        layout()
+    }
+
+    override func didChangeSize(_ oldSize: CGSize) {
+        layout()
+    }
+
+    private func layout() {
+        guard size.height > 0, stage.parent != nil else { return }
+        let k = size.height / RaceScene.viewH
+        stage.setScale(k)
+        let visible = size.width / k
+        let left = insetLeft / k
+        ground.size = CGSize(width: visible, height: RaceScene.roadBottom)
+        lane.size = CGSize(width: visible, height: RaceScene.roadTop - RaceScene.roadBottom)
+        noseX = left + RaceScene.carScreenX
+        car.position = CGPoint(x: noseX - CarArt.length * RaceScene.carScale, y: RaceScene.roadTop - RaceScene.carSink)
+        hud.position = CGPoint(x: left, y: 0)
+        let hintFrom = noseX + RaceScene.edge
+        let hintRoom = visible - insetRight / k - RaceScene.edge - hintFrom
+        hint.position = CGPoint(x: hintFrom + hintRoom / 2, y: RaceScene.hintTop)
+        fit(hint, hintRoom)
+        infoRoom = visible - insetRight / k - left - RaceScene.infoX - RaceScene.edge
+        for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { fit(node, infoRoom) }
+        road.position = CGPoint(x: noseX - CGFloat(runner.race.x) * RaceScene.ppm, y: 0)
+    }
+
+    private func fit(_ node: SKLabelNode, _ room: CGFloat) {
+        node.setScale(1)
+        let width = node.frame.width
+        if width > room, room > 0 { node.setScale(room / width) }
+    }
+
+    func resetClock() {
+        lastTime = nil
+        runner.dropLeftover()
+    }
+
+    func restart() throws {
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension)
+        shownAccel = 0
+        soundRpm = data.car.engine.idleRpm
+        stats = FrameStats()
+        lastTime = nil
+        hud.isHidden = false
+        draw()
+    }
+
+    override func update(_ currentTime: TimeInterval) {
+        let delta = lastTime.map { currentTime - $0 } ?? 0
+        lastTime = currentTime
+        guard let game else { return }
+        shownSeconds += delta
+        let race = runner.race
+        let speedBefore = race.speed
+        let timeBefore = race.time
+        let wasFinished = race.finished
+        race.autoShift = game.autoShift
+        if game.pendingShift != 0 {
+            runner.shift(game.pendingShift)
+            game.pendingShift = 0
+        }
+        runner.advance(delta: delta, gas: game.gasHeld)
+        if runner.started, !wasFinished { stats.add(delta) }
+        if runner.started, !game.started { game.markStarted() }
+        let simSeconds = race.time - timeBefore
+        if race.finished || !runner.started {
+            shownAccel = CarSquat.follow(shown: shownAccel, accel: 0, delta: delta)
+        } else if simSeconds > 0 {
+            shownAccel = CarSquat.follow(shown: shownAccel, accel: CarSquat.accel(speedBefore: speedBefore, speedNow: race.speed, simSeconds: simSeconds), delta: delta)
+        }
+        if race.finished, !wasFinished {
+            hud.isHidden = true
+            game.finish(race.result(), frames: stats.summary)
+        }
+        let running = runner.started && !race.finished
+        let gas = running && game.gasHeld
+        soundRpm = race.finished ? EngineRpm.settle(shown: soundRpm, idleRpm: data.car.engine.idleRpm, delta: delta) : race.rpm
+        let limiter = gas && !race.shifting && race.rpm >= data.car.engine.redlineRpm - 1.0
+        game.sound?.update(rpm: soundRpm, throttleTarget: gas ? 1 : 0, delta: delta, limiter: limiter, shifting: running && race.shifting)
+        draw()
+    }
+
+    private func draw() {
+        let race = runner.race
+        let texts = data.texts
+        road.position.x = noseX - CGFloat(race.x) * RaceScene.ppm
+        let turn = (race.x / data.car.body.wheelRadiusM).truncatingRemainder(dividingBy: 2 * Double.pi)
+        car.update(wheelAngle: -CGFloat(turn), pitchDeg: CarSquat.pitch(accelMs2: shownAccel))
+        cluster.update(
+            rpm: race.rpm, speedMs: race.speed, gear: race.gear, shifting: race.shifting,
+            lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds)
+        )
+        hint.isHidden = runner.started
+
+        let metres = Int(race.x.rounded())
+        if metres != distanceKey {
+            distanceKey = metres
+            distanceValue.text = texts.format("grand_gear_race_hud_distance", texts.number(race.x, digits: 0), texts.number(distanceM, digits: 0))
+            fit(distanceValue, infoRoom)
+        }
+        let hundredths = Int((race.time * 100).rounded())
+        if hundredths != timeKey {
+            timeKey = hundredths
+            timeValue.text = texts.format("grand_gear_race_hud_time", texts.number(race.time))
+            fit(timeValue, infoRoom)
+        }
+        let kmh = race.speed * Units.msToKmh
+        let mph = race.speed * Units.msToMph
+        let speedKey = Int(kmh.rounded()) * 1000 + Int(mph.rounded())
+        if speedKey != paceKey {
+            paceKey = speedKey
+            pace.text = texts.format("grand_gear_race_hud_kmh", texts.number(kmh, digits: 0)) + "  " + texts.format("grand_gear_race_hud_mph", texts.number(mph, digits: 0))
+            fit(pace, infoRoom)
+        }
+        let progress = Swift.min(1, Swift.max(RaceScene.minProgress, race.x / distanceM))
+        let width = (RaceScene.infoW * CGFloat(progress)).rounded()
+        if Int(width) != barKey {
+            barKey = Int(width)
+            bar.path = CGPath(
+                roundedRect: CGRect(x: RaceScene.infoX, y: RaceScene.barY, width: Swift.max(width, RaceScene.barH), height: RaceScene.barH),
+                cornerWidth: RaceScene.barH / 2, cornerHeight: RaceScene.barH / 2, transform: nil
+            )
+        }
+    }
+}

@@ -3,13 +3,19 @@ import GrandGearSim
 import XCTest
 
 enum SharedData {
-    static let root: URL = URL(fileURLWithPath: #filePath)
+    private static let checkout: URL = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .appendingPathComponent("shared/grand-gear")
+
+    private static let bundled: URL? = Bundle(for: GoldenRacesTests.self).resourceURL
+        .map { $0.appendingPathComponent("grand-gear") }
+        .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+
+    static let root: URL = bundled ?? checkout
 
     static func text(_ path: String) throws -> String {
         let url = root.appendingPathComponent(path)
