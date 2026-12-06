@@ -140,9 +140,19 @@ extension XCTestCase {
         add(attachment)
     }
 
-    func launch(language: String, locale: String) -> XCUIApplication {
+    func label(_ app: XCUIApplication, _ id: String) -> String {
+        let text = app.staticTexts[id]
+        XCTAssertTrue(text.waitForExistence(timeout: 5), id)
+        return text.label
+    }
+
+    func launch(language: String, locale: String, save: String? = "", clockOffsetMs: Int = 0) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES"]
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES", "-clockOffsetMs", String(clockOffsetMs)]
+        if let save {
+            let escaped = save.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            app.launchArguments += ["-save", "\"\(escaped)\""]
+        }
         app.launch()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["failure"].exists)
