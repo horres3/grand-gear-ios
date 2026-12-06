@@ -26,10 +26,20 @@ final class Wallet: ObservableObject {
                 opSeq = saved.opSeq
             } catch {
                 NSLog("GameSave: the save is set aside: %@", "\(error)")
-                store.set(text, forKey: Wallet.rejectedKey)
+                store.set(text, forKey: Wallet.freeRejectedKey(store))
             }
         }
         economy.tick(time.nowMs())
+    }
+
+    static func freeRejectedKey(_ store: UserDefaults) -> String {
+        var key = rejectedKey
+        var n = 0
+        while store.object(forKey: key) != nil {
+            n += 1
+            key = "\(rejectedKey)-\(n)"
+        }
+        return key
     }
 
     var now: Int64 { time.nowMs() }
