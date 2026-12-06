@@ -100,6 +100,8 @@ final class RaceLogicTests: XCTestCase {
             "grand_gear_menu_stat_mass", "grand_gear_menu_stat_redline", "grand_gear_garage_stats_torque_value",
             "grand_gear_garage_stats_mass_value", "grand_gear_garage_stats_redline_value", "grand_gear_race_button_menu",
             "grand_gear_race_button_leave", "grand_gear_common_button_back",
+            "grand_gear_race_button_view_cockpit", "grand_gear_race_button_view_side", "grand_gear_race_cockpit_oil",
+            "grand_gear_race_cockpit_bar", "grand_gear_dyno_read_gear", "grand_gear_race_hud_kmh_label", "grand_gear_race_hud_mph_label",
         ]
         let english = try GameData.load(preferredLanguages: ["en"]).texts
         let russian = try GameData.load(preferredLanguages: ["ru"]).texts
@@ -108,6 +110,66 @@ final class RaceLogicTests: XCTestCase {
             XCTAssertNotEqual(russian.get(key), key)
         }
         XCTAssertNotEqual(english.get("grand_gear_race_button_gas"), russian.get("grand_gear_race_button_gas"))
+    }
+
+    func testLeverRestsInTheMiddleWhileTheGearChanges() {
+        XCTAssertEqual(GearLever.slot(gearIndex: 0, shifting: true), GearLever.neutral)
+        XCTAssertEqual(GearLever.slot(gearIndex: 4, shifting: true), GearLever.neutral)
+        XCTAssertEqual(GearLever.column(GearLever.neutral), 0)
+        XCTAssertEqual(GearLever.row(GearLever.neutral), 0)
+    }
+
+    func testOddGearsAreUpEvenGearsAreDownAndPairsGoLeftToRight() {
+        XCTAssertEqual((0..<GearLever.slots).map(GearLever.column), [0, -1, -1, 0, 0, 1, 1])
+        XCTAssertEqual((0..<GearLever.slots).map(GearLever.row), [0, 1, -1, 1, -1, 1, -1])
+        for gear in 1...6 { XCTAssertEqual(GearLever.slot(gearIndex: gear - 1, shifting: false), gear) }
+        XCTAssertEqual(GearLever.slot(gearIndex: 9, shifting: false), 6)
+        XCTAssertEqual(GearLever.slot(gearIndex: -3, shifting: false), 1)
+    }
+
+    func testKnobShowsReverseOnFiveSpeedAndSixthOnSixSpeedAndLightsOnlyTheEngagedGear() {
+        let all = Array(0..<GearLever.labels)
+        XCTAssertEqual(all.filter { GearLever.labelShown($0, gearCount: 5) }, [0, 1, 2, 3, 4, GearLever.labelReverse])
+        XCTAssertEqual(all.filter { GearLever.labelShown($0, gearCount: 6) }, [0, 1, 2, 3, 4, GearLever.labelSixth])
+        XCTAssertTrue(all.allSatisfy { !GearLever.labelLit($0, slot: GearLever.neutral) })
+        for gear in 1...5 { XCTAssertEqual(all.filter { GearLever.labelLit($0, slot: gear) }, [gear - 1]) }
+        XCTAssertEqual(all.filter { GearLever.labelLit($0, slot: 6) }, [GearLever.labelSixth])
+    }
+
+    func testCockpitArtIsWholeAndEveryCarFitsTheLever() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let art = data.cockpit
+        XCTAssertEqual(art.cluster.size, CGSize(width: 1500, height: 1000))
+        XCTAssertTrue(art.cluster.back.count > 500 && !art.knob.isEmpty)
+        XCTAssertTrue(art.lever.allSatisfy { $0.count > 10 })
+        XCTAssertTrue(art.labels.allSatisfy { !$0.plain.isEmpty && !$0.lit.isEmpty })
+        XCTAssertTrue(art.knobReach > 10 && art.knobLift > 10)
+        XCTAssertEqual(Set(art.words.map(\.textKey)), Set(CockpitArt.wordTexts.values))
+        for car in data.cars { XCTAssertTrue((5...6).contains(car.config.transmission.gearRatios.count), car.config.id) }
+    }
+
+    func testCockpitKeepsTheDialsAndTheKnobOnScreenAtEveryPhoneWidth() throws {
+        let art = try GameData.load(preferredLanguages: ["en"]).cockpit
+        let knob = Art.bounds(art.knob)
+        for visible in [1280.0, 1386.0, 1560.0] as [CGFloat] {
+            let frame = CabinFrame(visible: visible, art: art.cluster.size)
+            XCTAssertLessThanOrEqual(frame.bottom, 0, "\(visible)")
+            XCTAssertGreaterThanOrEqual(frame.bottom + art.cluster.size.height * frame.k, Board.h, "\(visible)")
+            for dial in [art.cluster.tach, art.cluster.speed] {
+                XCTAssertTrue(frame.shows(artY: dial.centre.y - 80) && frame.shows(artY: dial.centre.y + 80), "\(visible)")
+            }
+            XCTAssertTrue(frame.shows(artY: knob.midY - art.knobLift) && frame.shows(artY: knob.maxY + art.knobLift), "\(visible)")
+        }
+        XCTAssertEqual(CabinFrame(visible: Board.w, art: art.cluster.size).bottom, 0)
+    }
+
+    func testBrokenCockpitArtIsAnError() throws {
+        let assets = try XCTUnwrap(Bundle.main.url(forResource: "assets", withExtension: nil))
+        let whole = try String(contentsOf: assets.appendingPathComponent("race/cockpit.json"), encoding: .utf8)
+        XCTAssertNoThrow(try CockpitArt(json: whole))
+        XCTAssertThrowsError(try CockpitArt(json: "[]"))
+        XCTAssertThrowsError(try CockpitArt(json: whole.replacingOccurrences(of: "\"knobStep\"", with: "\"knobStop\"")))
+        XCTAssertThrowsError(try CockpitArt(json: whole.replacingOccurrences(of: "\"key\":\"oil\"", with: "\"key\":\"fuel\"")))
     }
 
     func testGaugeScalesFollowTheCar() throws {
