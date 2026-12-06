@@ -121,12 +121,13 @@ struct CarArt {
 }
 
 extension CarArt {
-    func draw(in cg: CGContext, fillWells: Bool = true) {
+    func draw(in cg: CGContext, fillWells: Bool = true, wheelAngleDeg: CGFloat = 0) {
         if fillWells { Art.draw(wells, in: cg) }
         for wheelX in [rearX, frontX] {
             cg.saveGState()
             cg.translateBy(x: wheelX, y: wheelY)
             Art.draw(wheel, in: cg)
+            cg.rotate(by: wheelAngleDeg * .pi / 180)
             Art.draw(spin, in: cg)
             cg.restoreGState()
         }

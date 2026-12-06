@@ -83,8 +83,13 @@ struct RootView: View {
         var chosen = data
         chosen.carIndex = carIndex
         do {
-            let game = try TuneGame(car: chosen.factoryCar, cfg: data.tune, texts: data.texts)
-            if case .spent = wallet.spend(carId: game.car.id, partId: part.id) { tune = game }
+            let game = try TuneGame(
+                car: chosen.factoryCar, cfg: data.tune, texts: data.texts, onboarding: TuneEntry.runs(.standard) < data.tune.onboardingRuns
+            )
+            if case .spent = wallet.spend(carId: game.car.id, partId: part.id) {
+                TuneEntry.count(.standard)
+                tune = game
+            }
         } catch {
             failure = "\(error)"
         }
@@ -111,7 +116,7 @@ struct RootView: View {
                     self.dyno = nil
                 }
             } else if let tune {
-                TuneView(game: tune) { closeTune(tune, $0) }
+                TuneView(game: tune, art: data.cars[carIndex].art) { closeTune(tune, $0) }
             } else {
                 switch place {
                 case .menu:

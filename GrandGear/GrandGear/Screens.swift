@@ -89,6 +89,18 @@ struct Sketch {
         ctx.stroke(path, with: .color(color), lineWidth: width * u)
     }
 
+    func ring(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ width: CGFloat, _ fromDeg: CGFloat, _ sweepDeg: CGFloat, _ color: Color) {
+        let count = Swift.max(Int((abs(sweepDeg) / 6).rounded(.up)), 1)
+        var path = Path()
+        path.addLines(
+            (0...count).map { step in
+                let angle = (fromDeg + sweepDeg * CGFloat(step) / CGFloat(count)) * .pi / 180
+                return point(x + cos(angle) * r, y + sin(angle) * r)
+            }
+        )
+        ctx.stroke(path, with: .color(color), lineWidth: width * u)
+    }
+
     func diamond(_ halfW: CGFloat, _ halfH: CGFloat, _ color: Color) {
         polygon([(-halfW, 0), (0, halfH), (halfW, 0), (0, -halfH)], color)
     }

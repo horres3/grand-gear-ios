@@ -100,9 +100,19 @@ struct TuneScales {
     func zoneMid(_ zone: Int) -> Double { (zones[zone].lowerBound + zones[zone].upperBound) / 2 / redline }
 }
 
+enum TuneEntry {
+    static let key = "tuneRuns"
+
+    static func runs(_ defaults: UserDefaults) -> Int { Swift.max(defaults.integer(forKey: key), 0) }
+
+    static func count(_ defaults: UserDefaults) { defaults.set(runs(defaults) + 1, forKey: key) }
+}
+
 final class TuneGame: ObservableObject {
     enum Phase {
         case intro
+        case countdown
+        case warmup
         case probe
         case probeDone
         case fail
@@ -120,6 +130,11 @@ final class TuneGame: ObservableObject {
     static let holdDelayS = 0.4
     static let holdRepeatS = 0.07
     static let maxFrameS = 0.1
+    static let markCount = 4
+    static let markDelayS = 0.25
+    static let visualCyclesPerS = 3.0
+    static let wheelDegPerS = 540.0
+    private static let afrKeys = ["grand_gear_tune_afr_lean", "grand_gear_tune_afr_normal", "grand_gear_tune_afr_rich"]
     private static let ratingKeys = [
         "grand_gear_tune_rating_weak", "grand_gear_tune_rating_normal", "grand_gear_tune_rating_good", "grand_gear_tune_rating_excellent",
     ]
@@ -130,10 +145,18 @@ final class TuneGame: ObservableObject {
     let texts: Texts
     let scales: TuneScales
     let probe: ProbeRun
+    let onboarding: Bool
     private let words: DynoWords
     private let pulse: (Int) -> Void
     private var pulses: PulseTimer
-    private(set) var phase = Phase.intro
+    private(set) var phase: Phase
+    private(set) var animT = 0.0
+    private(set) var phaseT = 0.0
+    private(set) var cycle = 0.0
+    private(set) var wheelAngle = 0.0
+    private(set) var visualRpm: Double
+    private(set) var shake = 0.0
+    private(set) var resultT = 0.0
     private(set) var card = 0
     private(set) var frozen = false
     private(set) var leaving = false
@@ -150,13 +173,16 @@ final class TuneGame: ObservableObject {
     private var acc = 0.0
     private var last: Date?
 
-    init(car: CarConfig, cfg: TuneConfig, texts: Texts, pulse: @escaping (Int) -> Void = TuneGame.vibrate) throws {
+    init(car: CarConfig, cfg: TuneConfig, texts: Texts, onboarding: Bool = true, pulse: @escaping (Int) -> Void = TuneGame.vibrate) throws {
         var factory = car
         factory.ecu = .neutral
         self.car = factory
         self.cfg = cfg
         self.texts = texts
         self.pulse = pulse
+        self.onboarding = onboarding
+        phase = onboarding ? .intro : .countdown
+        visualRpm = factory.engine.idleRpm
         words = DynoWords(texts: texts)
         scales = TuneScales(factory, cfg)
         probe = try ProbeRun(factory, cfg)
@@ -175,6 +201,23 @@ final class TuneGame: ObservableObject {
 
     var knocking: Bool { phase == .probe && probe.knocking }
 
+    var live: Bool { phase == .countdown || phase == .warmup || phase == .probe }
+
+    var coached: Bool { onboarding && knocking }
+
+    var quiet: Bool { onboarding && phase == .probe && probe.onsetStep == nil }
+
+    var advanceDeg: Double { phase == .probe ? (probe.ignition - 1.0) * cfg.degPerUnit : 0.0 }
+
+    var shakeOffset: (x: Double, y: Double) { (sin(animT * 61.0) * shake, cos(animT * 47.0) * shake) }
+
+    var countdownText: String { String(Swift.max(Int(Swift.max(Double(cfg.countdownS) - phaseT, 0).rounded(.up)), 1)) }
+
+    var marks: Int {
+        guard let result else { return 0 }
+        return (0..<TuneVisuals.stars(result.rating)).filter { resultT > cfg.countUpS + Double($0 + 1) * TuneGame.markDelayS }.count
+    }
+
     private func one(_ value: Double) -> String {
         texts.number((value * 10).rounded(.toNearestOrAwayFromZero) / 10, digits: 1)
     }
@@ -191,7 +234,7 @@ final class TuneGame: ObservableObject {
         return (texts.get(key + "_title"), texts.get(key + "_a"), texts.get(key + "_b"))
     }
 
-    var rpmText: String { words.whole(probe.rpm) }
+    var rpmText: String { words.whole(visualRpm) }
 
     var liveIgnition: String {
         texts.format("grand_gear_tune_ign_value", degrees(phase == .probe ? probe.ignition : 1.0))
@@ -215,18 +258,28 @@ final class TuneGame: ObservableObject {
 
     func fuelText(_ zone: Int) -> String { one(cfg.afrAtFactory / fuel[zone]) }
 
+    func afrZone(_ zone: Int) -> AfrZone {
+        TuneVisuals.afrZone(cfg.afrAtFactory / fuel[zone], leanAbove: cfg.afrLeanAbove, richBelow: cfg.afrRichBelow)
+    }
+
+    func afrText(_ zone: Int) -> String { texts.get(TuneGame.afrKeys[afrZone(zone).rawValue]) }
+
     func ignitionText(_ zone: Int) -> String { degrees(ignition[zone]) }
 
     func tickTexts(_ top: Double) -> [String] { DynoScales.ticks(top).map(words.whole) }
 
-    var resultRows: (torque: String, power: String, gain: String, rating: String) {
-        guard let result else { return ("", "", "", "") }
-        let gain = result.gain * 100
+    var resultRows: (torque: String, power: String, gain: String, rating: String?) {
+        guard let result else { return ("", "", "", nil) }
+        let torque = TuneVisuals.countUp(resultT, cfg.countUpS, result.peakTorque.value)
+        let power = TuneVisuals.countUp(resultT, cfg.countUpS, result.peakPower.value)
+        let gain = TuneVisuals.countUp(resultT, cfg.countUpS, result.gain * 100)
         return (
-            words.resultTorque(result.peakTorque),
-            words.resultPower(result.peakPower),
+            texts.format("grand_gear_dyno_result_peak_torque_value", words.whole(torque), words.whole(result.peakTorque.rpm)),
+            texts.format(
+                "grand_gear_dyno_result_peak_power_value", words.whole(power), words.whole(power * Dyno.kwToHp), words.whole(result.peakPower.rpm)
+            ),
             (gain > 0 ? "+" : "") + one(gain) + " %",
-            texts.get(TuneGame.ratingKeys[result.rating.rawValue])
+            resultT > cfg.countUpS + TuneGame.markDelayS ? texts.get(TuneGame.ratingKeys[result.rating.rawValue]) : nil
         )
     }
 
@@ -252,8 +305,8 @@ final class TuneGame: ObservableObject {
     func start() {
         change {
             guard phase == .intro else { return }
-            phase = .probe
-            acc = 0
+            phase = .countdown
+            phaseT = 0
         }
     }
 
@@ -305,6 +358,7 @@ final class TuneGame: ObservableObject {
                 run = DynoRun(try TuneCheck.withTune(car, cfg, tune), auto: true)
                 held = nil
                 acc = 0
+                resultT = 0
                 phase = .check
             } catch {
                 problem = "\(error)"
@@ -348,16 +402,40 @@ final class TuneGame: ObservableObject {
 
     func advance(_ passed: Double) {
         let delta = Swift.min(Swift.max(passed, 0), TuneGame.maxFrameS)
-        if frozen || leaving { return }
+        let idle = car.engine.idleRpm
+        objectWillChange.send()
+        animT += delta
+        if frozen || leaving {
+            shake = TuneVisuals.shakeStep(shake, 0.0, delta)
+            return
+        }
+        var knockTarget = 0.0
         switch phase {
+        case .intro, .probeDone, .fail:
+            break
+        case .countdown:
+            phaseT += delta
+            visualRpm = idle
+            if phaseT >= Double(cfg.countdownS) {
+                phase = .warmup
+                phaseT = 0
+            }
+        case .warmup:
+            phaseT += delta
+            visualRpm = idle + (Dyno.startRpm - idle) * Swift.min(1.0, phaseT / Swift.max(0.01, cfg.warmupS))
+            if phaseT >= cfg.warmupS {
+                phase = .probe
+                acc = 0
+            }
         case .probe:
-            objectWillChange.send()
             acc += delta * cfg.probeTimeScale
             while acc >= Sim.dt && !probe.finished {
                 probe.step(rollback: rollbackPending)
                 rollbackPending = false
                 acc -= Sim.dt
             }
+            visualRpm = probe.rpm
+            knockTarget = TuneVisuals.shakeTarget(knocking: probe.knocking, severity: probe.severity)
             if probe.finished {
                 pulses.reset()
                 phase = probe.outcome == .failed ? .fail : .probeDone
@@ -366,33 +444,39 @@ final class TuneGame: ObservableObject {
                 if amplitude > 0 { pulse(amplitude) }
             }
         case .tune:
-            guard let held else { return }
-            holdT += delta
-            guard holdT >= TuneGame.holdDelayS else { return }
-            objectWillChange.send()
-            repeatT += delta
-            while repeatT >= TuneGame.holdRepeatS {
-                nudge(held)
-                repeatT -= TuneGame.holdRepeatS
+            cycle += delta
+            if let held {
+                holdT += delta
+                if holdT >= TuneGame.holdDelayS {
+                    repeatT += delta
+                    while repeatT >= TuneGame.holdRepeatS {
+                        nudge(held)
+                        repeatT -= TuneGame.holdRepeatS
+                    }
+                }
             }
         case .check:
-            guard let run, !run.finished else { return }
-            objectWillChange.send()
+            guard let run else { return }
             acc += delta * Double(cfg.checkSpeedup)
             while acc >= Sim.dt && !run.finished {
                 run.step(throttle: 1.0, shift: 0)
                 acc -= Sim.dt
             }
-        case .intro, .probeDone, .fail:
-            return
+            if run.finished { resultT += delta }
         }
+        if live {
+            let part = visualRpm / car.engine.redlineRpm
+            cycle += part * TuneGame.visualCyclesPerS * delta
+            wheelAngle += part * TuneGame.wheelDegPerS * delta
+        }
+        shake = TuneVisuals.shakeStep(shake, knockTarget, delta)
     }
 
     func setActive(_ active: Bool) {
         paused = !active
         last = nil
         guard !active else { return }
-        if (phase == .probe || (phase == .check && !checked)) && !leaving { frozen = true }
+        if (live || (phase == .check && !checked)) && !leaving { frozen = true }
         held = nil
         pulses.reset()
     }

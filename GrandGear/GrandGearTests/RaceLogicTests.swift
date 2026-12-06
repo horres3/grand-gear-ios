@@ -130,6 +130,8 @@ final class RaceLogicTests: XCTestCase {
             "grand_gear_tune_intro_1_b", "grand_gear_tune_intro_2_title", "grand_gear_tune_intro_2_a", "grand_gear_tune_intro_2_b",
             "grand_gear_tune_intro_3_title", "grand_gear_tune_intro_3_a", "grand_gear_tune_intro_3_b", "grand_gear_tune_leave_title",
             "grand_gear_tune_leave_text", "grand_gear_tune_leave_stay", "grand_gear_tune_leave_go", "grand_gear_dyno_legend_factory",
+            "grand_gear_tune_count_hint", "grand_gear_tune_warmup", "grand_gear_tune_sensor_quiet", "grand_gear_tune_coach_1",
+            "grand_gear_tune_coach_2", "grand_gear_tune_cylinder", "grand_gear_tune_afr_lean", "grand_gear_tune_afr_normal", "grand_gear_tune_afr_rich",
 "grand_gear_race_hud_kmh_label", "grand_gear_race_hud_mph_label",
             "grand_gear_hub_spot_garage", "grand_gear_garage_credits_label", "grand_gear_menu_reward", "grand_gear_menu_full_rewards",
             "grand_gear_menu_of", "grand_gear_common_reward_limit", "grand_gear_race_result_limit", "grand_gear_race_result_reward_label",
