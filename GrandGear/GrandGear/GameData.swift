@@ -1,6 +1,7 @@
 import CoreText
 import Foundation
 import GrandGearSim
+import UIKit
 
 struct GameData {
     static let carId = "kaze_sx2"
@@ -29,6 +30,7 @@ struct GameData {
             let url = assets.appendingPathComponent("fonts/\(font).ttf")
             guard FileManager.default.fileExists(atPath: url.path) else { throw SimError("assets/fonts/\(font).ttf is missing") }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            guard UIFont(name: font, size: 1) != nil else { throw SimError("assets/fonts/\(font).ttf is not a usable font") }
         }
         let language = Texts.language(preferred: preferredLanguages)
         let english = Texts.parse(try text("i18n/strings.properties"))

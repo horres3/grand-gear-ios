@@ -51,8 +51,16 @@ struct ShiftLights {
 
     init(json text: String) throws {
         guard let root = try Json.parse(text).object else { throw SimError("shift lights: the root must be an object") }
-        guard let steps = root["stepsBelow"]?.array?.compactMap(\.number), steps.count == ShiftLights.lamps - 1 else {
+        guard let list = root["stepsBelow"]?.array else { throw SimError("shift lights: stepsBelow is missing") }
+        let steps = try list.map { item -> Double in
+            guard let step = item.number else { throw SimError("shift lights: stepsBelow must hold numbers") }
+            return step
+        }
+        guard steps.count == ShiftLights.lamps - 1 else {
             throw SimError("shift lights: there must be \(ShiftLights.lamps - 1) steps below the shift light")
+        }
+        guard zip(steps, steps.dropFirst()).allSatisfy({ $0 > $1 }), steps[steps.count - 1] > 0, steps[0] < 0.5 else {
+            throw SimError("shift lights: steps must fall towards the shift light")
         }
         guard let above = root["blinkAbove"]?.number, above > 0, above < 0.5 else { throw SimError("shift lights: blinkAbove is missing or out of range") }
         guard let hz = root["blinkHz"]?.number, hz > 0 else { throw SimError("shift lights: blinkHz is missing or not positive") }

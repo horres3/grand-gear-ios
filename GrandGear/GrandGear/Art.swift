@@ -13,13 +13,20 @@ enum Art {
         guard let list = value?.array else { throw SimError("\(what) is missing") }
         return try list.map { item in
             guard let layer = item.object, let hex = layer["c"]?.string else { throw SimError("\(what): a layer has no colour") }
-            let color = UIColor(hex: hex)
+            let color = try Art.color(hex, what)
             if let outline = layer["p"] {
                 return ArtLayer(color: color, polygon: try points(outline, what), line: [], width: 0)
             }
             guard let width = layer["w"]?.number else { throw SimError("\(what): a line layer has no width") }
             return ArtLayer(color: color, polygon: [], line: try points(layer["l"], what), width: CGFloat(width))
         }
+    }
+
+    static func color(_ hex: String, _ what: String) throws -> UIColor {
+        guard hex.count == 6 || hex.count == 8, UInt64(hex, radix: 16) != nil else {
+            throw SimError("\(what): colour \(hex) must be RRGGBB or RRGGBBAA")
+        }
+        return UIColor(hex: hex)
     }
 
     private static func points(_ value: JsonValue?, _ what: String) throws -> [CGPoint] {
@@ -150,7 +157,7 @@ struct ClusterArt {
         }
         func color(_ key: String) throws -> UIColor {
             guard let hex = root[key]?.string else { throw SimError("cluster art: \(key) is missing") }
-            return UIColor(hex: hex)
+            return try Art.color(hex, "cluster art: \(key)")
         }
         func dial(_ key: String) throws -> Dial {
             let d = try part(key)

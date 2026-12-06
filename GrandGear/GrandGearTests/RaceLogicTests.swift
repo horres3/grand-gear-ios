@@ -83,6 +83,24 @@ final class RaceLogicTests: XCTestCase {
         XCTAssertEqual(data.shiftLights.shown(car: data.car, rpm: light, seconds: 0), 3)
     }
 
+    func testBrokenShiftLightsAndColoursAreErrors() {
+        XCTAssertNoThrow(try ShiftLights(json: #"{"stepsBelow":[0.07,0.035],"blinkAbove":0.02,"blinkHz":8}"#))
+        XCTAssertThrowsError(try ShiftLights(json: #"{"stepsBelow":[0.035,0.07],"blinkAbove":0.02,"blinkHz":8}"#))
+        XCTAssertThrowsError(try ShiftLights(json: #"{"stepsBelow":[0.07,"x",0.035],"blinkAbove":0.02,"blinkHz":8}"#))
+        XCTAssertNoThrow(try Art.color("a2eec8", "test"))
+        XCTAssertNoThrow(try Art.color("a2eec880", "test"))
+        XCTAssertThrowsError(try Art.color("a2eec8fg", "test"))
+        XCTAssertThrowsError(try Art.color("fff", "test"))
+    }
+
+    func testSharedTextsNeedNoEscapes() throws {
+        let folder = try XCTUnwrap(Bundle.main.url(forResource: "assets", withExtension: nil)).appendingPathComponent("i18n")
+        for file in ["strings.properties", "strings_ru.properties"] {
+            let text = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(text.contains("\\"), "\(file) has a backslash escape that Texts.parse does not read")
+        }
+    }
+
     func testEngineMixCrossfadesBetweenBands() {
         var mix = EngineMix(redlineRpm: 7200)
         mix.at(rpm: mix.natives[0])

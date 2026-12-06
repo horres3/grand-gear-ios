@@ -61,24 +61,36 @@ struct Plate: View {
     }
 }
 
+struct OnPress: ViewModifier {
+    let change: (Bool) -> Void
+    @GestureState private var pressing = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($pressing) { _, state, _ in state = true })
+            .onChange(of: pressing, perform: change)
+    }
+}
+
 struct Controls: View {
     @ObservedObject var game: RaceGame
     let k: CGFloat
     let bottomInset: CGFloat
-
-    @GestureState private var pressing = false
 
     private var bottom: CGFloat { Swift.max(30 * k, bottomInset) }
 
     private var height: CGFloat { 190 * k - bottom }
 
     private func key(_ textKey: String, primary: Bool = false, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-        }
-        .buttonStyle(.plain)
-        .frame(width: 150 * k, height: height)
-        .accessibilityIdentifier(id)
+        Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .frame(width: 150 * k, height: height)
+            .modifier(OnPress { if $0 { action() } })
+            .accessibilityElement()
+            .accessibilityLabel(game.data.texts.get(textKey))
+            .accessibilityAddTraits(primary ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, action)
+            .accessibilityIdentifier(id)
     }
 
     var body: some View {
@@ -89,9 +101,7 @@ struct Controls: View {
             Spacer(minLength: 0)
             Plate(label: game.data.texts.get("grand_gear_race_button_gas"), primary: game.gasHeld, fontName: FontName.bold, fontSize: FontSize.title, k: k)
                 .frame(width: 360 * k, height: height)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).updating($pressing) { _, state, _ in state = true })
-                .onChange(of: pressing) { game.gasHeld = $0 }
+                .modifier(OnPress { game.gasHeld = $0 })
                 .accessibilityElement()
                 .accessibilityLabel(game.data.texts.get("grand_gear_race_button_gas"))
                 .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)

@@ -1,3 +1,4 @@
+import AVFoundation
 import GrandGearSim
 import SwiftUI
 import UIKit
@@ -6,6 +7,7 @@ final class RaceGame: ObservableObject {
     let data: GameData
     let scene: RaceScene
     private(set) var sound: EngineSound?
+    private var audioWatch: [NSObjectProtocol] = []
     var pendingShift = 0
 
     @Published var gasHeld = false
@@ -27,6 +29,19 @@ final class RaceGame: ObservableObject {
             problem = "\(error)"
         }
         scene.game = self
+        audioWatch = [AVAudioSession.interruptionNotification, .AVAudioEngineConfigurationChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.resumeSound() }
+        }
+    }
+
+    private func resumeSound() {
+        guard let sound, !paused else { return }
+        do {
+            try sound.resume()
+            problem = nil
+        } catch {
+            problem = "\(error)"
+        }
     }
 
     var showsFrames: Bool { UserDefaults.standard.bool(forKey: "frameStats") }
@@ -54,17 +69,13 @@ final class RaceGame: ObservableObject {
     }
 
     func setActive(_ active: Bool) {
+        paused = !active
         if active {
-            do {
-                try sound?.resume()
-            } catch {
-                problem = "\(error)"
-            }
+            resumeSound()
             scene.resetClock()
         } else {
             gasHeld = false
             sound?.pause()
         }
-        paused = !active
     }
 }
