@@ -13,12 +13,17 @@ PRD этапа 1: https://horres3.atlassian.net/wiki/spaces/~5b0051704dd24c57911
 ## Что где лежит
 - `Packages/GrandGearSim` — модель машины и заезда. Чистый Swift: **никаких UIKit, SwiftUI, SpriteKit, системного времени и случайности**. `Foundation` только там, где нужны `exp` и `log`.
 - `shared/grand-gear` — подмодуль git на `horres3/grand-gear`, закреплённый на коммите или теге. Из него берутся данные (`assets/`: JSON машин и баланса, тексты, звуки, шрифты) и эталоны (`sim/golden/races.json`). Файлы в подмодуле не правим: правка идёт в `horres3/grand-gear`, потом подмодуль переводится на новый коммит.
-- Приложение (SwiftUI и SpriteKit) появится в `GrandGear/` следующим PR; его нужно создавать на Mac.
+- `GrandGear/GrandGear.xcodeproj` — приложение. `GrandGear/GrandGear` — код: оболочка на SwiftUI (`RaceView`), сцена на SpriteKit (`RaceScene`), звук мотора (`EngineSound`). Папка `shared/grand-gear/assets` целиком входит в приложение ссылкой на папку: машины, тексты `i18n`, шрифты и вектор читаются из неё, копий в репозитории нет.
+- `AVAudioFile` на iOS не читает Ogg Vorbis (проверено на симуляторе iOS 18.3), поэтому шаг сборки «Convert engine sounds» переводит `assets/sounds/engine/*.ogg` в `engine-sounds/*.caf` системной утилитой `afconvert`. Сами файлы звука остаются только в подмодуле.
+- Тесты проекта: `GrandGearTests` (эталоны и тесты пакета теми же файлами из `Packages/GrandGearSim/Tests` плюс логика экрана из `GrandGear/GrandGearTests`, запускаются внутри приложения на устройстве) и `GrandGearUITests` (полный заезд на русском и английском, время на экране против эталона, снимки экрана, замер кадров).
+- Команда подписи в репозиторий не попадает: создай `GrandGear/Config/Local.xcconfig` со строкой `DEVELOPMENT_TEAM = <ID команды>` (файл в `.gitignore`). Если идентификатор `com.grandgear.gg.dev` занят другой командой Apple, добавь туда же `LOCAL_BUNDLE_SUFFIX = .<суффикс>`: он дописывается только к отладочному идентификатору на этом Mac, в репозитории идентификатор остаётся прежним.
 
 ## Команды
 - После клонирования: `git submodule update --init`
 - Тесты модели: `swift test --package-path Packages/GrandGearSim`
 - Те же тесты с оптимизацией: `swift test -c release --package-path Packages/GrandGearSim`
+- Эталоны и логика экрана на iPhone: `xcodebuild test -project GrandGear/GrandGear.xcodeproj -scheme GrandGear -destination 'id=<UDID>' -allowProvisioningUpdates -only-testing:GrandGearTests`
+- Проход экрана заезда на iPhone со снимками: то же с `-only-testing:GrandGearUITests -resultBundlePath <путь>.xcresult`; снимки достаёт `xcrun xcresulttool export attachments --path <путь>.xcresult --output-path <папка>`
 
 ## Модель и эталоны
 - Образец поведения — модель `sim` на Kotlin в `horres3/grand-gear` (она же будет работать на сервере). Модель Swift — её точная копия. Совпадение доказывают эталоны, а не чтение кода: `GoldenRacesTests` проигрывает заезды из `sim/golden/races.json` и сравнивает каждое число бит в бит.
