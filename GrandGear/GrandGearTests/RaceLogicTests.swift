@@ -11,9 +11,10 @@ final class RaceLogicTests: XCTestCase {
         return try double(race["result"]?.object?["timeFinish"], "\(id) timeFinish")
     }
 
-    private func heldGasFinish(frames: [Double]) throws -> Double? {
-        let data = try GameData.load(preferredLanguages: ["en"])
-        let runner = try RaceRunner(car: data.car, distanceM: Sim.halfMileM, autoShift: true, suspension: data.suspension)
+    private func heldGasFinish(frames: [Double], carIndex: Int = 0, distanceM: Double = Sim.halfMileM) throws -> Double? {
+        var data = try GameData.load(preferredLanguages: ["en"])
+        data.carIndex = carIndex
+        let runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: true, suspension: data.suspension)
         var frame = 0
         while !runner.race.finished {
             runner.advance(delta: frames[frame % frames.count], gas: true)
@@ -26,6 +27,45 @@ final class RaceLogicTests: XCTestCase {
         let golden = try goldenFinish("kaze_sx2.half.auto_suspension")
         XCTAssertEqual(try heldGasFinish(frames: [1.0 / 60.0])?.bitPattern, golden.bitPattern)
         XCTAssertEqual(try heldGasFinish(frames: [1.0 / 60.0, 0.031, 0.004, 0.25])?.bitPattern, golden.bitPattern)
+    }
+
+    func testEveryMenuChoiceRunsItsGoldenRace() throws {
+        for (index, id) in GameData.carIds.enumerated() {
+            for (name, distanceM) in [("half", Sim.halfMileM), ("mile", Sim.mileM)] {
+                let golden = try goldenFinish("\(id).\(name).auto_suspension")
+                XCTAssertEqual(try heldGasFinish(frames: [1.0 / 60.0], carIndex: index, distanceM: distanceM)?.bitPattern, golden.bitPattern, "\(id) \(name)")
+            }
+        }
+    }
+
+    func testMenuCardShowsTheNumbersOfTheChosenCar() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        XCTAssertEqual(data.cars.map(\.config.id), GameData.carIds)
+        let cards = data.cars.indices.map { MenuCard(data: data, index: $0) }
+        let kaze = data.cars[0].config
+        XCTAssertEqual(cards[0].name, "Kaze SX-2")
+        XCTAssertEqual(cards[0].specs, "\(Int(kaze.body.massKg)) kg  RWD  \(kaze.transmission.gearRatios.count) gears")
+        XCTAssertEqual(cards[0].values, ["\(Int(data.cars[0].peakTorqueNm.rounded())) Nm", "\(Int(kaze.body.massKg)) kg", "\(Int(kaze.engine.redlineRpm)) rpm"])
+        XCTAssertEqual(data.cars[0].peakTorqueNm, 352, accuracy: 1)
+        for stat in 0..<3 {
+            let shares = cards.map { $0.shares[stat] }
+            XCTAssertEqual(shares.max(), 1)
+            XCTAssertTrue(shares.allSatisfy { $0 >= MenuCard.minShare && $0 <= 1 })
+        }
+        XCTAssertTrue(MenuCard(data: data, index: 3).specs.contains("AWD"))
+        XCTAssertEqual(MenuCard.metres(data.texts, Sim.halfMileM), "805 m")
+        XCTAssertEqual(MenuCard.metres(data.texts, Sim.mileM), "1609 m")
+    }
+
+    func testPluralFormsFollowTheLanguage() throws {
+        XCTAssertEqual([1, 2, 5, 11, 12, 21, 22, 25].map { Texts.pluralForm(language: "ru", $0) }, ["one", "few", "many", "many", "many", "one", "few", "many"])
+        XCTAssertEqual([0, 1, 2, 11].map { Texts.pluralForm(language: "en", $0) }, ["other", "one", "other", "other"])
+        let russian = try GameData.load(preferredLanguages: ["ru"]).texts
+        XCTAssertEqual(russian.plural("grand_gear_menu_car_gears", 5), "5 передач")
+        XCTAssertEqual(russian.plural("grand_gear_menu_car_gears", 4), "4 передачи")
+        let english = try GameData.load(preferredLanguages: ["en"]).texts
+        XCTAssertEqual(english.plural("grand_gear_menu_car_gears", 6), "6 gears")
+        XCTAssertEqual(english.plural("grand_gear_menu_car_gears", 1), "1 gear")
     }
 
     func testRaceDoesNotMoveUntilGasIsPressed() throws {
@@ -55,6 +95,11 @@ final class RaceLogicTests: XCTestCase {
             "grand_gear_race_result_quarter", "grand_gear_race_result_speed", "grand_gear_race_result_max_rpm", "grand_gear_race_result_knock",
             "grand_gear_race_cluster_rpm_unit", "grand_gear_race_cluster_speed_unit", "grand_gear_race_hud_distance_label",
             "grand_gear_race_hud_time_label", "grand_gear_race_result_run", "grand_gear_menu_button_half_mile",
+            "grand_gear_menu_button_mile", "grand_gear_menu_button_start", "grand_gear_menu_title", "grand_gear_menu_section_car",
+            "grand_gear_menu_section_distance", "grand_gear_menu_distance_m", "grand_gear_menu_car_specs", "grand_gear_menu_stat_torque",
+            "grand_gear_menu_stat_mass", "grand_gear_menu_stat_redline", "grand_gear_garage_stats_torque_value",
+            "grand_gear_garage_stats_mass_value", "grand_gear_garage_stats_redline_value", "grand_gear_race_button_menu",
+            "grand_gear_race_button_leave", "grand_gear_common_button_back",
         ]
         let english = try GameData.load(preferredLanguages: ["en"]).texts
         let russian = try GameData.load(preferredLanguages: ["ru"]).texts

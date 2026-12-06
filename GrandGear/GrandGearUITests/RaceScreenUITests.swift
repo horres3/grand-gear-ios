@@ -1,20 +1,19 @@
 import XCTest
 
 final class RaceScreenUITests: XCTestCase {
-    private static let goldenId = "kaze_sx2.half.auto_suspension"
     private static let midRaceS = 8.0
-    private static let holdS = 30.0
+    private static let holdMarginS = 4.0
     private static let minFps = 58.0
 
     override func setUp() {
         continueAfterFailure = false
     }
 
-    private func goldenSeconds() throws -> Double {
+    private func goldenSeconds(_ id: String) throws -> Double {
         let url = try XCTUnwrap(Bundle(for: RaceScreenUITests.self).url(forResource: "races", withExtension: "json"))
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let races = try XCTUnwrap(root["races"] as? [[String: Any]])
-        let race = try XCTUnwrap(races.first { $0["id"] as? String == RaceScreenUITests.goldenId })
+        let race = try XCTUnwrap(races.first { $0["id"] as? String == id })
         let hex = try XCTUnwrap((race["result"] as? [String: Any])?["timeFinish"] as? String)
         return Double(bitPattern: try XCTUnwrap(UInt64(hex, radix: 16)))
     }
@@ -26,13 +25,27 @@ final class RaceScreenUITests: XCTestCase {
         add(attachment)
     }
 
-    private func drive(language: String, locale: String, timeFormat: String) throws {
+    private func launch(language: String, locale: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES"]
         app.launch()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["failure"].exists)
+        return app
+    }
+
+    private func drive(language: String, locale: String, timeFormat: String, carSteps: Int, carName: String, mile: Bool, goldenId: String) throws {
+        let golden = try goldenSeconds(goldenId)
+        let app = launch(language: language, locale: locale)
+        for _ in 0..<carSteps { app.buttons["carNext"].tap() }
+        if mile { app.buttons["distanceMile"].tap() }
+        XCTAssertEqual(app.staticTexts["carName"].label, carName)
+        XCTAssertTrue(app.buttons[mile ? "distanceMile" : "distanceHalf"].isSelected)
+        keep(XCUIScreen.main.screenshot(), "\(language)-0-menu")
+        app.buttons["start"].tap()
+
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["failure"].exists)
         XCTAssertFalse(app.staticTexts["problem"].exists, app.staticTexts["problem"].label)
         keep(XCUIScreen.main.screenshot(), "\(language)-1-start")
 
@@ -44,13 +57,13 @@ final class RaceScreenUITests: XCTestCase {
                 midRace.fulfill()
             }
         }
-        gas.press(forDuration: RaceScreenUITests.holdS)
+        gas.press(forDuration: golden + RaceScreenUITests.holdMarginS)
         wait(for: [midRace], timeout: 5)
 
         let time = app.staticTexts["resultTime"]
         XCTAssertTrue(time.waitForExistence(timeout: 5))
         keep(XCUIScreen.main.screenshot(), "\(language)-3-result")
-        let seconds = String(format: "%.2f", locale: Locale(identifier: language), try goldenSeconds())
+        let seconds = String(format: "%.2f", locale: Locale(identifier: language), golden)
         XCTAssertEqual(time.label, String(format: timeFormat, seconds))
         XCTAssertFalse(app.staticTexts["knock"].exists)
 
@@ -67,13 +80,33 @@ final class RaceScreenUITests: XCTestCase {
 
         app.buttons["retry"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 5))
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["carName"].label, carName)
     }
 
-    func testEnglishRunShowsTheGoldenTime() throws {
-        try drive(language: "en", locale: "en_US", timeFormat: "%@ s")
+    func testEnglishHalfMileOnKazeShowsTheGoldenTime() throws {
+        try drive(language: "en", locale: "en_US", timeFormat: "%@ s", carSteps: 0, carName: "Kaze SX-2", mile: false, goldenId: "kaze_sx2.half.auto_suspension")
     }
 
-    func testRussianRunShowsTheGoldenTime() throws {
-        try drive(language: "ru", locale: "ru_RU", timeFormat: "%@ с")
+    func testRussianMileOnHorizonShowsTheGoldenTime() throws {
+        try drive(language: "ru", locale: "ru_RU", timeFormat: "%@ с", carSteps: 3, carName: "Horizon GT-X", mile: true, goldenId: "horizon_gtx.mile.auto_suspension")
+    }
+
+    func testLeavingARunningRaceAsksOnce() throws {
+        let app = launch(language: "en", locale: "en_US")
+        app.buttons["carPrev"].tap()
+        XCTAssertEqual(app.staticTexts["carName"].label, "Vanguard V8")
+        app.buttons["start"].tap()
+        let gas = app.buttons["gas"]
+        XCTAssertTrue(gas.waitForExistence(timeout: 10))
+        gas.press(forDuration: 1.5)
+        let back = app.buttons["back"]
+        back.tap()
+        XCTAssertTrue(back.isSelected)
+        XCTAssertFalse(app.buttons["start"].exists)
+        keep(XCUIScreen.main.screenshot(), "en-4-leave")
+        back.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 }
