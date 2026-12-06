@@ -38,8 +38,12 @@ struct DynoScales {
     let speedMax: Double
     let forceMax: Double
     let gearCurves: [[(speed: Double, force: Double)]]
+    let factory: [(rpm: Double, torque: Double, power: Double)]
 
     init(_ car: CarConfig) {
+        var stock = car
+        stock.ecu = .neutral
+        let flashed = car.ecu != .neutral
         let idle = car.engine.idleRpm
         let redline = car.engine.redlineRpm
         let gears = car.transmission.gearRatios.count
@@ -47,11 +51,15 @@ struct DynoScales {
         let speedTop = DynoScales.niceCeil(Dyno.speedKmh(car, gear: gears - 1, rpm: redline), 50)
         let forceTop = DynoScales.niceCeil(Dyno.forceN(car, gear: 0, rpm: torque.rpm) / 1000 * 1.05, 1)
         axisRpm = redline
-        torqueMax = DynoScales.niceCeil(torque.value * 1.1, 50)
-        powerMax = DynoScales.niceCeil(Dyno.peakPower(car).value * 1.1, 50)
+        torqueMax = DynoScales.niceCeil(Swift.max(torque.value, flashed ? Dyno.peakTorque(stock).value : 0) * 1.1, 50)
+        powerMax = DynoScales.niceCeil(Swift.max(Dyno.peakPower(car).value, flashed ? Dyno.peakPower(stock).value : 0) * 1.1, 50)
         speedMax = speedTop
         forceMax = forceTop
         let samples = Int((redline - idle) / DynoScales.stepRpm) + 1
+        factory = !flashed ? [] : (0..<samples).map { index in
+            let rpm = Swift.min(idle + Double(index) * DynoScales.stepRpm, redline)
+            return (rpm, Dyno.torqueNm(stock, rpm: rpm), Dyno.powerKw(stock, rpm: rpm))
+        }
         gearCurves = (0..<gears).map { gear in
             (0..<samples).map { index in
                 let rpm = Swift.min(idle + Double(index) * DynoScales.stepRpm, redline)
