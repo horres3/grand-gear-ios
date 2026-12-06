@@ -43,7 +43,7 @@ final class GarageUITests: XCTestCase {
         XCTAssertEqual(label(app, "stock0"), "В наличии: 0")
 
         app.buttons["buy0"].tap()
-        app.buttons["buyConfirm"].doubleTap()
+        app.buttons["buyConfirm"].tap()
         keep(XCUIScreen.main.screenshot(), "ru-garage-4-bought")
         XCTAssertEqual(label(app, "balance"), "250")
         XCTAssertEqual(label(app, "stock0"), "В наличии: 1")
