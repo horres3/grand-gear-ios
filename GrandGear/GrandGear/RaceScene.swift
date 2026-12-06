@@ -42,7 +42,7 @@ final class RaceScene: SKScene {
 
     weak var game: RaceGame?
     private let data: GameData
-    private let distanceM = Sim.halfMileM
+    private let distanceM: Double
     private var runner: RaceRunner
     private let stage = SKNode()
     private let road = SKNode()
@@ -72,8 +72,9 @@ final class RaceScene: SKScene {
     private var paceKey = Int.min
     private var barKey = Int.min
 
-    init(data: GameData, size: CGSize, pixelsPerUnit: CGFloat) throws {
+    init(data: GameData, distanceM: Double, size: CGSize, pixelsPerUnit: CGFloat) throws {
         self.data = data
+        self.distanceM = distanceM
         runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: true, suspension: data.suspension)
         soundRpm = data.car.engine.idleRpm
         car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)

@@ -4,8 +4,12 @@ import SwiftUI
 import UIKit
 
 final class RaceGame: ObservableObject {
+    private static let keysGraceS = 0.35
+
     let data: GameData
+    let distanceM: Double
     let scene: RaceScene
+    private let openedAt = Date()
     private(set) var sound: EngineSound?
     private var audioWatch: [NSObjectProtocol] = []
     var pendingShift = 0
@@ -18,11 +22,12 @@ final class RaceGame: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
 
-    init(data: GameData) throws {
+    init(data: GameData, distanceM: Double) throws {
         self.data = data
+        self.distanceM = distanceM
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
-        scene = try RaceScene(data: data, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
+        scene = try RaceScene(data: data, distanceM: distanceM, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
         do {
             sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
         } catch {
@@ -32,6 +37,20 @@ final class RaceGame: ObservableObject {
         audioWatch = [AVAudioSession.interruptionNotification, .AVAudioEngineConfigurationChange].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.resumeSound() }
         }
+    }
+
+    deinit {
+        audioWatch.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    var keysArmed: Bool { Date().timeIntervalSince(openedAt) >= RaceGame.keysGraceS }
+
+    var raceInProgress: Bool { started && result == nil }
+
+    func close() {
+        gasHeld = false
+        paused = true
+        sound?.pause()
     }
 
     private func resumeSound() {
