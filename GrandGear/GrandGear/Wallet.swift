@@ -1,21 +1,40 @@
 import Foundation
 import GrandGearSim
 
+struct RacePay {
+    let reward: Int
+    let box: BoxGrant
+}
+
 final class Wallet: ObservableObject {
-    private static let dayS = 86_400.0
+    static let saveKey = "save"
+    static let rejectedKey = "saveRejected"
 
     let economy: Economy
+    let time: GameTime
+    private let store: UserDefaults
     private var opSeq = 0
 
-    init(config: EconomyConfig) {
-        economy = Economy(config)
+    init(config: EconomyConfig, time: GameTime, store: UserDefaults, seed: Int64) {
+        self.time = time
+        self.store = store
+        economy = Economy(config, seed: seed)
+        if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
+            do {
+                let saved = try GameSave.decode(text)
+                try economy.restore(saved.economy)
+                opSeq = saved.opSeq
+            } catch {
+                NSLog("GameSave: the save is set aside: %@", "\(error)")
+                store.set(text, forKey: Wallet.rejectedKey)
+            }
+        }
+        economy.tick(time.nowMs())
     }
 
-    static func day(_ now: Date) -> Int64 {
-        Int64((now.timeIntervalSince1970 / dayS).rounded(.down))
-    }
+    var now: Int64 { time.nowMs() }
 
-    var today: Int64 { Wallet.day(Date()) }
+    var today: Int64 { Days.index(now) }
 
     var balance: Int { economy.balance }
 
@@ -28,14 +47,58 @@ final class Wallet: ObservableObject {
         return "\(kind)-\(opSeq)"
     }
 
-    func buy(_ opId: String, carId: String, partId: String) -> BuyResult {
-        objectWillChange.send()
-        return economy.buy(opId, carId, partId)
+    func save() {
+        do {
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot())), forKey: Wallet.saveKey)
+        } catch {
+            NSLog("GameSave: the save is not written: %@", "\(error)")
+        }
     }
 
-    func payRace() -> Int {
+    func tick() {
         objectWillChange.send()
-        return economy.rewardRace(nextOp("race"), economy.config.freeRaceReward, today)
+        economy.tick(now)
+    }
+
+    private func change<T>(_ operation: (Int64) -> T) -> T {
+        objectWillChange.send()
+        let now = self.now
+        economy.tick(now)
+        let result = operation(now)
+        save()
+        return result
+    }
+
+    func buy(_ opId: String, carId: String, partId: String) -> BuyResult {
+        change { _ in economy.buy(opId, carId, partId) }
+    }
+
+    func finishRace() -> RacePay {
+        change { now in
+            let today = Days.index(now)
+            let box = economy.grantRaceBox(nextOp("race-box"), today, now)
+            return RacePay(reward: economy.rewardRace(nextOp("race"), economy.config.freeRaceReward, today), box: box)
+        }
+    }
+
+    func claimDaily() -> DailyResult {
+        change { now in economy.claimDaily(nextOp("daily"), Days.index(now), now) }
+    }
+
+    func openBox(_ slot: Int) -> BoxOpenResult {
+        change { now in economy.openBox(nextOp("box"), slot, now) }
+    }
+
+    func assemble(_ partId: String) -> AssembleResult {
+        change { _ in economy.assemble(nextOp("assemble"), partId) }
+    }
+
+    func startMerge(_ partId: String, _ tier: PartTier) -> MergeResult {
+        change { now in economy.startMerge(nextOp("merge-start"), partId, tier, now) }
+    }
+
+    func merge(_ partId: String, _ tier: PartTier, _ zone: MergeZone) -> MergeResult {
+        change { now in economy.merge(nextOp("merge"), partId, tier, zone, now) }
     }
 }
 
