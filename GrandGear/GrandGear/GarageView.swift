@@ -178,6 +178,7 @@ struct GarageView: View {
     @Binding var carIndex: Int
     let stock: () -> Void
     let dyno: () -> Void
+    let tune: (PartDef) -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -223,10 +224,14 @@ struct GarageView: View {
         self.offer = nil
     }
 
-    private func showSoon() {
+    private func enter(_ part: PartDef) {
         entry = nil
-        soonShown = true
-        soon += 1
+        if part.slot == "ecu" {
+            tune(part)
+        } else {
+            soonShown = true
+            soon += 1
+        }
     }
 
     private func arrow(_ glyph: String, x: CGFloat, id: String, k: CGFloat, step: Int) -> some View {
@@ -345,7 +350,7 @@ struct GarageView: View {
             .at(x + 30, top - 255, GarageView.dialogW - 60, 40, k: k)
         row("grand_gear_garage_buy_stock", Garage.spending(wallet.economy.count(car.id, part.id)), top: top - 281, big: false, color: Theme.accent, id: "enterStock", k: k)
         Plate(label: enter, primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-            .pressable(id: "enterConfirm", label: enter, selected: true, action: showSoon)
+            .pressable(id: "enterConfirm", label: enter, selected: true) { self.enter(part) }
             .at(x + 260, GarageView.dialogY + 26, 230, 56, k: k)
     }
 

@@ -1,0 +1,399 @@
+import GrandGearSim
+import SwiftUI
+import UIKit
+
+struct KnockHaptics {
+    let spec: HapticsSpec
+
+    private func part(_ severity: Double) -> Double { Swift.min(Swift.max(severity, 0), 1) }
+
+    func intervalMs(_ severity: Double) -> Double {
+        spec.slowestMs + (spec.fastestMs - spec.slowestMs) * part(severity)
+    }
+
+    func amplitude(_ severity: Double) -> Int {
+        Int((Double(spec.minAmplitude) + Double(spec.maxAmplitude - spec.minAmplitude) * part(severity) + 0.5).rounded(.down))
+    }
+}
+
+struct PulseTimer {
+    let haptics: KnockHaptics
+    private var sinceMs = 0.0
+    private var knocking = false
+
+    init(_ haptics: KnockHaptics) {
+        self.haptics = haptics
+    }
+
+    mutating func tick(_ dtMs: Double, _ severity: Double) -> Int {
+        if severity <= 0.0 {
+            knocking = false
+            return 0
+        }
+        if !knocking {
+            knocking = true
+            sinceMs = 0.0
+            return haptics.amplitude(severity)
+        }
+        sinceMs += dtMs
+        if sinceMs < haptics.intervalMs(severity) { return 0 }
+        sinceMs = 0.0
+        return haptics.amplitude(severity)
+    }
+
+    mutating func reset() {
+        knocking = false
+        sinceMs = 0.0
+    }
+}
+
+struct Plot {
+    let panelX: CGFloat
+    let panelY: CGFloat
+    let panelW: CGFloat
+    let panelH: CGFloat
+    let x: CGFloat
+    let y: CGFloat
+    let w: CGFloat
+    let h: CGFloat
+
+    init(_ panelX: CGFloat, _ panelY: CGFloat, _ panelW: CGFloat, _ panelH: CGFloat, left: CGFloat, right: CGFloat, bottom: CGFloat, top: CGFloat) {
+        self.panelX = panelX
+        self.panelY = panelY
+        self.panelW = panelW
+        self.panelH = panelH
+        x = panelX + left
+        y = panelY + bottom
+        w = panelW - left - right
+        h = panelH - bottom - top
+    }
+
+    func sx(_ part: Double) -> CGFloat { x + CGFloat(part) * w }
+
+    func sy(_ part: Double) -> CGFloat { y + CGFloat(part) * h }
+}
+
+struct TuneScales {
+    static let stepRpm = 100.0
+    static let gridLines = 4
+
+    let redline: Double
+    let torqueMax: Double
+    let powerMax: Double
+    let factory: [(rpm: Double, torque: Double, power: Double)]
+    let zones: [ClosedRange<Double>]
+
+    init(_ car: CarConfig, _ cfg: TuneConfig) {
+        let idle = car.engine.idleRpm
+        redline = car.engine.redlineRpm
+        torqueMax = DynoScales.niceCeil(Dyno.peakTorque(car).value * 1.25, 50)
+        powerMax = DynoScales.niceCeil(Dyno.peakPower(car).value * 1.25, 50)
+        factory = (0...Int((redline - idle) / TuneScales.stepRpm)).map { index in
+            let rpm = Swift.min(idle + Double(index) * TuneScales.stepRpm, car.engine.redlineRpm)
+            return (rpm, Dyno.torqueNm(car, rpm: rpm), Dyno.powerKw(car, rpm: rpm))
+        }
+        zones = cfg.zones.indices.map { cfg.zoneRpm(car, $0) }
+    }
+
+    var rpmTicks: Int { Int(redline / 1000) }
+
+    func zoneMid(_ zone: Int) -> Double { (zones[zone].lowerBound + zones[zone].upperBound) / 2 / redline }
+}
+
+final class TuneGame: ObservableObject {
+    enum Phase {
+        case intro
+        case probe
+        case probeDone
+        case fail
+        case tune
+        case check
+    }
+
+    struct Step: Equatable {
+        let zone: Int
+        let fuel: Bool
+        let up: Bool
+    }
+
+    static let cards = 3
+    static let holdDelayS = 0.4
+    static let holdRepeatS = 0.07
+    static let maxFrameS = 0.1
+    private static let ratingKeys = [
+        "grand_gear_tune_rating_weak", "grand_gear_tune_rating_normal", "grand_gear_tune_rating_good", "grand_gear_tune_rating_excellent",
+    ]
+    private static let motor = UIImpactFeedbackGenerator(style: .heavy)
+
+    let car: CarConfig
+    let cfg: TuneConfig
+    let texts: Texts
+    let scales: TuneScales
+    let probe: ProbeRun
+    private let words: DynoWords
+    private let pulse: (Int) -> Void
+    private var pulses: PulseTimer
+    private(set) var phase = Phase.intro
+    private(set) var card = 0
+    private(set) var frozen = false
+    private(set) var leaving = false
+    private(set) var fuel = [1.0, 1.0, 1.0]
+    private(set) var ignition = [1.0, 1.0, 1.0]
+    private(set) var run: DynoRun?
+    private(set) var result: TuneResult?
+    private(set) var problem: String?
+    @Published private(set) var paused = false
+    private var rollbackPending = false
+    private var held: Step?
+    private var holdT = 0.0
+    private var repeatT = 0.0
+    private var acc = 0.0
+    private var last: Date?
+
+    init(car: CarConfig, cfg: TuneConfig, texts: Texts, pulse: @escaping (Int) -> Void = TuneGame.vibrate) throws {
+        var factory = car
+        factory.ecu = .neutral
+        self.car = factory
+        self.cfg = cfg
+        self.texts = texts
+        self.pulse = pulse
+        words = DynoWords(texts: texts)
+        scales = TuneScales(factory, cfg)
+        probe = try ProbeRun(factory, cfg)
+        pulses = PulseTimer(KnockHaptics(spec: cfg.haptics))
+    }
+
+    static func vibrate(_ amplitude: Int) {
+        motor.impactOccurred(intensity: CGFloat(amplitude) / 255)
+    }
+
+    var checked: Bool { phase == .check && run?.finished == true }
+
+    var backShown: Bool { phase != .fail && !checked }
+
+    var covered: Bool { frozen || leaving || phase == .fail || checked }
+
+    var knocking: Bool { phase == .probe && probe.knocking }
+
+    private func one(_ value: Double) -> String {
+        texts.number((value * 10).rounded(.toNearestOrAwayFromZero) / 10, digits: 1)
+    }
+
+    private func degrees(_ k: Double) -> String {
+        let d = (k - 1.0) * cfg.degPerUnit
+        return (d > 0.04 ? "+" : "") + one(d)
+    }
+
+    var counter: String { texts.format("grand_gear_tune_intro_counter", String(card + 1), String(TuneGame.cards)) }
+
+    var cardTexts: (title: String, first: String, second: String) {
+        let key = "grand_gear_tune_intro_\(card + 1)"
+        return (texts.get(key + "_title"), texts.get(key + "_a"), texts.get(key + "_b"))
+    }
+
+    var rpmText: String { words.whole(probe.rpm) }
+
+    var liveIgnition: String {
+        texts.format("grand_gear_tune_ign_value", degrees(phase == .probe ? probe.ignition : 1.0))
+    }
+
+    var probeLines: [String] {
+        if probe.outcome == .noKnock { return [texts.get("grand_gear_tune_probe_none")] }
+        return [
+            texts.format(
+                "grand_gear_tune_probe_press",
+                words.whole(probe.rollbackRpm),
+                (probe.rollbackIgnition > 1.0 ? "+" : "") + one((probe.rollbackIgnition - 1.0) * cfg.degPerUnit)
+            ),
+            texts.get(probe.onsetStep != nil ? "grand_gear_tune_probe_late" : "grand_gear_tune_probe_early"),
+        ]
+    }
+
+    func zoneName(_ zone: Int) -> String {
+        texts.format("grand_gear_tune_zone_range", words.whole(scales.zones[zone].lowerBound), words.whole(scales.zones[zone].upperBound))
+    }
+
+    func fuelText(_ zone: Int) -> String { one(cfg.afrAtFactory / fuel[zone]) }
+
+    func ignitionText(_ zone: Int) -> String { degrees(ignition[zone]) }
+
+    func tickTexts(_ top: Double) -> [String] { DynoScales.ticks(top).map(words.whole) }
+
+    var resultRows: (torque: String, power: String, gain: String, rating: String) {
+        guard let result else { return ("", "", "", "") }
+        let gain = result.gain * 100
+        return (
+            words.resultTorque(result.peakTorque),
+            words.resultPower(result.peakPower),
+            (gain > 0 ? "+" : "") + one(gain) + " %",
+            texts.get(TuneGame.ratingKeys[result.rating.rawValue])
+        )
+    }
+
+    func knock(_ zone: Int) -> Bool { result?.zones[zone].knock == true }
+
+    func marginText(_ zone: Int) -> String {
+        guard let result else { return "" }
+        return knock(zone)
+            ? texts.get("grand_gear_tune_knock")
+            : texts.format("grand_gear_tune_result_margin", one(result.zones[zone].margin * cfg.degPerUnit))
+    }
+
+    private func change(_ apply: () -> Void) {
+        guard !frozen && !leaving else { return }
+        objectWillChange.send()
+        apply()
+    }
+
+    func next() {
+        change { if phase == .intro && card < TuneGame.cards - 1 { card += 1 } }
+    }
+
+    func start() {
+        change {
+            guard phase == .intro else { return }
+            phase = .probe
+            acc = 0
+        }
+    }
+
+    func rollback() {
+        change { if phase == .probe { rollbackPending = true } }
+    }
+
+    func toTune() {
+        change { if phase == .probeDone { phase = .tune } }
+    }
+
+    private func nudge(_ step: Step) {
+        let size = (step.up ? 1.0 : -1.0) * (step.fuel ? cfg.fuelStep : cfg.ignitionStep)
+        let old = step.fuel ? fuel[step.zone] : ignition[step.zone]
+        let value = (Swift.min(Swift.max(old + size, cfg.min), cfg.max) * 10000.0 + 0.5).rounded(.down) / 10000.0
+        if step.fuel { fuel[step.zone] = value } else { ignition[step.zone] = value }
+    }
+
+    func hold(_ step: Step?) {
+        guard let step else {
+            held = nil
+            return
+        }
+        change {
+            guard phase == .tune else { return }
+            held = step
+            holdT = 0
+            repeatT = 0
+            nudge(step)
+        }
+    }
+
+    func reset() {
+        change {
+            guard phase == .tune else { return }
+            fuel = [1.0, 1.0, 1.0]
+            ignition = [1.0, 1.0, 1.0]
+        }
+    }
+
+    private func tune() throws -> Tune { try Tune(fuel: fuel, ignition: ignition) }
+
+    func check() {
+        change {
+            guard phase == .tune else { return }
+            do {
+                let tune = try tune()
+                result = try TuneCheck.check(car, cfg, tune)
+                run = DynoRun(try TuneCheck.withTune(car, cfg, tune), auto: true)
+                held = nil
+                acc = 0
+                phase = .check
+            } catch {
+                problem = "\(error)"
+            }
+        }
+    }
+
+    func maps() -> EcuMaps? {
+        guard checked else { return nil }
+        do {
+            return try cfg.maps(try tune())
+        } catch {
+            problem = "\(error)"
+            return nil
+        }
+    }
+
+    func back() {
+        guard backShown && !frozen else { return }
+        objectWillChange.send()
+        leaving = true
+        held = nil
+        pulses.reset()
+    }
+
+    func stay() {
+        objectWillChange.send()
+        leaving = false
+    }
+
+    func touch() {
+        objectWillChange.send()
+        frozen = false
+    }
+
+    func frame(_ date: Date) {
+        defer { last = date }
+        guard let last, !paused else { return }
+        advance(date.timeIntervalSince(last))
+    }
+
+    func advance(_ passed: Double) {
+        let delta = Swift.min(Swift.max(passed, 0), TuneGame.maxFrameS)
+        if frozen || leaving { return }
+        switch phase {
+        case .probe:
+            objectWillChange.send()
+            acc += delta * cfg.probeTimeScale
+            while acc >= Sim.dt && !probe.finished {
+                probe.step(rollback: rollbackPending)
+                rollbackPending = false
+                acc -= Sim.dt
+            }
+            if probe.finished {
+                pulses.reset()
+                phase = probe.outcome == .failed ? .fail : .probeDone
+            } else {
+                let amplitude = pulses.tick(delta * 1000, probe.severity)
+                if amplitude > 0 { pulse(amplitude) }
+            }
+        case .tune:
+            guard let held else { return }
+            holdT += delta
+            guard holdT >= TuneGame.holdDelayS else { return }
+            objectWillChange.send()
+            repeatT += delta
+            while repeatT >= TuneGame.holdRepeatS {
+                nudge(held)
+                repeatT -= TuneGame.holdRepeatS
+            }
+        case .check:
+            guard let run, !run.finished else { return }
+            objectWillChange.send()
+            acc += delta * Double(cfg.checkSpeedup)
+            while acc >= Sim.dt && !run.finished {
+                run.step(throttle: 1.0, shift: 0)
+                acc -= Sim.dt
+            }
+        case .intro, .probeDone, .fail:
+            return
+        }
+    }
+
+    func setActive(_ active: Bool) {
+        paused = !active
+        last = nil
+        guard !active else { return }
+        if (phase == .probe || (phase == .check && !checked)) && !leaving { frozen = true }
+        held = nil
+        pulses.reset()
+    }
+}

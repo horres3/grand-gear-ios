@@ -17,6 +17,7 @@ enum Theme {
     static let shade2 = UIColor(hex: "2A3D33")
     static let stateEdge = UIColor(hex: "FFD23F")
     static let stateRisk = UIColor(hex: "FF5A3C")
+    static let riskBand = stateRisk.withAlphaComponent(0.28)
     static let shiftLamps = [accent, stateEdge, stateRisk]
     static let sand = UIColor(hex: "D8C48A")
     static let smoke = UIColor(hex: "AEBBB4")

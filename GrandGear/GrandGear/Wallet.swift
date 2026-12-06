@@ -73,6 +73,10 @@ final class Wallet: ObservableObject {
         change { _ in economy.buy(opId, carId, partId) }
     }
 
+    func spend(carId: String, partId: String) -> SpendResult {
+        change { _ in economy.spend(nextOp("spend"), carId, partId) }
+    }
+
     func finishRace() -> RacePay {
         change { now in
             let today = Days.index(now)
