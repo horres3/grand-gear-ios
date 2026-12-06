@@ -66,6 +66,8 @@ struct Controls: View {
     let k: CGFloat
     let bottomInset: CGFloat
 
+    @GestureState private var pressing = false
+
     private var bottom: CGFloat { Swift.max(30 * k, bottomInset) }
 
     private var height: CGFloat { 190 * k - bottom }
@@ -88,14 +90,11 @@ struct Controls: View {
             Plate(label: game.data.texts.get("grand_gear_race_button_gas"), primary: game.gasHeld, fontName: FontName.bold, fontSize: FontSize.title, k: k)
                 .frame(width: 360 * k, height: height)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in if !game.gasHeld { game.gasHeld = true } }
-                        .onEnded { _ in game.gasHeld = false }
-                )
+                .gesture(DragGesture(minimumDistance: 0).updating($pressing) { _, state, _ in state = true })
+                .onChange(of: pressing) { game.gasHeld = $0 }
                 .accessibilityElement()
                 .accessibilityLabel(game.data.texts.get("grand_gear_race_button_gas"))
-                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("gas")
         }
         .padding(.horizontal, 20 * k)
