@@ -15,6 +15,10 @@ public final class SeedRandom {
 
     public func nextInt(bound: Int) throws -> Int {
         try require(bound > 0, "bound must be positive")
-        return Int((UInt64(bitPattern: nextLong()) >> 1) % UInt64(bound))
+        return below(bound)
+    }
+
+    func below(_ bound: Int) -> Int {
+        Int((UInt64(bitPattern: nextLong()) >> 1) % UInt64(bound))
     }
 }
