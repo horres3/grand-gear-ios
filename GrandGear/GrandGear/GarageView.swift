@@ -179,6 +179,7 @@ struct GarageView: View {
     let stock: () -> Void
     let dyno: () -> Void
     let tune: (PartDef) -> Void
+    let flash: (PartDef) -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -224,13 +225,17 @@ struct GarageView: View {
         self.offer = nil
     }
 
-    private func enter(_ part: PartDef) {
+    private var noviceUseful: Bool { (data.flashShare[car.id] ?? 0) < data.flashBar.purpleShare }
+
+    private func enter(_ part: PartDef, master: Bool = true) {
         entry = nil
-        if part.slot == "ecu" {
-            tune(part)
-        } else {
+        if part.slot != "ecu" {
             soonShown = true
             soon += 1
+        } else if master {
+            tune(part)
+        } else {
+            flash(part)
         }
     }
 
@@ -313,7 +318,7 @@ struct GarageView: View {
     }
 
     @ViewBuilder
-    private func dialogHead(_ part: PartDef, k: CGFloat) -> some View {
+    private func dialogHead(_ part: PartDef, levels: Bool = false, k: CGFloat) -> some View {
         let x = GarageView.dialogX
         let y = GarageView.dialogY
         let top = GarageView.dialogTop
@@ -330,12 +335,52 @@ struct GarageView: View {
             .at(x + 30, top - 146, wide, 40, k: k)
         small(texts.get(part.descKey), Theme.muted, k: k).at(x + 30, top - 176, wide, 30, k: k, alignment: .leading)
         Theme.track.color.at(x + 30, top - 184, wide, 2, k: k)
-        Plate(label: texts.get("grand_gear_garage_buy_cancel"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+        Plate(
+            label: texts.get("grand_gear_garage_buy_cancel"), primary: false, fontName: levels ? FontName.regular : FontName.bold,
+            fontSize: levels ? FontSize.small : FontSize.ui, k: k
+        )
             .pressable(id: "buyCancel", label: texts.get("grand_gear_garage_buy_cancel")) {
                 offer = nil
                 entry = nil
             }
-            .at(x + 30, y + 26, 210, 56, k: k)
+            .at(x + (levels ? 150 : 30), y + (levels ? 16 : 26), levels ? 220 : 210, levels ? 48 : 56, k: k)
+    }
+
+    @ViewBuilder
+    private func levelDialog(_ part: PartDef, k: CGFloat) -> some View {
+        let x = GarageView.dialogX
+        let y = GarageView.dialogY
+        let top = GarageView.dialogTop
+        let novice = texts.get("grand_gear_garage_enter_novice")
+        let master = texts.get("grand_gear_garage_enter_master")
+        let useful = noviceUseful
+
+        dialogHead(part, levels: true, k: k)
+        text(texts.get("grand_gear_garage_enter_text"), FontName.bold, FontSize.ui, Theme.accent2, k: k)
+            .accessibilityIdentifier("enterText")
+            .at(x + 30, top - 245, GarageView.dialogW - 60, 40, k: k)
+        row("grand_gear_garage_buy_stock", Garage.spending(wallet.economy.count(car.id, part.id)), top: top - 246, big: false, color: Theme.accent, id: "enterStock", k: k)
+        boardText(
+            useful ? texts.format("grand_gear_garage_enter_limit", DynoWords(texts: texts).whole(data.flashBar.purpleShare * 100)) : texts.get("grand_gear_garage_enter_no_gain"),
+            x + 30, y + 164, 220, .center, useful ? Theme.accent : Theme.muted, id: "enterNoviceNote", k: k
+        )
+        boardText(texts.format("grand_gear_garage_enter_limit", "100"), x + 270, y + 164, 220, .center, Theme.accent, id: "enterMasterNote", k: k)
+        if useful {
+            boardKey(novice, x + 30, y + 76, 220, 60, primary: true, id: "enterNovice", k: k) { enter(part, master: false) }
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 16 * k).fill(Theme.panel.color)
+                text(novice, FontName.bold, FontSize.ui, Theme.muted, k: k)
+            }
+            .accessibilityElement()
+            .accessibilityLabel(novice)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("enterNovice")
+            .at(x + 30, y + 76, 220, 60, k: k)
+        }
+        Plate(label: master, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .pressable(id: "enterMaster", label: master) { enter(part) }
+            .at(x + 270, y + 76, 220, 60, k: k)
     }
 
     @ViewBuilder
@@ -469,7 +514,9 @@ struct GarageView: View {
                     Theme.dim.color.ignoresSafeArea()
                     ZStack {
                         if let offer { dialog(offer, k: k) }
-                        if let entry { enterDialog(entry, k: k) }
+                        if let entry {
+                            if entry.slot == "ecu" { levelDialog(entry, k: k) } else { enterDialog(entry, k: k) }
+                        }
                     }
                         .frame(width: Board.w * k, height: Board.h * k)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

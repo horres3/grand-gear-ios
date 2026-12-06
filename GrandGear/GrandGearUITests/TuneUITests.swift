@@ -11,7 +11,7 @@ final class TuneUITests: XCTestCase {
         app.buttons["buy0"].tap()
         app.buttons["buyConfirm"].tap()
         app.buttons["part0"].tap()
-        app.buttons["enterConfirm"].tap()
+        app.buttons["enterMaster"].tap()
         XCTAssertTrue(app.staticTexts["tuneTitle"].waitForExistence(timeout: 5))
         return app
     }
