@@ -397,7 +397,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.grandgear.gg.dev;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.grandgear.gg.dev$(LOCAL_BUNDLE_SUFFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -426,7 +426,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.grandgear.gg.dev.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.grandgear.gg.dev$(LOCAL_BUNDLE_SUFFIX).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GrandGear.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GrandGear";
 			};
@@ -447,7 +447,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.grandgear.gg.dev.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.grandgear.gg.dev$(LOCAL_BUNDLE_SUFFIX).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = GrandGear;
 			};

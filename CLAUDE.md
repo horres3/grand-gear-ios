@@ -16,7 +16,7 @@ PRD этапа 1: https://horres3.atlassian.net/wiki/spaces/~5b0051704dd24c57911
 - `GrandGear/GrandGear.xcodeproj` — приложение. `GrandGear/GrandGear` — код: оболочка на SwiftUI (`RaceView`), сцена на SpriteKit (`RaceScene`), звук мотора (`EngineSound`). Папка `shared/grand-gear/assets` целиком входит в приложение ссылкой на папку: машины, тексты `i18n`, шрифты и вектор читаются из неё, копий в репозитории нет.
 - iOS 16 и 17 не читают Ogg Vorbis, поэтому шаг сборки «Convert engine sounds» переводит `assets/sounds/engine/*.ogg` в `engine-sounds/*.caf` системной утилитой `afconvert`. Сами файлы звука остаются только в подмодуле.
 - Тесты проекта: `GrandGearTests` (эталоны и тесты пакета теми же файлами из `Packages/GrandGearSim/Tests` плюс логика экрана из `GrandGear/GrandGearTests`, запускаются внутри приложения на устройстве) и `GrandGearUITests` (полный заезд на русском и английском, время на экране против эталона, снимки экрана, замер кадров).
-- Команда подписи в репозиторий не попадает: создай `GrandGear/Config/Local.xcconfig` со строкой `DEVELOPMENT_TEAM = <ID команды>` (файл в `.gitignore`).
+- Команда подписи в репозиторий не попадает: создай `GrandGear/Config/Local.xcconfig` со строкой `DEVELOPMENT_TEAM = <ID команды>` (файл в `.gitignore`). Если идентификатор `com.grandgear.gg.dev` занят другой командой Apple, добавь туда же `LOCAL_BUNDLE_SUFFIX = .<суффикс>`: он дописывается только к отладочному идентификатору на этом Mac, в репозитории идентификатор остаётся прежним.
 
 ## Команды
 - После клонирования: `git submodule update --init`
