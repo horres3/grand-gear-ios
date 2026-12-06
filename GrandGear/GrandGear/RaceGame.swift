@@ -5,6 +5,7 @@ import UIKit
 
 final class RaceGame: ObservableObject {
     private static let keysGraceS = 0.35
+    private static let cockpitKey = "cockpitView"
 
     let data: GameData
     let distanceM: Double
@@ -16,6 +17,12 @@ final class RaceGame: ObservableObject {
 
     @Published var gasHeld = false
     @Published var autoShift = true
+    @Published var cockpitView: Bool {
+        didSet {
+            UserDefaults.standard.set(cockpitView, forKey: RaceGame.cockpitKey)
+            scene.setCabin(cockpitView)
+        }
+    }
     @Published private(set) var started = false
     @Published private(set) var result: RaceResult?
     @Published private(set) var frames = ""
@@ -27,7 +34,9 @@ final class RaceGame: ObservableObject {
         self.distanceM = distanceM
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
-        scene = try RaceScene(data: data, distanceM: distanceM, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
+        let cabin = UserDefaults.standard.bool(forKey: RaceGame.cockpitKey)
+        cockpitView = cabin
+        scene = try RaceScene(data: data, distanceM: distanceM, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
         do {
             sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
         } catch {

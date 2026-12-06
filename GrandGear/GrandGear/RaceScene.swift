@@ -22,6 +22,14 @@ struct FrameStats {
     }
 }
 
+extension SKLabelNode {
+    func fit(_ room: CGFloat) {
+        setScale(1)
+        let width = frame.width
+        if width > room, room > 0 { setScale(room / width) }
+    }
+}
+
 final class RaceScene: SKScene {
     static let viewH: CGFloat = 720
     private static let ppm: CGFloat = 20
@@ -43,6 +51,10 @@ final class RaceScene: SKScene {
     weak var game: RaceGame?
     private let data: GameData
     private let distanceM: Double
+    private let pixelsPerUnit: CGFloat
+    private var cabin: CabinNode?
+    private var cabinOn: Bool
+    private var hudShown = true
     private var runner: RaceRunner
     private let stage = SKNode()
     private let road = SKNode()
@@ -72,9 +84,11 @@ final class RaceScene: SKScene {
     private var paceKey = Int.min
     private var barKey = Int.min
 
-    init(data: GameData, distanceM: Double, size: CGSize, pixelsPerUnit: CGFloat) throws {
+    init(data: GameData, distanceM: Double, cabin: Bool, size: CGSize, pixelsPerUnit: CGFloat) throws {
         self.data = data
         self.distanceM = distanceM
+        self.pixelsPerUnit = pixelsPerUnit
+        cabinOn = cabin
         runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: true, suspension: data.suspension)
         soundRpm = data.car.engine.idleRpm
         car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)
@@ -92,6 +106,7 @@ final class RaceScene: SKScene {
         backgroundColor = Theme.bg
         build()
         layout()
+        setCabin(cabin)
         draw()
     }
 
@@ -99,7 +114,7 @@ final class RaceScene: SKScene {
         nil
     }
 
-    private static func label(_ font: String, _ size: CGFloat, _ color: UIColor, x: CGFloat, top: CGFloat) -> SKLabelNode {
+    static func label(_ font: String, _ size: CGFloat, _ color: UIColor, x: CGFloat, top: CGFloat) -> SKLabelNode {
         let node = SKLabelNode(fontNamed: font)
         node.fontSize = size
         node.fontColor = color
@@ -172,6 +187,27 @@ final class RaceScene: SKScene {
         }
     }
 
+    func setCabin(_ on: Bool) {
+        cabinOn = on
+        if on, cabin == nil {
+            let made = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, visible: size.width / stage.xScale, pixelsPerUnit: pixelsPerUnit)
+            made.zPosition = 15
+            stage.addChild(made)
+            cabin = made
+            distanceKey = Int.min
+            timeKey = Int.min
+            paceKey = Int.min
+        }
+        showView()
+    }
+
+    private func showView() {
+        for node in [ground, lane, road, car] as [SKNode] { node.isHidden = cabinOn }
+        hud.isHidden = cabinOn || !hudShown
+        cabin?.isHidden = !cabinOn
+        cabin?.info.isHidden = !hudShown
+    }
+
     func setInsets(left: CGFloat, right: CGFloat) {
         insetLeft = left
         insetRight = right
@@ -196,16 +232,11 @@ final class RaceScene: SKScene {
         let hintFrom = noseX + RaceScene.edge
         let hintRoom = visible - insetRight / k - RaceScene.edge - hintFrom
         hint.position = CGPoint(x: hintFrom + hintRoom / 2, y: RaceScene.hintTop)
-        fit(hint, hintRoom)
+        hint.fit(hintRoom)
         infoRoom = visible - insetRight / k - left - RaceScene.infoX - RaceScene.edge
-        for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { fit(node, infoRoom) }
+        for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { node.fit(infoRoom) }
         road.position = CGPoint(x: noseX - CGFloat(runner.race.x) * RaceScene.ppm, y: 0)
-    }
-
-    private func fit(_ node: SKLabelNode, _ room: CGFloat) {
-        node.setScale(1)
-        let width = node.frame.width
-        if width > room, room > 0 { node.setScale(room / width) }
+        cabin?.layout(visible: visible)
     }
 
     func resetClock() {
@@ -219,7 +250,8 @@ final class RaceScene: SKScene {
         soundRpm = data.car.engine.idleRpm
         stats = FrameStats()
         lastTime = nil
-        hud.isHidden = false
+        hudShown = true
+        showView()
         draw()
     }
 
@@ -247,7 +279,8 @@ final class RaceScene: SKScene {
             shownAccel = CarSquat.follow(shown: shownAccel, accel: CarSquat.accel(speedBefore: speedBefore, speedNow: race.speed, simSeconds: simSeconds), delta: delta)
         }
         if race.finished, !wasFinished {
-            hud.isHidden = true
+            hudShown = false
+            showView()
             game.finish(race.result(), frames: stats.summary)
         }
         let running = runner.started && !race.finished
@@ -268,19 +301,21 @@ final class RaceScene: SKScene {
             rpm: race.rpm, speedMs: race.speed, gear: race.gear, shifting: race.shifting,
             lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds)
         )
-        hint.isHidden = runner.started
+        hint.isHidden = runner.started || cabinOn
 
         let metres = Int(race.x.rounded())
         if metres != distanceKey {
             distanceKey = metres
             distanceValue.text = texts.format("grand_gear_race_hud_distance", texts.number(race.x, digits: 0), texts.number(distanceM, digits: 0))
-            fit(distanceValue, infoRoom)
+            distanceValue.fit(infoRoom)
+            cabin?.show(distance: distanceValue.text ?? "")
         }
         let hundredths = Int((race.time * 100).rounded())
         if hundredths != timeKey {
             timeKey = hundredths
             timeValue.text = texts.format("grand_gear_race_hud_time", texts.number(race.time))
-            fit(timeValue, infoRoom)
+            timeValue.fit(infoRoom)
+            cabin?.show(time: timeValue.text ?? "")
         }
         let kmh = race.speed * Units.msToKmh
         let mph = race.speed * Units.msToMph
@@ -288,9 +323,16 @@ final class RaceScene: SKScene {
         if speedKey != paceKey {
             paceKey = speedKey
             pace.text = texts.format("grand_gear_race_hud_kmh", texts.number(kmh, digits: 0)) + "  " + texts.format("grand_gear_race_hud_mph", texts.number(mph, digits: 0))
-            fit(pace, infoRoom)
+            pace.fit(infoRoom)
+            cabin?.show(kmh: texts.number(kmh, digits: 0), mph: texts.number(mph, digits: 0))
         }
         let progress = Swift.min(1, Swift.max(RaceScene.minProgress, race.x / distanceM))
+        if cabinOn {
+            cabin?.update(
+                rpm: race.rpm, speedMs: race.speed, gear: race.gear, shifting: race.shifting,
+                lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds), progress: progress, started: runner.started
+            )
+        }
         let width = (RaceScene.infoW * CGFloat(progress)).rounded()
         if Int(width) != barKey {
             barKey = Int(width)

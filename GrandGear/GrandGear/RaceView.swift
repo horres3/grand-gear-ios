@@ -20,6 +20,7 @@ struct RaceView: View {
                 } else {
                     Controls(game: game, k: k, bottomInset: insets.bottom)
                     BackKey(game: game, k: k, leave: leave)
+                    ViewKey(game: game, k: k)
                 }
                 if let problem = game.problem {
                     Text(problem)
@@ -78,31 +79,35 @@ struct Controls: View {
     let k: CGFloat
     let bottomInset: CGFloat
 
-    private var bottom: CGFloat { Swift.max(30 * k, bottomInset) }
+    private var cabin: Bool { game.cockpitView }
 
-    private var height: CGFloat { 190 * k - bottom }
+    private var edge: CGFloat { (cabin ? 24 : 20) * k }
+
+    private var bottom: CGFloat { Swift.max((cabin ? 24 : 30) * k, bottomInset) }
+
+    private var height: CGFloat { (cabin ? 144 : 190) * k - bottom }
 
     private func key(_ textKey: String, primary: Bool = false, id: String, action: @escaping () -> Void) -> some View {
         Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-            .frame(width: 150 * k, height: height)
+            .frame(width: (cabin ? 140 : 150) * k, height: height)
             .pressable(id: id, label: game.data.texts.get(textKey), selected: primary) { if game.keysArmed { action() } }
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 20 * k) {
+        HStack(alignment: .bottom, spacing: (cabin ? 14 : 20) * k) {
             key("grand_gear_race_button_down", id: "shiftDown") { game.pendingShift = -1 }
             key("grand_gear_race_button_up", id: "shiftUp") { game.pendingShift = 1 }
             key("grand_gear_race_button_auto", primary: game.autoShift, id: "auto") { game.autoShift.toggle() }
             Spacer(minLength: 0)
             Plate(label: game.data.texts.get("grand_gear_race_button_gas"), primary: game.gasHeld, fontName: FontName.bold, fontSize: FontSize.title, k: k)
-                .frame(width: 360 * k, height: height)
+                .frame(width: (cabin ? 240 : 360) * k, height: height)
                 .modifier(OnPress { game.gasHeld = $0 })
                 .accessibilityElement()
                 .accessibilityLabel(game.data.texts.get("grand_gear_race_button_gas"))
                 .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("gas")
         }
-        .padding(.horizontal, 20 * k)
+        .padding(.horizontal, edge)
         .padding(.bottom, bottom - bottomInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
@@ -135,6 +140,21 @@ struct BackKey: View {
                 try? await Task.sleep(nanoseconds: BackKey.askNs)
                 if !Task.isCancelled { asking = false }
             }
+    }
+}
+
+struct ViewKey: View {
+    @ObservedObject var game: RaceGame
+    let k: CGFloat
+
+    var body: some View {
+        let label = game.data.texts.get(game.cockpitView ? "grand_gear_race_button_view_side" : "grand_gear_race_button_view_cockpit")
+        Plate(label: label, primary: false, fontName: FontName.regular, fontSize: FontSize.small, k: k)
+            .frame(width: 200 * k, height: 60 * k)
+            .pressable(id: "view", label: label, selected: game.cockpitView) { if game.keysArmed { game.cockpitView.toggle() } }
+            .padding(.top, 98 * k)
+            .padding(.trailing, 30 * k)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 }
 
