@@ -81,6 +81,8 @@ final class RaceLogicTests: XCTestCase {
         let texts = Texts(language: "ru", table: Texts.parse("time={0} с\n"), fallback: english)
         XCTAssertEqual(texts.format("run", "Kaze SX-2", "HALF MILE"), "Kaze SX-2: HALF MILE")
         XCTAssertEqual(texts.format("time", texts.number(22.3207)), "22,32 с")
+        XCTAssertEqual(texts.number(1609.344, digits: 0), "1609")
+        XCTAssertEqual(texts.number(1609.344, digits: 1), "1609,3")
         XCTAssertEqual(texts.get("only_english"), "YES")
         XCTAssertEqual(texts.get("absent"), "absent")
         XCTAssertEqual(Texts.language(preferred: ["ru-RU", "en-US"]), "ru")
@@ -101,7 +103,20 @@ final class RaceLogicTests: XCTestCase {
             "grand_gear_garage_stats_mass_value", "grand_gear_garage_stats_redline_value", "grand_gear_race_button_menu",
             "grand_gear_race_button_leave", "grand_gear_common_button_back",
             "grand_gear_race_button_view_cockpit", "grand_gear_race_button_view_side", "grand_gear_race_cockpit_oil",
-            "grand_gear_race_cockpit_bar", "grand_gear_dyno_read_gear", "grand_gear_race_hud_kmh_label", "grand_gear_race_hud_mph_label",
+            "grand_gear_race_cockpit_bar", "grand_gear_dyno_read_gear", "grand_gear_dyno_read_rpm", "grand_gear_dyno_read_speed",
+            "grand_gear_dyno_read_torque", "grand_gear_dyno_read_power", "grand_gear_dyno_title", "grand_gear_dyno_chart_engine",
+            "grand_gear_dyno_chart_traction", "grand_gear_dyno_unit_nm", "grand_gear_dyno_unit_kw", "grand_gear_dyno_unit_kn",
+            "grand_gear_dyno_unit_kmh", "grand_gear_dyno_axis_krpm", "grand_gear_dyno_button_up", "grand_gear_dyno_button_gas",
+            "grand_gear_dyno_button_auto", "grand_gear_dyno_button_on", "grand_gear_dyno_button_off", "grand_gear_dyno_button_again",
+            "grand_gear_dyno_status_start", "grand_gear_dyno_status_start_hint", "grand_gear_dyno_status_start_auto_hint",
+            "grand_gear_dyno_status_run", "grand_gear_dyno_status_done", "grand_gear_dyno_status_aborted", "grand_gear_dyno_limiter",
+            "grand_gear_dyno_peak_torque_chart", "grand_gear_dyno_peak_power_chart", "grand_gear_dyno_result_title",
+            "grand_gear_dyno_result_aborted", "grand_gear_dyno_result_peak_torque", "grand_gear_dyno_result_peak_torque_value",
+            "grand_gear_dyno_result_peak_power", "grand_gear_dyno_result_peak_power_value", "grand_gear_dyno_result_head_shift",
+            "grand_gear_dyno_result_head_yours", "grand_gear_dyno_result_head_best", "grand_gear_dyno_result_head_diff",
+            "grand_gear_dyno_result_shift", "grand_gear_dyno_result_best_limiter", "grand_gear_dyno_result_note",
+            "grand_gear_garage_button_dyno",
+"grand_gear_race_hud_kmh_label", "grand_gear_race_hud_mph_label",
             "grand_gear_hub_spot_garage", "grand_gear_garage_credits_label", "grand_gear_menu_reward", "grand_gear_menu_full_rewards",
             "grand_gear_menu_of", "grand_gear_common_reward_limit", "grand_gear_race_result_limit", "grand_gear_race_result_reward_label",
             "grand_gear_race_result_balance", "grand_gear_race_result_full_rewards_left", "grand_gear_garage_stock",

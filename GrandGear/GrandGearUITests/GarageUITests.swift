@@ -78,6 +78,7 @@ final class GarageUITests: XCTestCase {
         app.buttons["part0"].tap()
         app.buttons["dyno"].tap()
         XCTAssertFalse(app.staticTexts["offerName"].exists)
+        XCTAssertFalse(app.buttons["dynoGas"].exists)
         keep(XCUIScreen.main.screenshot(), "ru-garage-6-locked")
         app.buttons["garagePrev"].tap()
 
