@@ -176,6 +176,7 @@ struct GarageView: View {
     let data: GameData
     @ObservedObject var wallet: Wallet
     @Binding var carIndex: Int
+    let stock: () -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var soon = 0
@@ -380,6 +381,9 @@ struct GarageView: View {
                     .at(790, 644, 200, 44, k: k, alignment: .trailing)
             }
             ForEach(parts.indices, id: \.self) { i in card(i, parts[i], k: k) }
+            Plate(label: texts.get("grand_gear_garage_button_stock"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "stock", label: texts.get("grand_gear_garage_button_stock"), action: stock)
+                .at(1050, GarageView.cardY, 210, GarageView.cardH, k: k)
             if soonShown {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16 * k).fill(Theme.shade2.color)

@@ -34,13 +34,31 @@ struct RootView: View {
     @StateObject private var wallet: Wallet
     @State private var carIndex = 0
     @State private var mile = false
-    @State private var inGarage = false
+    @State private var place = Place.menu
+    @Environment(\.scenePhase) private var phase
     @State private var race: RaceGame?
     @State private var failure: String?
 
     init(data: GameData) {
         self.data = data
-        _wallet = StateObject(wrappedValue: Wallet(config: data.economy))
+        _wallet = StateObject(
+            wrappedValue: Wallet(config: data.economy, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max))
+        )
+    }
+
+    private enum Place {
+        case menu
+        case garage
+        case stock
+        case rewards
+    }
+
+    private static var clockOffsetMs: Int64 {
+        #if DEBUG
+        return Int64(UserDefaults.standard.double(forKey: "clockOffsetMs"))
+        #else
+        return 0
+        #endif
     }
 
     private func start() {
@@ -63,11 +81,21 @@ struct RootView: View {
                     self.race = nil
                 }
                 .id(ObjectIdentifier(race))
-            } else if inGarage {
-                GarageView(data: data, wallet: wallet, carIndex: $carIndex) { inGarage = false }
             } else {
-                MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { inGarage = true }, start: start)
+                switch place {
+                case .menu:
+                    MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
+                case .garage:
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }) { place = .menu }
+                case .stock:
+                    StockView(texts: data.texts, wallet: wallet) { place = .garage }
+                case .rewards:
+                    RewardsView(texts: data.texts, wallet: wallet) { place = .menu }
+                }
             }
+        }
+        .onChange(of: phase) { now in
+            if now == .active { wallet.tick() } else { wallet.save() }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

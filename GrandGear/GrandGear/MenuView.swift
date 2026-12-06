@@ -147,6 +147,7 @@ struct MenuView: View {
     @Binding var carIndex: Int
     @Binding var mile: Bool
     let garage: () -> Void
+    let rewards: () -> Void
     let start: () -> Void
 
     private var texts: Texts { data.texts }
@@ -210,6 +211,8 @@ struct MenuView: View {
         let card = MenuCard(data: data, index: carIndex)
         let reward = RewardLine(texts: texts, amount: wallet.nextRaceReward, limitKey: "grand_gear_common_reward_limit")
         let garageLabel = texts.get("grand_gear_hub_spot_garage")
+        let rewardsLabel = texts.get("grand_gear_hub_spot_box")
+        let outlook = RewardTexts(texts: texts, config: wallet.economy.config).outlook(wallet.economy.raceBoxOutlook(wallet.today))
         let statW = (CarStage.w - MenuView.statGap * CGFloat(MenuView.stats - 1)) / CGFloat(MenuView.stats)
         return ZStack {
             text(texts.get("grand_gear_menu_title"), FontName.bold, FontSize.title, Theme.text, k: k)
@@ -231,18 +234,22 @@ struct MenuView: View {
             Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garage", label: garageLabel, action: garage)
                 .at(MenuView.stageX, 636, 200, 60, k: k)
+            Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "rewards", label: rewardsLabel, action: rewards)
+                .at(MenuView.stageX + 214, 636, 190, 60, k: k)
             BalancePill(texts: texts, balance: wallet.balance, x: 950, w: 300, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.rewardPanelY, MenuView.leftW, MenuView.rewardPanelH, k: k)
-            rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 54, id: "menuReward", k: k)
+            rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 62, id: "menuReward", k: k)
             rewardRow(
                 "grand_gear_menu_full_rewards",
                 texts.format("grand_gear_menu_of", String(wallet.raceRewardsLeft), String(wallet.economy.config.raceRewardsPerDay)),
                 Theme.text,
-                y: MenuView.rewardPanelY + 18,
+                y: MenuView.rewardPanelY + 34,
                 id: "menuRewardsLeft",
                 k: k
             )
+            rewardRow("grand_gear_race_result_box", outlook, Theme.text, y: MenuView.rewardPanelY + 6, id: "menuBox", k: k)
 
             Plate(label: texts.get("grand_gear_menu_button_start"), primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
                 .pressable(id: "start", label: texts.get("grand_gear_menu_button_start"), action: start)
@@ -282,5 +289,6 @@ struct MenuView: View {
                 .ignoresSafeArea(edges: .vertical)
         }
         .background(Theme.bg.color.ignoresSafeArea())
+        .onAppear { wallet.tick() }
     }
 }
