@@ -42,6 +42,20 @@ final class EconomyScreenTests: XCTestCase {
         XCTAssertFalse(wallet.economy.owns("apex_ultra"))
     }
 
+    func testTheGarageListsTheSpecsOfTheCar() throws {
+        let russian = try data("ru")
+        let english = try data("en")
+        let kazeCar = try XCTUnwrap(russian.cars.first { $0.config.id == kaze }).config
+        XCTAssertEqual(Garage.specs(russian.texts, kazeCar).map(\.label), ["Масса", "Привод", "Передач", "Отсечка", "Момент"])
+        XCTAssertEqual(Garage.specs(russian.texts, kazeCar).map(\.value), ["1240 кг", "RWD", "5", "7200 об/мин", "352 Нм"])
+        XCTAssertEqual(Garage.specs(english.texts, kazeCar).map(\.value), ["1240 kg", "RWD", "5", "7200 rpm", "352 Nm"])
+    }
+
+    func testEnteringATuningShowsThatOnePartWillBeSpent() {
+        XCTAssertEqual(Garage.spending(1), "1 > 0")
+        XCTAssertEqual(Garage.spending(12), "12 > 11")
+    }
+
     func testAnOfferShowsWhatIsLeftAfterBuying() throws {
         let data = try data("ru")
         let wallet = TestWorld().wallet(data)

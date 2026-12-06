@@ -17,6 +17,9 @@ final class GarageUITests: XCTestCase {
         XCTAssertEqual(label(app, "balance"), "1 000")
         for card in 0..<3 { XCTAssertEqual(label(app, "stock\(card)"), "В наличии: 0") }
         XCTAssertFalse(app.buttons["buy3"].exists)
+        XCTAssertEqual((0..<5).map { label(app, "spec\($0)") }, ["1240 кг", "RWD", "5", "7200 об/мин", "352 Нм"])
+        XCTAssertEqual(app.buttons["dyno"].label, "ДИНО-СТЕНД")
+        XCTAssertFalse(app.buttons["start"].exists)
         keep(XCUIScreen.main.screenshot(), "ru-garage-1-garage")
 
         app.buttons["buy1"].tap()
@@ -46,14 +49,35 @@ final class GarageUITests: XCTestCase {
         XCTAssertEqual(label(app, "stock0"), "В наличии: 1")
 
         app.buttons["part0"].tap()
+        XCTAssertEqual(label(app, "offerName"), "Коннектор ЭБУ")
+        XCTAssertEqual(label(app, "enterText"), "Потратить 1 деталь?")
+        XCTAssertEqual(label(app, "enterStock"), "1 > 0")
+        keep(XCUIScreen.main.screenshot(), "ru-garage-5-enter")
+        app.buttons["buyCancel"].tap()
+        XCTAssertFalse(app.staticTexts["enterText"].exists)
+        XCTAssertEqual(label(app, "stock0"), "В наличии: 1")
+
+        app.buttons["part0"].tap()
+        app.buttons["enterConfirm"].tap()
         keep(XCUIScreen.main.screenshot(), "ru-garage-5-soon")
+        XCTAssertFalse(app.staticTexts["enterText"].exists)
         XCTAssertEqual(label(app, "stock0"), "В наличии: 1")
         XCTAssertEqual(label(app, "balance"), "250")
+
+        app.buttons["part1"].tap()
+        XCTAssertEqual(label(app, "offerName"), "Шестерня главной пары")
+        XCTAssertTrue(app.staticTexts["offerMissing"].exists)
+        keep(XCUIScreen.main.screenshot(), "ru-garage-5-empty")
+        app.buttons["buyCancel"].tap()
 
         app.buttons["garageNext"].tap()
         XCTAssertEqual(label(app, "garageCar"), "Apex Ultra")
         XCTAssertEqual(label(app, "locked0"), "Нет в вашем гараже")
         XCTAssertFalse(app.buttons["buy0"].exists)
+        XCTAssertEqual(label(app, "spec0"), "1500 кг")
+        app.buttons["part0"].tap()
+        app.buttons["dyno"].tap()
+        XCTAssertFalse(app.staticTexts["offerName"].exists)
         keep(XCUIScreen.main.screenshot(), "ru-garage-6-locked")
         app.buttons["garagePrev"].tap()
 
@@ -101,5 +125,16 @@ final class GarageUITests: XCTestCase {
         XCTAssertEqual(label(app, "balance"), "0")
         XCTAssertEqual(label(app, "stock1"), "In stock: 1")
         keep(XCUIScreen.main.screenshot(), "en-garage-3-bought")
+
+        XCTAssertEqual((0..<5).map { label(app, "spec\($0)") }, ["1240 kg", "RWD", "5", "7200 rpm", "352 Nm"])
+        XCTAssertEqual(app.buttons["dyno"].label, "DYNO")
+        app.buttons["part1"].tap()
+        XCTAssertEqual(label(app, "offerName"), "Final Drive Gear")
+        XCTAssertEqual(label(app, "enterText"), "Spend 1 part to enter?")
+        XCTAssertEqual(label(app, "enterStock"), "1 > 0")
+        keep(XCUIScreen.main.screenshot(), "en-garage-4-enter")
+        app.buttons["enterConfirm"].tap()
+        XCTAssertEqual(label(app, "stock1"), "In stock: 1")
+        XCTAssertEqual(label(app, "balance"), "0")
     }
 }
