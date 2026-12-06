@@ -3,17 +3,29 @@ import Foundation
 import GrandGearSim
 import UIKit
 
+struct CarEntry {
+    let config: CarConfig
+    let art: CarArt
+    let engineProfile: String
+    let peakTorqueNm: Double
+}
+
 struct GameData {
-    static let carId = "kaze_sx2"
+    static let carIds = ["kaze_sx2", "apex_ultra", "zephyr_37", "horizon_gtx", "vanguard_v8"]
 
     let engineSounds: URL
     let texts: Texts
-    let car: CarConfig
+    let cars: [CarEntry]
+    var carIndex = 0
     let suspension: SuspensionConfig
-    let carArt: CarArt
     let cluster: ClusterArt
     let shiftLights: ShiftLights
-    let engineProfile: String
+
+    var car: CarConfig { cars[carIndex].config }
+
+    var carArt: CarArt { cars[carIndex].art }
+
+    var engineProfile: String { cars[carIndex].engineProfile }
 
     static func load(bundle: Bundle = .main, preferredLanguages: [String] = Locale.preferredLanguages) throws -> GameData {
         guard let assets = bundle.url(forResource: "assets", withExtension: nil) else {
@@ -35,16 +47,23 @@ struct GameData {
         let language = Texts.language(preferred: preferredLanguages)
         let english = Texts.parse(try text("i18n/strings.properties"))
         let table = language == "en" ? english : Texts.parse(try text("i18n/strings_\(language).properties"))
-        let carJson = try text("cars/\(carId).json")
+        let cars = try carIds.map { id -> CarEntry in
+            let carJson = try text("cars/\(id).json")
+            let config = try CarLoader.fromJson(carJson)
+            return CarEntry(
+                config: config,
+                art: try CarArt(json: try text("cars/art/\(id).json")),
+                engineProfile: try engineProfile(carJson: carJson),
+                peakTorqueNm: Dyno.peakTorque(config).value
+            )
+        }
         return GameData(
             engineSounds: bundle.bundleURL.appendingPathComponent("engine-sounds"),
             texts: Texts(language: language, table: table, fallback: english),
-            car: try CarLoader.fromJson(carJson),
+            cars: cars,
             suspension: try SuspensionLoader.fromJson(try text("tune/suspension.json")),
-            carArt: try CarArt(json: try text("cars/art/\(carId).json")),
             cluster: try ClusterArt(json: try text("race/cluster.json")),
-            shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
-            engineProfile: try engineProfile(carJson: carJson)
+            shiftLights: try ShiftLights(json: try text("race/shiftlights.json"))
         )
     }
 
