@@ -3,17 +3,21 @@ import GrandGearSim
 import XCTest
 
 final class RaceLeaveTests: XCTestCase {
+    private func wallet(_ data: GameData) -> Wallet {
+        Wallet(config: data.economy)
+    }
+
     func testLeavingWithTheGasHeldReleasesItAndTheNextRaceStartsWithoutGas() throws {
         var data = try GameData.load(preferredLanguages: ["en"])
         data.carIndex = GameData.carIds.firstIndex(of: "vanguard_v8") ?? 0
-        let first = try RaceGame(data: data, distanceM: Sim.halfMileM)
+        let first = try RaceGame(data: data, wallet: wallet(data), distanceM: Sim.halfMileM)
         first.markStarted()
         first.gasHeld = true
         first.close()
         XCTAssertFalse(first.gasHeld)
         XCTAssertTrue(first.paused)
         for _ in 0..<5 {
-            let next = try RaceGame(data: data, distanceM: Sim.mileM)
+            let next = try RaceGame(data: data, wallet: wallet(data), distanceM: Sim.mileM)
             XCTAssertFalse(next.gasHeld)
             XCTAssertFalse(next.raceInProgress)
             XCTAssertNil(next.problem)
@@ -22,7 +26,8 @@ final class RaceLeaveTests: XCTestCase {
     }
 
     func testGoingToTheBackgroundReleasesTheGasAndPausesTheRace() throws {
-        let game = try RaceGame(data: try GameData.load(preferredLanguages: ["ru"]), distanceM: Sim.halfMileM)
+        let data = try GameData.load(preferredLanguages: ["ru"])
+        let game = try RaceGame(data: data, wallet: wallet(data), distanceM: Sim.halfMileM)
         game.markStarted()
         game.gasHeld = true
         game.setActive(false)
