@@ -117,15 +117,7 @@ struct CarStage: View {
             ctx.withCGContext { cg in
                 cg.translateBy(x: origin.x, y: origin.y)
                 cg.scaleBy(x: scale, y: -scale)
-                Art.draw(art.wells, in: cg)
-                for wheelX in [art.rearX, art.frontX] {
-                    cg.saveGState()
-                    cg.translateBy(x: wheelX, y: art.wheelY)
-                    Art.draw(art.wheel, in: cg)
-                    Art.draw(art.spin, in: cg)
-                    cg.restoreGState()
-                }
-                Art.draw(art.body, in: cg)
+                art.draw(in: cg)
             }
         }
     }
@@ -138,6 +130,8 @@ struct MenuView: View {
     private static let carPanelY: CGFloat = 500
     private static let carPanelH: CGFloat = 116
     private static let distancePanelY: CGFloat = 316
+    private static let rewardPanelY: CGFloat = 196
+    private static let rewardPanelH: CGFloat = 104
     private static let rowH: CGFloat = 66
     private static let stageX: CGFloat = 532
     private static let stageY: CGFloat = 168
@@ -149,8 +143,10 @@ struct MenuView: View {
     private static let statLabels = ["grand_gear_menu_stat_torque", "grand_gear_menu_stat_mass", "grand_gear_menu_stat_redline"]
 
     let data: GameData
+    @ObservedObject var wallet: Wallet
     @Binding var carIndex: Int
     @Binding var mile: Bool
+    let garage: () -> Void
     let start: () -> Void
 
     private var texts: Texts { data.texts }
@@ -201,8 +197,19 @@ struct MenuView: View {
         .at(x, MenuView.carPanelY, MenuView.leftW / 2, MenuView.carPanelH - MenuView.headH, k: k)
     }
 
+    private func rewardRow(_ key: String, _ value: String, _ color: UIColor, y: CGFloat, id: String, k: CGFloat) -> some View {
+        HStack(spacing: 12 * k) {
+            text(texts.get(key), FontName.regular, FontSize.small, Theme.muted, k: k)
+            Spacer(minLength: 0)
+            text(value, FontName.regular, FontSize.small, color, k: k).accessibilityIdentifier(id)
+        }
+        .at(MenuView.leftX + 18, y, MenuView.leftW - 36, 32, k: k)
+    }
+
     private func board(k: CGFloat) -> some View {
         let card = MenuCard(data: data, index: carIndex)
+        let reward = RewardLine(texts: texts, amount: wallet.nextRaceReward, limitKey: "grand_gear_common_reward_limit")
+        let garageLabel = texts.get("grand_gear_hub_spot_garage")
         let statW = (CarStage.w - MenuView.statGap * CGFloat(MenuView.stats - 1)) / CGFloat(MenuView.stats)
         return ZStack {
             text(texts.get("grand_gear_menu_title"), FontName.bold, FontSize.title, Theme.text, k: k)
@@ -220,6 +227,22 @@ struct MenuView: View {
             head("grand_gear_menu_section_distance", top: MenuView.distancePanelY + MenuView.rowH * 2 + MenuView.headH, k: k)
             row("grand_gear_menu_button_half_mile", Sim.halfMileM, y: MenuView.distancePanelY + MenuView.rowH, on: !mile, id: "distanceHalf", k: k) { mile = false }
             row("grand_gear_menu_button_mile", Sim.mileM, y: MenuView.distancePanelY, on: mile, id: "distanceMile", k: k) { mile = true }
+
+            Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "garage", label: garageLabel, action: garage)
+                .at(MenuView.stageX, 636, 200, 60, k: k)
+            BalancePill(texts: texts, balance: wallet.balance, x: 950, w: 300, k: k)
+
+            Panel(k: k).at(MenuView.leftX, MenuView.rewardPanelY, MenuView.leftW, MenuView.rewardPanelH, k: k)
+            rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 54, id: "menuReward", k: k)
+            rewardRow(
+                "grand_gear_menu_full_rewards",
+                texts.format("grand_gear_menu_of", String(wallet.raceRewardsLeft), String(wallet.economy.config.raceRewardsPerDay)),
+                Theme.text,
+                y: MenuView.rewardPanelY + 18,
+                id: "menuRewardsLeft",
+                k: k
+            )
 
             Plate(label: texts.get("grand_gear_menu_button_start"), primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
                 .pressable(id: "start", label: texts.get("grand_gear_menu_button_start"), action: start)
