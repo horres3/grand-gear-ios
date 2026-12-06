@@ -125,6 +125,20 @@ final class RewardsLogicTests: XCTestCase {
         XCTAssertNil(world.store.string(forKey: Wallet.rejectedKey))
     }
 
+    func testEverySpoiltSaveIsKeptAndALaterOneDoesNotReplaceAnEarlierOne() throws {
+        let data = try data("en")
+        let world = TestWorld()
+        let spoilt = ["not json", "{\"version\":7,\"opSeq\":0,\"economy\":{}}", "{\"version\":1"]
+        for text in spoilt {
+            world.store.set(text, forKey: Wallet.saveKey)
+            XCTAssertEqual(world.wallet(data).balance, 1000, text)
+        }
+        XCTAssertEqual(world.store.string(forKey: Wallet.rejectedKey), spoilt[0])
+        XCTAssertEqual(world.store.string(forKey: "\(Wallet.rejectedKey)-1"), spoilt[1])
+        XCTAssertEqual(world.store.string(forKey: "\(Wallet.rejectedKey)-2"), spoilt[2])
+        XCTAssertNil(world.store.string(forKey: "\(Wallet.rejectedKey)-3"))
+    }
+
     func testASpoiltSaveStartsANewGameAndIsSetAside() throws {
         let data = try data("en")
         for spoilt in ["{\"version\":1,\"opSeq\":3,\"economy\":{\"balance\":-5}}", "not json", "{\"version\":7,\"opSeq\":0,\"economy\":{}}"] {
