@@ -17,6 +17,11 @@ public struct DynoShift: Equatable {
 public struct DynoPeak: Equatable {
     public let value: Double
     public let rpm: Double
+
+    public init(value: Double, rpm: Double) {
+        self.value = value
+        self.rpm = rpm
+    }
 }
 
 public enum Dyno {

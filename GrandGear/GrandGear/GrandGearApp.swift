@@ -37,6 +37,7 @@ struct RootView: View {
     @State private var place = Place.menu
     @Environment(\.scenePhase) private var phase
     @State private var race: RaceGame?
+    @State private var dyno: DynoGame?
     @State private var failure: String?
 
     init(data: GameData) {
@@ -71,6 +72,12 @@ struct RootView: View {
         }
     }
 
+    private func openDyno() {
+        var chosen = data
+        chosen.carIndex = carIndex
+        dyno = DynoGame(data: chosen)
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -81,12 +88,17 @@ struct RootView: View {
                     self.race = nil
                 }
                 .id(ObjectIdentifier(race))
+            } else if let dyno {
+                DynoView(game: dyno) {
+                    dyno.close()
+                    self.dyno = nil
+                }
             } else {
                 switch place {
                 case .menu:
                     MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
                 case .garage:
-                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }) { place = .menu }
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
