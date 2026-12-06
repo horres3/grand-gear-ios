@@ -4,7 +4,7 @@ import XCTest
 
 final class RaceLeaveTests: XCTestCase {
     private func wallet(_ data: GameData) -> Wallet {
-        Wallet(config: data.economy)
+        TestWorld().wallet(data)
     }
 
     func testLeavingWithTheGasHeldReleasesItAndTheNextRaceStartsWithoutGas() throws {
