@@ -102,6 +102,14 @@ final class RaceLogicTests: XCTestCase {
             "grand_gear_race_button_leave", "grand_gear_common_button_back",
             "grand_gear_race_button_view_cockpit", "grand_gear_race_button_view_side", "grand_gear_race_cockpit_oil",
             "grand_gear_race_cockpit_bar", "grand_gear_dyno_read_gear", "grand_gear_race_hud_kmh_label", "grand_gear_race_hud_mph_label",
+            "grand_gear_hub_spot_garage", "grand_gear_garage_credits_label", "grand_gear_menu_reward", "grand_gear_menu_full_rewards",
+            "grand_gear_menu_of", "grand_gear_common_reward_limit", "grand_gear_race_result_limit", "grand_gear_race_result_reward_label",
+            "grand_gear_race_result_balance", "grand_gear_race_result_full_rewards_left", "grand_gear_garage_stock",
+            "grand_gear_garage_locked", "grand_gear_garage_stock_max", "grand_gear_garage_buy_price", "grand_gear_garage_buy_balance",
+            "grand_gear_garage_buy_after", "grand_gear_garage_buy_stock", "grand_gear_garage_buy_confirm", "grand_gear_garage_buy_cancel",
+            "grand_gear_garage_buy_hint", "grand_gear_common_soon", "grand_gear_garage_part_ecu_name", "grand_gear_garage_part_ecu_desc",
+            "grand_gear_garage_part_gear_name", "grand_gear_garage_part_gear_desc", "grand_gear_garage_part_spring_name",
+            "grand_gear_garage_part_spring_desc",
         ]
         let english = try GameData.load(preferredLanguages: ["en"]).texts
         let russian = try GameData.load(preferredLanguages: ["ru"]).texts
