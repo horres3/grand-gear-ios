@@ -51,6 +51,18 @@ struct Texts {
         String(format: "%.\(digits)f", locale: locale, value)
     }
 
+    func integer(_ value: Int) -> String {
+        let local = locale.groupingSeparator ?? ","
+        let separator = ["\u{00A0}", "\u{202F}"].contains(local) ? " " : local
+        var digits = String(abs(value))
+        var grouped = ""
+        while digits.count > 3 {
+            grouped = separator + digits.suffix(3) + grouped
+            digits.removeLast(3)
+        }
+        return (value < 0 ? "-" : "") + digits + grouped
+    }
+
     static func apply(_ template: String, _ args: [String]) -> String {
         var out = template
         for (index, arg) in args.enumerated() {
