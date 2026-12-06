@@ -285,10 +285,7 @@ struct TuneView: View {
     }
 
     private func key(_ textKey: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, primary: Bool = false, size: CGFloat = FontSize.ui, id: String, k: CGFloat, action: @escaping () -> Void) -> some View {
-        let label = texts.get(textKey)
-        return Plate(label: label, primary: primary, fontName: FontName.bold, fontSize: size, k: k)
-            .pressable(id: id, label: label, selected: primary, action: action)
-            .at(x, y, w, h, k: k)
+        boardKey(texts.get(textKey), x, y, w, h, primary: primary, size: size, id: id, k: k, action: action)
     }
 
     private func paragraph(_ string: String, _ color: UIColor, id: String, k: CGFloat) -> some View {
@@ -426,29 +423,8 @@ struct TuneView: View {
         }
     }
 
-    private func sheet(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, edge: UIColor = Theme.shade2, k: CGFloat) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 24 * k).fill(edge.color)
-            RoundedRectangle(cornerRadius: 22 * k).fill(Theme.panel.color).padding(2 * k)
-        }
-        .at(x - 2, y - 2, w + 4, h + 4, k: k)
-    }
-
-    @ViewBuilder private func frozen(_ k: CGFloat) -> some View {
-        Color.clear
-            .contentShape(Rectangle())
-            .modifier(OnPress { if $0 { game.touch() } })
-            .accessibilityElement()
-            .accessibilityLabel(texts.get("grand_gear_tune_paused"))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("tuneResume")
-            .at(-640, 0, Board.w + 1280, Board.h, k: k)
-        boardText(texts.get("grand_gear_tune_paused"), 240, 300, 800, .center, Theme.accent2, size: FontSize.ui, id: "tunePaused", k: k)
-            .allowsHitTesting(false)
-    }
-
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
-        sheet(300, 230, 680, 260, k: k)
+        boardSheet(300, 230, 680, 260, k: k)
         boardText(texts.get("grand_gear_tune_leave_title"), 300, 454, 680, .center, Theme.text, size: FontSize.ui, id: "tuneLeaveTitle", k: k)
         boardText(texts.get("grand_gear_tune_leave_text"), 340, 390, 600, .leading, Theme.muted, id: "tuneLeaveText", k: k)
         key("grand_gear_tune_leave_stay", 340, 260, 290, 64, primary: true, id: "tuneStay", k: k, action: game.stay)
@@ -456,7 +432,7 @@ struct TuneView: View {
     }
 
     @ViewBuilder private func failed(_ k: CGFloat) -> some View {
-        sheet(300, 170, 680, 380, edge: Theme.stateRisk, k: k)
+        boardSheet(300, 170, 680, 380, edge: Theme.stateRisk, k: k)
         KnockStar().at(500 - 26, 480 - 26, 52, 52, k: k)
         boardText(texts.get("grand_gear_tune_fail_title"), 540, 520, 420, .leading, Theme.stateRisk, size: FontSize.title, id: "tuneFailTitle", k: k)
         boardText(texts.get("grand_gear_tune_fail_text_1"), 320, 430, 640, .center, Theme.text, id: "tuneFailText1", k: k)
@@ -467,7 +443,7 @@ struct TuneView: View {
     @ViewBuilder private func result(_ k: CGFloat) -> some View {
         let rows = game.resultRows
         let rating = game.result?.rating ?? .weak
-        sheet(260, 70, 760, 540, k: k)
+        boardSheet(260, 70, 760, 540, k: k)
         Theme.track.color.at(290, 400, 700, 2, k: k)
         boardText(texts.get("grand_gear_tune_result_title"), 260, 590, 760, .center, Theme.text, size: FontSize.ui, id: "tuneResultTitle", k: k)
         boardText(texts.get("grand_gear_dyno_result_peak_torque"), 300, 538, 250, .leading, Theme.muted, id: "tuneResultTorqueLabel", k: k)
@@ -508,7 +484,7 @@ struct TuneView: View {
 
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
-            frozen(k)
+            PausedCover(texts: texts, prefix: "tune", k: k, resume: game.touch)
         } else if game.leaving {
             leaving(k)
         } else if game.phase == .fail {
