@@ -1,3 +1,4 @@
+import GrandGearSim
 import SwiftUI
 import UIKit
 
@@ -17,6 +18,36 @@ enum Theme {
     static let stateEdge = UIColor(hex: "FFD23F")
     static let stateRisk = UIColor(hex: "FF5A3C")
     static let shiftLamps = [accent, stateEdge, stateRisk]
+    static let sand = UIColor(hex: "D8C48A")
+    static let smoke = UIColor(hex: "AEBBB4")
+    static let tierCommon = UIColor(hex: "9AA5A0")
+    static let tierRare = UIColor(hex: "3F7BFF")
+    static let tierEpic = UIColor(hex: "B36BFF")
+
+    static func tier(_ tier: PartTier) -> UIColor {
+        switch tier {
+        case .common: return tierCommon
+        case .rare: return tierRare
+        case .epic: return tierEpic
+        }
+    }
+
+    static func box(_ kind: BoxKind) -> UIColor {
+        switch kind {
+        case .bronze: return accent2
+        case .silver: return smoke
+        case .gold: return sand
+        }
+    }
+
+    static func zone(_ zone: MergeZone) -> UIColor {
+        switch zone {
+        case .miss: return track
+        case .green: return accent
+        case .blue: return tierRare
+        case .purple: return tierEpic
+        }
+    }
 }
 
 enum FontName {
