@@ -158,7 +158,9 @@ final class DynoGame: ObservableObject {
         run = DynoRun(car)
         soundRpm = run.rpm
         audioWatch = [AVAudioSession.interruptionNotification, .AVAudioEngineConfigurationChange].map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.resumeSound() }
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                if EngineSound.resumes(after: note) { self?.resumeSound() }
+            }
         }
     }
 
