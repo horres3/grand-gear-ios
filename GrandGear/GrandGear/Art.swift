@@ -120,6 +120,20 @@ struct CarArt {
     }
 }
 
+extension CarArt {
+    func draw(in cg: CGContext, fillWells: Bool = true) {
+        if fillWells { Art.draw(wells, in: cg) }
+        for wheelX in [rearX, frontX] {
+            cg.saveGState()
+            cg.translateBy(x: wheelX, y: wheelY)
+            Art.draw(wheel, in: cg)
+            Art.draw(spin, in: cg)
+            cg.restoreGState()
+        }
+        Art.draw(body, in: cg)
+    }
+}
+
 struct ClusterArt {
     struct Dial {
         let centre: CGPoint
