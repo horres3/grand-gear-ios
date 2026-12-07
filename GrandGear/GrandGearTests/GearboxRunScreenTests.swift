@@ -131,4 +131,35 @@ final class GearboxRunScreenTests: XCTestCase {
         game = try GearboxRunGame(car: data.car, cfg: data.gearbox, suspension: data.suspension, texts: data.texts, tier: .rare, current: 0.3, seed: 1)
         XCTAssertEqual(game.run.blueStart, data.gearbox.blueStartFor(.rare))
     }
+
+    func testTheGearsJoinTheFlashAndTheSuspensionAndTheDynoTakesThemAll() throws {
+        var data = try GameData.load(preferredLanguages: ["en"])
+        let factory = data.car
+        let maps = EcuMaps(fuel: try EcuMap(cells: factory.ecu.fuel.cells.map { $0 + 0.01 }), ignition: factory.ecu.ignition)
+        let suspension = try Suspension(
+            stiffnessNPerM: factory.suspension.stiffnessNPerM, dampingNsPerM: factory.suspension.dampingNsPerM, clearanceM: factory.suspension.clearanceM - 0.01
+        )
+        let gears = try GearboxCheck.shareGears(factory, share: 0.5)
+        data.flashed[factory.id] = maps
+        data.tuned[factory.id] = suspension
+        data.gears[factory.id] = gears
+        let car = data.car
+        XCTAssertEqual(car.ecu, maps)
+        XCTAssertEqual(car.suspension, suspension)
+        XCTAssertEqual(car.transmission, gears)
+        XCTAssertEqual(DynoGame(data: data).car.transmission, gears)
+    }
+
+    func testPressesUnderTheLeaveQuestionDoNothing() throws {
+        let (game, _) = try game("en")
+        game.press()
+        game.back()
+        game.press()
+        game.advance(1)
+        XCTAssertEqual(game.run.totalSteps, 0)
+        game.stay()
+        game.advance(0.05)
+        XCTAssertEqual(game.run.attemptsLeft, 2)
+        XCTAssertGreaterThan(game.run.totalSteps, 0)
+    }
 }
