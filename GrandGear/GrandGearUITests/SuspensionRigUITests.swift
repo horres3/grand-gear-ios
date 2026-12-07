@@ -175,6 +175,11 @@ final class SuspensionRigUITests: XCTestCase {
         XCTAssertEqual((0..<3).map { label(app, "rigHigh\($0)") }, ["stiffer", "stronger", "higher: launch"])
         XCTAssertEqual(label(app, "rigClearance"), "12 cm")
         keep(XCUIScreen.main.screenshot(), "en-rig-0-start")
+        let spring = app.otherElements["rigSlider0"]
+        spring.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.98)))
+        XCTAssertEqual(spring.value as? String, "100")
+        spring.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.98)))
+        XCTAssertEqual(spring.value as? String, "0")
 
         slide(app, 0, to: 0)
         slide(app, 1, to: 1)
@@ -208,5 +213,19 @@ final class SuspensionRigUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-rig-3-leave")
         app.buttons["rigGo"].tap()
         XCTAssertEqual(label(app, "stock2"), "In stock: 0")
+    }
+
+    func testWithoutASpringTheSlotOffersToBuyOneAndNothingIsSpent() {
+        let app = launch(language: "ru", locale: "ru_RU", save: save(springs: [0, 0, 0]))
+        app.buttons["garage"].tap()
+        XCTAssertEqual(label(app, "stock2"), "В наличии: 0")
+        app.buttons["part2"].tap()
+        if app.buttons["enterConfirm"].exists { app.buttons["enterConfirm"].tap() }
+        XCTAssertTrue(app.staticTexts["offerName"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["rigTitle"].exists)
+        keep(XCUIScreen.main.screenshot(), "ru-rig-10-no-spring")
+        app.buttons["buyCancel"].tap()
+        XCTAssertEqual(label(app, "stock2"), "В наличии: 0")
+        XCTAssertEqual(label(app, "balance"), "500")
     }
 }
