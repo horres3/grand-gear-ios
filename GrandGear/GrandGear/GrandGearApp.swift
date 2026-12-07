@@ -114,15 +114,19 @@ struct RootView: View {
 
     private func openFlash(_ part: PartDef) -> Bool {
         let car = data.cars[carIndex].config
-        guard case .spent(_, let tier) = wallet.spend(carId: car.id, partId: part.id) else { return false }
+        guard let tier = wallet.lowestTier(part.id) else { return false }
+        let game: FlashBarGame
         do {
-            flash = try FlashBarGame(
+            game = try FlashBarGame(
                 car: car, bar: data.flashBar, tune: data.tune, suspension: data.suspension, texts: data.texts, tier: tier,
                 current: data.flashShare[car.id] ?? 0.0, seed: .random(in: .min ... .max), hits: RootView.flashHits
             )
         } catch {
             failure = "\(error)"
+            return true
         }
+        guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        flash = game
         return true
     }
 

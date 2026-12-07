@@ -23,6 +23,10 @@ final class FlashBarGame: ObservableObject {
     static let hitFlashS = 0.5
     static let curveStepRpm = 100.0
     static let letters: [Character: FlashZone] = ["R": .red, "G": .grey, "B": .blue, "P": .purple]
+
+    static func noviceUseful(current: Double, purple: Double) -> Bool {
+        (current * 100).rounded() < (purple * 100).rounded()
+    }
     private static let legendKeys = [
         "grand_gear_flash_legend_red", "grand_gear_flash_legend_grey", "grand_gear_flash_legend_blue", "grand_gear_flash_legend_purple",
     ]

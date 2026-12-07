@@ -241,4 +241,27 @@ final class FlashBarScreenTests: XCTestCase {
             XCTAssertLessThan(try XCTUnwrap(now.timeFinish), was, id)
         }
     }
+
+    func testNoviceIsClosedOnceTheShownShareRoundsToThePurpleShare() {
+        XCTAssertTrue(FlashBarGame.noviceUseful(current: 0.0, purple: 0.5))
+        XCTAssertTrue(FlashBarGame.noviceUseful(current: 0.494, purple: 0.5))
+        XCTAssertFalse(FlashBarGame.noviceUseful(current: 0.4999, purple: 0.5))
+        XCTAssertFalse(FlashBarGame.noviceUseful(current: 0.5, purple: 0.5))
+        XCTAssertFalse(FlashBarGame.noviceUseful(current: 0.8, purple: 0.5))
+    }
+
+    func testTheWalletSpendsTheLowestTierItNamedBeforeTheGameWasBuilt() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let world = TestWorld()
+        let wallet = world.wallet(data)
+        let car = try XCTUnwrap(wallet.economy.snapshot().owned.first)
+        XCTAssertNil(wallet.lowestTier("ecu_connector"))
+        XCTAssertTrue(wallet.economy.addPart("t-rare", "ecu_connector", .rare))
+        XCTAssertTrue(wallet.economy.addPart("t-epic", "ecu_connector", .epic))
+        XCTAssertEqual(wallet.lowestTier("ecu_connector"), .rare)
+        guard case .spent(let left, let tier) = wallet.spend(carId: car, partId: "ecu_connector", tier: .rare) else { return XCTFail() }
+        XCTAssertEqual(left, 1)
+        XCTAssertEqual(tier, .rare)
+        XCTAssertEqual(wallet.lowestTier("ecu_connector"), .epic)
+    }
 }

@@ -225,7 +225,7 @@ struct GarageView: View {
         self.offer = nil
     }
 
-    private var noviceUseful: Bool { (data.flashShare[car.id] ?? 0) < data.flashBar.purpleShare }
+    private var noviceUseful: Bool { FlashBarGame.noviceUseful(current: data.flashShare[car.id] ?? 0, purple: data.flashBar.purpleShare) }
 
     private func enter(_ part: PartDef, master: Bool = true) {
         entry = nil
