@@ -73,7 +73,12 @@ final class RaceGame: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
     @Published private(set) var duelResult: DuelResult?
-    @Published var asking = false
+    @Published var asking = false {
+        didSet { refreshCoach() }
+    }
+    @Published private(set) var coach: CoachShow?
+    private var resultScene: CoachScene?
+    private var resultArg = ""
     private(set) var startMs: Int64 = 0
 
     init(data: GameData, wallet: Wallet, distanceM: Double, duel: Duel? = nil) throws {
@@ -155,6 +160,47 @@ final class RaceGame: ObservableObject {
         }
     }
 
+    private func refreshCoach() {
+        guard coach == nil else { return }
+        if let resultScene {
+            coach = CoachShow(resultScene, arg: resultArg)
+        } else if asking, ChapterGuide.lessonDue(wallet.onboarding, .heatLine) {
+            coach = CoachShow(.heat)
+        }
+    }
+
+    func coachNext() {
+        guard var show = coach else { return }
+        guard show.next() else {
+            coach = show
+            return
+        }
+        coach = nil
+        let scene = show.scene
+        if scene == resultScene {
+            wallet.onboardingSeen { ChapterGuide.seenOnResult($0, scene) }
+            wallet.storySeen(scene)
+            resultScene = nil
+        } else if scene == .heat {
+            wallet.onboardingSeen { $0.mark(.heatLine) }
+        }
+        refreshCoach()
+    }
+
+    private func showResultScene(_ duel: Duel, _ outcome: CampaignOutcome) throws {
+        let config = wallet.campaign.config
+        let raceId = config.races[duel.race].id
+        let onboarding = wallet.onboarding
+        var lost = false
+        if case .lost = outcome { lost = true }
+        resultScene = ChapterGuide.resultScene(onboarding, raceId: raceId, won: outcome.win != nil)
+            ?? MapStories.resultScene(onboarding, raceId: raceId, firstWin: outcome.win?.firstWin == true)
+            ?? ClubGuide.lostScene(raceId: raceId, lost: lost)
+        let prize = config.races[try config.racesOfMap(try config.mapOfRace(duel.race)).last ?? duel.race].prizeCar
+        resultArg = data.cars.first { $0.config.id == prize }?.config.name ?? ""
+        refreshCoach()
+    }
+
     func acceptHeat() {
         wallet.acceptHot(data.car.id)
         asking = false
@@ -181,6 +227,7 @@ final class RaceGame: ObservableObject {
                     carName: { id in cars.first { $0.config.id == id }?.config.name ?? id },
                     cooled: pay.outcome.win != nil && wallet.campaign.heat.coolingLeftMs(data.car.id, wallet.now) > 0
                 )
+                do { try showResultScene(duel, pay.outcome) } catch { problem = "\(error)" }
             } catch {
                 reward = 0
                 boxLine = ""

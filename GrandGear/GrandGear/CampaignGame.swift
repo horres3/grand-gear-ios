@@ -195,8 +195,15 @@ final class CampaignGame: ObservableObject {
     private(set) var arrivedStop = -1
     private(set) var arrivedAt: Date?
     @Published private(set) var sheet: CampaignSheet
-    @Published var asking = false
+    @Published var asking = false {
+        didSet { refreshCoach() }
+    }
+    @Published private(set) var coach: CoachShow?
     private var timer: Timer?
+    private var chapterScene: CoachScene?
+    private var storyScene: CoachScene?
+    private var clubDue: Bool
+    private var heatDue: Bool
 
     private var campaign: Campaign { wallet.campaign }
     private var config: CampaignConfig { wallet.campaign.config }
@@ -219,7 +226,72 @@ final class CampaignGame: ObservableObject {
         let books = KingBooks()
         self.books = books
         sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: carIndex, view: try config.mapOfRace(selected), selected: selected, hideTarget: !legs.isEmpty)
+        chapterScene = ChapterGuide.mapScene(wallet.onboarding, wins: campaign.wins)
+        storyScene = try MapStories.mapScene(wallet.onboarding, campaign)
+        clubDue = ChapterGuide.lessonDue(wallet.onboarding, .clubLine)
+        heatDue = ChapterGuide.lessonDue(wallet.onboarding, .heatLine)
         if !legs.isEmpty { beginLeg(0) }
+        refreshCoach()
+    }
+
+    func clubFresh(_ map: Int) -> Bool {
+        (try? ClubGuide.fresh(wallet.onboarding, campaign, map: map)) == true
+    }
+
+    private func refreshCoach() {
+        guard coach == nil else { return }
+        if let scene = chapterScene {
+            var note = ""
+            if ChapterGuide.giftDue(wallet.onboarding, scene) {
+                switch wallet.giveRayGear() {
+                case let .paid(credits)?: note = texts.format("grand_gear_coach_gift_paid", texts.integer(credits))
+                case .placed?: note = texts.get("grand_gear_coach_gift_placed")
+                default: note = ""
+                }
+            }
+            let price = wallet.economy.config.parts.first { $0.slot == "suspension" }?.price ?? 0
+            coach = CoachShow(scene, arg: texts.integer(price), note: note)
+            return
+        }
+        if asking, heatDue {
+            coach = CoachShow(.heat)
+            return
+        }
+        if driving { return }
+        if let scene = storyScene {
+            coach = CoachShow(scene)
+            return
+        }
+        guard sheet.side, clubFresh(sheet.view) else { return }
+        if wallet.onboarding == nil {
+            wallet.clubSeen()
+        } else if clubDue {
+            coach = CoachShow(.club)
+        }
+    }
+
+    func coachNext() {
+        guard var show = coach else { return }
+        guard show.next() else {
+            coach = show
+            return
+        }
+        coach = nil
+        let scene = show.scene
+        if scene == chapterScene {
+            wallet.onboardingSeen { ChapterGuide.seenOnMap($0, scene) }
+            chapterScene = nil
+        } else if scene == storyScene {
+            wallet.storySeen(scene)
+            storyScene = nil
+        } else if scene == .club {
+            wallet.onboardingSeen { $0.mark(.clubLine) }
+            clubDue = false
+        } else if scene == .heat {
+            wallet.onboardingSeen { $0.mark(.heatLine) }
+            heatDue = false
+        }
+        refreshCoach()
     }
 
     deinit {
@@ -286,6 +358,7 @@ final class CampaignGame: ObservableObject {
         parked = try CampaignRoute.park(look, config, campaign.carStop)
         carMap = try config.mapOfRace(campaign.carStop)
         sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: carMap, selected: campaign.carStop, hideTarget: false)
+        refreshCoach()
     }
 
     func browse(_ step: Int) throws {
@@ -294,6 +367,7 @@ final class CampaignGame: ObservableObject {
         let range = try config.racesOfMap(view)
         let pick = range[CampaignRoute.pick(try range.map { try shownState($0) })]
         sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: view, selected: pick, hideTarget: driving)
+        refreshCoach()
     }
 
     func select(_ race: Int) throws {

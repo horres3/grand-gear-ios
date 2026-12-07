@@ -25,6 +25,9 @@ struct RaceView: View {
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    if let show = game.coach {
+                        CoachLayer(show: show, texts: game.data.texts) { game.coachNext() }
+                    }
                 } else {
                     Controls(game: game, k: k, bottomInset: insets.bottom)
                     BackKey(game: game, k: k, leave: leave)

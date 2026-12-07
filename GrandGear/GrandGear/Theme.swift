@@ -24,6 +24,12 @@ enum Theme {
     static let tierCommon = UIColor(hex: "9AA5A0")
     static let tierRare = UIColor(hex: "3F7BFF")
     static let tierEpic = UIColor(hex: "B36BFF")
+    static let mentorSkin = UIColor(hex: "D9A888")
+    static let mentorSkinShade = UIColor(hex: "C99878")
+    static let mentorMouth = UIColor(hex: "8D5E44")
+    static let mentorOveralls = UIColor(hex: "34405E")
+    static let mentorBeard = smoke
+    static let mentorCap = track
 
     static func tier(_ tier: PartTier) -> UIColor {
         switch tier {

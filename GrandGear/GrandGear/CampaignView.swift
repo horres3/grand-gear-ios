@@ -312,7 +312,11 @@ struct CampaignView: View {
             case .open: s.polygon([(cx - 5, y - 7), (cx - 5, y + 7), (cx + 7, y)], Theme.accent.color)
             case .locked: s.lock(cx, y, 0.7, Theme.muted.color)
             }
-            if m == sheet.view { s.rect(cx - L.pip / 2, y - 14, L.pip, 3, Theme.text.color) }
+            if m == sheet.view {
+                s.rect(cx - L.pip / 2, y - 14, L.pip, 3, Theme.text.color)
+            } else if game.clubFresh(m) {
+                s.circle(cx + L.pip / 2, y + L.pip / 2, 5, Theme.accent2.color)
+            }
             cx += L.pip + L.pipGap
         }
         s.rect(1060, 640, 190, 52, Theme.shade2.color, radius: 26)
@@ -604,6 +608,15 @@ struct CampaignView: View {
     }
 
     var body: some View {
+        ZStack {
+            screen
+            if let show = game.coach {
+                CoachLayer(show: show, texts: texts) { game.coachNext() }
+            }
+        }
+    }
+
+    private var screen: some View {
         BoardScreen(covered: game.asking) { k in
             board(k: k)
         } cover: { k in
