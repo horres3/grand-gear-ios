@@ -177,8 +177,7 @@ final class SuspensionRigGame: ObservableObject {
         do {
             let share = try run.share(spring: values[0], damper: values[1])
             let tuned = try candidate(share)
-            kept = !(try SuspensionRig.better(car, cfg, candidate: tuned.suspension))
-            if !kept { installed = tuned.suspension }
+            let better = try SuspensionRig.better(car, cfg, candidate: tuned.suspension)
             let was = try simulate(car, RaceInput(), distanceM: Sim.mileM, suspension: cfg)
             let now = try simulate(tuned, RaceInput(), distanceM: Sim.mileM, suspension: cfg)
             let halfWas = try simulate(car, RaceInput(), distanceM: Sim.halfMileM, suspension: cfg)
@@ -193,6 +192,8 @@ final class SuspensionRigGame: ObservableObject {
                 half: change(halfWas.timeFinish, halfNow.timeFinish),
                 mile: change(was.timeFinish, now.timeFinish)
             )
+            kept = !better
+            if better { installed = tuned.suspension }
         } catch {
             problem = "\(error)"
         }
