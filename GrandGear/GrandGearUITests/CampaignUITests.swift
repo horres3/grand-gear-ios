@@ -28,13 +28,24 @@ final class CampaignUITests: XCTestCase {
         }
     }
 
-    private func apexSave(won: [String], carStop: Int) -> String {
+    @discardableResult
+    private func passCoach(_ app: XCUIApplication) -> [String] {
+        var names: [String] = []
+        while names.count < 6, app.buttons["coachNext"].waitForExistence(timeout: 1.5) {
+            names.append(any(app, "coachName").label)
+            Thread.sleep(forTimeInterval: 0.4)
+            app.buttons["coachNext"].tap()
+        }
+        return names
+    }
+
+    private func apexSave(won: [String], carStop: Int, onboarding: String = "") -> String {
         let races = won.map { "\"\($0)\"" }.joined(separator: ",")
         return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{},"
             + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\",\"apex_ultra\"],\"seed\":\"7\",\"dailyClaims\":5,"
             + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
             + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{},"
-            + "\"campaign\":{\"won\":[\(races)],\"best\":{},\"carStop\":\(carStop),\"heat\":{}}}"
+            + "\"campaign\":{\"won\":[\(races)],\"best\":{},\"carStop\":\(carStop),\"heat\":{}}\(onboarding)}"
     }
 
     private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -172,6 +183,32 @@ final class CampaignUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["cardKing"].label, "Ring Road King")
     }
 
+    func testRussianRayGivesTheGearboxWithTheDocksSceneOnce() {
+        let save = apexSave(won: ["yard"], carStop: 1, onboarding: ",\"onboarding\":{\"step\":\"done\",\"marks\":[]}")
+        let app = launch(language: "ru", locale: "ru_RU", save: save)
+        app.buttons["track"].tap()
+        XCTAssertTrue(app.buttons["coachNext"].waitForExistence(timeout: 10))
+        XCTAssertEqual(any(app, "coachName").label, "Король промзоны")
+        XCTAssertEqual(any(app, "coachPart").label, "ГЛАВА 1 ИЗ 3")
+        XCTAssertFalse(any(app, "coachGiftNote").exists)
+        shot("ru-6-docks-scene")
+        Thread.sleep(forTimeInterval: 0.4)
+        app.buttons["coachNext"].tap()
+        XCTAssertEqual(any(app, "coachName").label, "РЭЙ")
+        XCTAssertEqual(any(app, "coachGiftTitle").label, "Шестерня главной пары: +1 от Рэя")
+        XCTAssertEqual(any(app, "coachGiftNote").label, "Лежит на складе")
+        shot("ru-7-ray-gift")
+        Thread.sleep(forTimeInterval: 0.4)
+        app.buttons["coachNext"].tap()
+        XCTAssertFalse(app.buttons["coachNext"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["campaignStart"].exists)
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["track"].tap()
+        XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["coachNext"].waitForExistence(timeout: 1.5))
+    }
+
     func testEnglishTheBossIsManualOnlyAndLeavingMidRaceReturnsToTheSameStopUnpaid() {
         let app = launch(language: "en", locale: "en_US", save: apexSave(won: ["yard", "docks", "ring"], carStop: 3))
         openMap(app)
@@ -204,7 +241,13 @@ final class CampaignUITests: XCTestCase {
         let app = launch(language: "en", locale: "en_US", save: apexSave(won: ["yard", "docks", "ring", "boss"], carStop: 4))
         app.buttons["carNext"].tap()
         XCTAssertEqual(app.staticTexts["carName"].label, "Apex Ultra")
-        openMap(app)
+        app.buttons["track"].tap()
+        XCTAssertTrue(app.buttons["coachNext"].waitForExistence(timeout: 10))
+        XCTAssertEqual(any(app, "coachName").label, "Port Boss")
+        XCTAssertFalse(any(app, "coachAbout").exists)
+        shot("en-9a-port-story")
+        XCTAssertEqual(passCoach(app), ["Port Boss", "RAY", "RAY"])
+        XCTAssertFalse(app.buttons["coachNext"].exists)
         XCTAssertEqual(app.staticTexts["mapName"].label, "PORT")
         XCTAssertFalse(any(app, "garageNote").exists)
         app.buttons["mapPrev"].tap()
@@ -229,6 +272,9 @@ final class CampaignUITests: XCTestCase {
         XCTAssertTrue(any(app, "resultTitle").label.contains("DEFEAT"), any(app, "resultTitle").label)
         XCTAssertEqual(app.staticTexts["resultGap"].label, "slower by 1.20 s")
         XCTAssertTrue(app.staticTexts["resultOpponent"].label.contains("33.95"), app.staticTexts["resultOpponent"].label)
+        XCTAssertTrue(app.buttons["coachNext"].waitForExistence(timeout: 3))
+        shot("en-10a-club-lost-ray")
+        XCTAssertEqual(passCoach(app), ["RAY"])
         shot("en-10-club-lost")
         app.buttons["toMenu"].tap()
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))

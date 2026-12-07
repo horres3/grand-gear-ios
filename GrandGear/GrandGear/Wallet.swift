@@ -21,12 +21,14 @@ final class Wallet: ObservableObject {
     let time: GameTime
     private let store: UserDefaults
     private var opSeq = 0
+    private(set) var onboarding: Onboarding?
 
     init(config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
         self.campaign = Campaign(campaign)
+        onboarding = .told
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
@@ -34,8 +36,10 @@ final class Wallet: ObservableObject {
                 try economy.restore(saved.economy)
                 if let progress = saved.campaign { try self.campaign.restore(progress) }
                 opSeq = saved.opSeq
+                onboarding = saved.onboarding
             } catch {
                 NSLog("GameSave: the save is set aside: %@", "\(error)")
+                onboarding = nil
                 store.set(text, forKey: Wallet.freeRejectedKey(store))
             }
         }
@@ -70,10 +74,41 @@ final class Wallet: ObservableObject {
 
     func save() {
         do {
-            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), campaign: campaign.snapshot())), forKey: Wallet.saveKey)
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), campaign: campaign.snapshot(), onboarding: onboarding)), forKey: Wallet.saveKey)
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
+    }
+
+    func onboardingSeen(_ change: (Onboarding) -> Onboarding) {
+        guard let now = onboarding else { return }
+        let next = change(now)
+        guard next != now else { return }
+        onboarding = next
+        save()
+    }
+
+    func storySeen(_ scene: CoachScene) {
+        let next = MapStories.seen(onboarding, scene)
+        guard next != onboarding else { return }
+        onboarding = next
+        save()
+    }
+
+    func clubSeen() {
+        let next = ClubGuide.seen(onboarding)
+        guard next != onboarding else { return }
+        onboarding = next
+        save()
+    }
+
+    func giveRayGear() -> GiftResult? {
+        guard let now = onboarding, !now.seen(.gearGift), let gear = economy.config.parts.first(where: { $0.slot == "gearbox" }) else { return nil }
+        objectWillChange.send()
+        let result = economy.giftPart(nextOp("ray-gear"), gear.id, .common)
+        onboarding = now.mark(.gearGift)
+        save()
+        return result
     }
 
     func tick() {
