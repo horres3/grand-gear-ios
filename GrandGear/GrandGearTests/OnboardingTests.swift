@@ -24,6 +24,8 @@ final class OnboardingTests: XCTestCase {
         let odd = try OnboardingSave.fromMap(try XCTUnwrap(Json.parse("{\"step\":\"later\",\"marks\":[\"ring_win\",\"new_mark\"]}").object))
         XCTAssertEqual(odd, Onboarding(step: .done, marks: [.ringWin]))
         XCTAssertThrowsError(try OnboardingSave.fromMap(try XCTUnwrap(Json.parse("{\"step\":\"done\",\"marks\":[1]}").object)))
+        XCTAssertThrowsError(try OnboardingSave.fromMap(try XCTUnwrap(Json.parse("{\"step\":\"done\"}").object)))
+        XCTAssertEqual(try OnboardingSave.fromMap(try XCTUnwrap(Json.parse("{\"step\":\"REMATCH\",\"marks\":[]}").object)), .told)
         XCTAssertEqual(OnboardingMark.allCases.filter(\.story).count, 7)
     }
 

@@ -227,7 +227,7 @@ final class RaceGame: ObservableObject {
                     carName: { id in cars.first { $0.config.id == id }?.config.name ?? id },
                     cooled: pay.outcome.win != nil && wallet.campaign.heat.coolingLeftMs(data.car.id, wallet.now) > 0
                 )
-                try showResultScene(duel, pay.outcome)
+                do { try showResultScene(duel, pay.outcome) } catch { problem = "\(error)" }
             } catch {
                 reward = 0
                 boxLine = ""
