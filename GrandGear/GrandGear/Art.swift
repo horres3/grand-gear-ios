@@ -121,8 +121,16 @@ struct CarArt {
 }
 
 extension CarArt {
-    func draw(in cg: CGContext, fillWells: Bool = true, wheelAngleDeg: CGFloat = 0) {
-        if fillWells { Art.draw(wells, in: cg) }
+    func draw(in cg: CGContext, fillWells: Bool = true, wheelAngleDeg: CGFloat = 0, pitchDeg: CGFloat = 0) {
+        let pitched = { (layers: [ArtLayer]) in
+            cg.saveGState()
+            cg.translateBy(x: frontX, y: wheelY)
+            cg.rotate(by: pitchDeg * .pi / 180)
+            cg.translateBy(x: -frontX, y: -wheelY)
+            Art.draw(layers, in: cg)
+            cg.restoreGState()
+        }
+        if fillWells { pitched(wells) }
         for wheelX in [rearX, frontX] {
             cg.saveGState()
             cg.translateBy(x: wheelX, y: wheelY)
@@ -131,7 +139,7 @@ extension CarArt {
             Art.draw(spin, in: cg)
             cg.restoreGState()
         }
-        Art.draw(body, in: cg)
+        pitched(body)
     }
 }
 

@@ -24,14 +24,17 @@ struct GameData {
     let economy: EconomyConfig
     let tune: TuneConfig
     let flashBar: FlashBarConfig
+    let rig: SuspensionRigConfig
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
+    var tuned: [String: Suspension] = [:]
 
     var factoryCar: CarConfig { cars[carIndex].config }
 
     var car: CarConfig {
         var car = factoryCar
         if let maps = flashed[car.id] { car.ecu = maps }
+        if let suspension = tuned[car.id] { car.suspension = suspension }
         return car
     }
 
@@ -81,7 +84,8 @@ struct GameData {
             shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
             economy: economy,
             tune: try TuneLoader.fromJson(try text("tune/stage1.json")),
-            flashBar: try FlashBarLoader.fromJson(try text("tune/flashbar.json"))
+            flashBar: try FlashBarLoader.fromJson(try text("tune/flashbar.json")),
+            rig: try SuspensionRigLoader.fromJson(try text("tune/suspensionrig.json"))
         )
     }
 
