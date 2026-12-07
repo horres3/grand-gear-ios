@@ -157,3 +157,64 @@ public enum SuspensionModel {
         )
     }
 }
+
+public enum SuspensionCheck {
+    static let shareSearchSteps = 40
+    static let bestStiffnessSteps = 30
+    static let bestClearanceStepM = 0.01
+
+    private static func bestStiffness(_ car: CarConfig, _ cfg: SuspensionConfig) -> Double {
+        let w = 2 * Double.pi * cfg.bestFrequencyHz
+        return coerce(car.body.massKg / 4 * w * w, cfg.stiffnessNPerM.lowerBound, cfg.stiffnessNPerM.upperBound)
+    }
+
+    private static func bestDamping(_ car: CarConfig, _ cfg: SuspensionConfig, _ stiffness: Double) -> Double {
+        coerce(2 * cfg.bestDampingRatio * (stiffness * car.body.massKg / 4).squareRoot(), cfg.dampingNsPerM.lowerBound, cfg.dampingNsPerM.upperBound)
+    }
+
+    public static func shareSetup(_ car: CarConfig, _ cfg: SuspensionConfig, share: Double) throws -> Suspension {
+        try require(share >= 0.0 && share <= 1.0, "share must be 0..1")
+        let from = car.factorySuspension
+        let k = bestStiffness(car, cfg)
+        let c = bestDamping(car, cfg, k)
+        func blend(_ t: Double) throws -> Suspension {
+            try Suspension(
+                stiffnessNPerM: from.stiffnessNPerM * pow(k / from.stiffnessNPerM, t),
+                dampingNsPerM: from.dampingNsPerM * pow(c / from.dampingNsPerM, t),
+                clearanceM: from.clearanceM
+            )
+        }
+        if share == 0.0 || share == 1.0 { return try blend(share) }
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<shareSearchSteps {
+            let mid = (low + high) / 2
+            if SuspensionModel.share(car, cfg, try blend(mid)) < share { low = mid } else { high = mid }
+        }
+        return try blend((low + high) / 2)
+    }
+
+    public static func bestSetup(_ car: CarConfig, _ cfg: SuspensionConfig, distanceM: Double) throws -> Suspension {
+        var best = car.factorySuspension
+        var bestTime = Double.greatestFiniteMagnitude
+        let range = cfg.stiffnessNPerM
+        let ratio = pow(range.upperBound / range.lowerBound, 1.0 / Double(bestStiffnessSteps))
+        let stiffness = (0...bestStiffnessSteps).map { coerce(range.lowerBound * pow(ratio, Double($0)), range.lowerBound, range.upperBound) }
+            + [bestStiffness(car, cfg)]
+        var clearance = cfg.clearanceM.lowerBound
+        while clearance <= cfg.clearanceM.upperBound + 1e-9 {
+            for k in stiffness {
+                let s = try Suspension(stiffnessNPerM: k, dampingNsPerM: bestDamping(car, cfg, k), clearanceM: javaMin(clearance, cfg.clearanceM.upperBound))
+                var tuned = car
+                tuned.suspension = s
+                guard let time = try simulate(tuned, RaceInput(), distanceM: distanceM, suspension: cfg).timeFinish else { continue }
+                if time < bestTime {
+                    bestTime = time
+                    best = s
+                }
+            }
+            clearance += bestClearanceStepM
+        }
+        return best
+    }
+}
