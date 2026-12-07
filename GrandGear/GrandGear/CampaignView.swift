@@ -29,6 +29,11 @@ enum CampaignLayout {
     static let bannerH: CGFloat = 72
     static let stripY = mapY + mapH + stripGap
     static let stripPad: CGFloat = 16
+    static let stripSplit: CGFloat = 330
+    static let stripRow: CGFloat = 30
+    static let stripMark: CGFloat = 22
+    static let stripMarkGap: CGFloat = 16
+    static let free = CGRect(x: 764, y: 640, width: 280, height: 56)
     static let cardX: CGFloat = 828
     static let cardY: CGFloat = 30
     static let cardW: CGFloat = 412
@@ -317,6 +322,59 @@ struct CampaignView: View {
         s.circle(1090, 666, 2.86, Theme.accent2.color)
         s.rect(L.mapX, L.stripY, L.mapW, L.stripH, Theme.accent.color, radius: 14)
         s.rect(L.mapX + 2, L.stripY + 2, L.mapW - 4, L.stripH - 4, Theme.panel.color, radius: 12)
+        drawStrip(s)
+    }
+
+    private var stripTop: CGFloat { L.stripY + L.stripH - L.stripPad }
+
+    private var stripX: CGFloat { L.mapX + L.stripSplit + L.stripPad }
+
+    private var stripRight: CGFloat { L.mapX + L.mapW - L.stripPad }
+
+    private var chipWidth: CGFloat { Measure.width(texts.get("grand_gear_task_chip")) }
+
+    private func gapColor(_ m: Double) -> UIColor {
+        if m >= KingStrip.levelM { return Theme.accent }
+        if m <= -KingStrip.levelM { return Theme.stateRisk }
+        return Theme.muted
+    }
+
+    private func drawStrip(_ s: Sketch) {
+        let strip = game.sheet.strip
+        s.rect(L.mapX + L.stripSplit, L.stripY + L.stripPad, 2, L.stripH - 2 * L.stripPad, Theme.shade2.color)
+        if strip.task { s.rect(stripX, stripTop - 30, chipWidth + 16, 28, Theme.accent.color, radius: 6) }
+        for r in strip.gaps.indices where r > 0 || !strip.noAuto {
+            let cy = stripTop - 50 - CGFloat(r) * L.stripRow
+            let cx = stripRight - Measure.width(strip.values[r]) - L.stripMark
+            let m = strip.gaps[r]
+            if m >= KingStrip.levelM {
+                s.check(cx, cy, 16, Theme.accent.color, 3)
+            } else if m <= -KingStrip.levelM {
+                s.line(cx - 6, cy - 6, cx + 6, cy + 6, 3, Theme.stateRisk.color)
+                s.line(cx - 6, cy + 6, cx + 6, cy - 6, 3, Theme.stateRisk.color)
+            } else {
+                s.rect(cx - 6, cy - 1.5, 12, 3, Theme.muted.color)
+            }
+        }
+    }
+
+    private func stripTexts(k: CGFloat) -> some View {
+        let strip = game.sheet.strip
+        let chip = chipWidth
+        return ZStack {
+            if strip.task {
+                boardText(texts.get("grand_gear_task_chip"), stripX + 8, stripTop - 4, chip, .leading, Theme.bg, id: "stripChip", k: k)
+                boardText(strip.head, stripX + chip + 26, stripTop - 4, stripRight - stripX - chip - 26, .leading, Theme.text, id: "stripHead", k: k)
+            } else {
+                boardText(strip.head, stripX, stripTop - 4, stripRight - stripX, .leading, Theme.muted, id: "stripHead", k: k)
+            }
+            ForEach(strip.gaps.indices, id: \.self) { r in
+                let y = stripTop - 40 - CGFloat(r) * L.stripRow
+                let markX = stripRight - Measure.width(strip.values[r]) - L.stripMark
+                boardText(strip.labels[r], stripX, y, Swift.max(markX - L.stripMarkGap - stripX, 1), .leading, Theme.muted, id: "stripLabel\(r)", k: k)
+                boardText(strip.values[r], stripX, y, stripRight - stripX, .trailing, gapColor(strip.gaps[r]), id: "stripValue\(r)", k: k)
+            }
+        }
     }
 
     private func drawPrize(_ s: Sketch) {
@@ -479,6 +537,7 @@ struct CampaignView: View {
                 }
             }
             boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "back", k: k, action: back)
+            boardKey(texts.get("grand_gear_campaign_free_race"), L.free.minX, L.free.minY, L.free.width, L.free.height, size: FontSize.small, id: "freeRace", k: k, action: back)
             Plate(label: "<", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: sheet.view > 0)
                 .pressable(id: "mapPrev", label: "<") { act { try game.browse(-1) } }
                 .at(L.switchLeft, L.arrowY, L.arrow, L.arrow, k: k)
@@ -510,13 +569,14 @@ struct CampaignView: View {
             }
             boardText(
                 CampaignTexts.king(texts, game.data.campaign.races[sheet.card.race].id).uppercased(with: texts.locale), L.mapX + L.stripPad,
-                L.stripY + L.stripH - L.stripPad, L.mapW - 2 * L.stripPad, .leading, Theme.accent2, id: "stripKing", k: k
+                L.stripY + L.stripH - L.stripPad, L.stripSplit - 2 * L.stripPad, .leading, Theme.accent2, id: "stripKing", k: k
             )
             gameText(sheet.card.challenge, k: k)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
                 .accessibilityIdentifier("stripLine")
-                .at(L.mapX + L.stripPad, L.stripY + L.stripPad, L.mapW - 2 * L.stripPad, L.stripH - 2 * L.stripPad - 34, k: k, alignment: .topLeading)
+                .at(L.mapX + L.stripPad, L.stripY + L.stripPad, L.stripSplit - 2 * L.stripPad, L.stripH - 2 * L.stripPad - 34, k: k, alignment: .topLeading)
+            stripTexts(k: k)
             stopKeys(k: k)
             cardTexts(k: k)
             startArea(k: k)
