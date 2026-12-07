@@ -48,7 +48,7 @@ struct Texts {
     func format(_ key: String, _ args: String...) -> String { Texts.apply(get(key), args) }
 
     func number(_ value: Double, digits: Int = 2) -> String {
-        String(format: "%.\(digits)f", locale: locale, value)
+        String(format: "%.\(digits)f", value).replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
     }
 
     func integer(_ value: Int) -> String {

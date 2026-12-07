@@ -177,6 +177,7 @@ struct GarageView: View {
     @ObservedObject var wallet: Wallet
     @Binding var carIndex: Int
     let stock: () -> Void
+    let dyno: () -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -435,9 +436,9 @@ struct GarageView: View {
                 .pressable(id: "stock", label: texts.get("grand_gear_garage_button_stock"), action: stock)
                 .at(1050, GarageView.cardY, 210, GarageView.cardH, k: k)
             specs(k: k)
-            let dyno = texts.get("grand_gear_garage_button_dyno")
-            Plate(label: dyno, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                .pressable(id: "dyno", label: dyno) { if wallet.economy.owns(car.id) { showSoon() } }
+            let dynoLabel = texts.get("grand_gear_garage_button_dyno")
+            Plate(label: dynoLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "dyno", label: dynoLabel) { if wallet.economy.owns(car.id) { dyno() } }
                 .at(830, 200, 250, 90, k: k)
             if soonShown {
                 ZStack {
