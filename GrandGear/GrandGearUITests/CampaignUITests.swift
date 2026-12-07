@@ -1,0 +1,137 @@
+import XCTest
+
+final class CampaignUITests: XCTestCase {
+    private static let yardHoldS = 22.33 + 4
+    private static let docksHoldS = 33.52 + 4
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func apexSave(won: [String], carStop: Int) -> String {
+        let races = won.map { "\"\($0)\"" }.joined(separator: ",")
+        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{},"
+            + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\",\"apex_ultra\"],\"seed\":\"7\",\"dailyClaims\":5,"
+            + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
+            + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{},"
+            + "\"campaign\":{\"won\":[\(races)],\"best\":{},\"carStop\":\(carStop),\"heat\":{}}}"
+    }
+
+    private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id]
+    }
+
+    private func openMap(_ app: XCUIApplication) {
+        app.buttons["track"].tap()
+        XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10) || app.staticTexts["lockedText"].exists)
+        XCTAssertFalse(app.staticTexts["problem"].exists)
+    }
+
+    private func race(_ app: XCUIApplication, holdS: Double) {
+        let gas = app.buttons["gas"]
+        XCTAssertTrue(gas.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["problem"].exists)
+        gas.press(forDuration: holdS)
+        XCTAssertTrue(app.staticTexts["resultTime"].waitForExistence(timeout: 5))
+    }
+
+    func testRussianANewGameLosesTheYardByEightHundredthsAndComesBackToTheMap() {
+        let app = launch(language: "ru", locale: "ru_RU")
+        openMap(app)
+        XCTAssertEqual(app.staticTexts["mapName"].label, "ГОРОД")
+        XCTAssertEqual(app.staticTexts["cardKing"].label, "Король двора")
+        XCTAssertTrue(app.buttons["stop0"].isSelected)
+        XCTAssertEqual(app.staticTexts["yourCar"].label, "ВАША KAZE SX-2")
+        XCTAssertFalse(app.staticTexts["swapHint"].exists)
+        shot("ru-1-map")
+        app.buttons["stop2"].tap()
+        XCTAssertTrue(app.staticTexts["lockedText"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["campaignStart"].exists)
+        shot("ru-2-locked")
+        app.buttons["mapNext"].tap()
+        XCTAssertEqual(app.staticTexts["mapName"].label, "ПОРТ")
+        shot("ru-3-port")
+        app.buttons["mapPrev"].tap()
+        app.buttons["stop0"].tap()
+        app.buttons["campaignStart"].tap()
+        XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["auto"].exists)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 9) {
+            let image = XCUIScreen.main.screenshot()
+            DispatchQueue.main.async {
+                let attachment = XCTAttachment(screenshot: image)
+                attachment.name = "ru-4-duel"
+                attachment.lifetime = .keepAlways
+                self.add(attachment)
+            }
+        }
+        race(app, holdS: CampaignUITests.yardHoldS)
+        XCTAssertTrue(any(app, "resultTitle").label.contains("ПОРАЖЕНИЕ"), any(app, "resultTitle").label)
+        XCTAssertEqual(app.staticTexts["resultGap"].label, "медленнее на 0,08 с")
+        XCTAssertTrue(app.staticTexts["resultOpponent"].label.contains("22,24"), app.staticTexts["resultOpponent"].label)
+        XCTAssertEqual(app.staticTexts["resultReward"].label, "За поражение награды нет")
+        shot("ru-5-lost")
+        app.buttons["toMenu"].tap()
+        XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["stop0"].isSelected)
+        XCTAssertEqual(app.staticTexts["cardRow1"].label, "-")
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+    }
+
+    func testEnglishApexWinsTheDocksHeatsTheEngineAndTheMapDrivesOn() {
+        let app = launch(language: "en", locale: "en_US", save: apexSave(won: ["yard"], carStop: 1))
+        app.buttons["carNext"].tap()
+        XCTAssertEqual(app.staticTexts["carName"].label, "Apex Ultra")
+        openMap(app)
+        XCTAssertTrue(app.buttons["stop1"].isSelected)
+        XCTAssertEqual(app.staticTexts["cardKing"].label, "Docks King")
+        XCTAssertEqual(app.staticTexts["yourCar"].label, "YOUR APEX ULTRA")
+        XCTAssertTrue(app.staticTexts["swapHint"].exists)
+        shot("en-1-map")
+        app.buttons["campaignStart"].tap()
+        race(app, holdS: CampaignUITests.docksHoldS)
+        XCTAssertTrue(any(app, "resultTitle").label.contains("VICTORY"), any(app, "resultTitle").label)
+        XCTAssertEqual(app.staticTexts["resultGap"].label, "faster by 1.23 s")
+        XCTAssertTrue(app.staticTexts["resultBonus"].exists)
+        shot("en-2-won")
+        app.buttons["retry"].tap()
+        race(app, holdS: CampaignUITests.docksHoldS)
+        XCTAssertTrue(any(app, "resultTitle").label.contains("VICTORY"))
+        XCTAssertFalse(app.staticTexts["resultBonus"].exists)
+        app.buttons["retry"].tap()
+        XCTAssertTrue(app.staticTexts["heatTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["heatTitle"].label, "Engine is hot")
+        shot("en-3-hot")
+        app.buttons["heatRace"].tap()
+        race(app, holdS: CampaignUITests.docksHoldS)
+        XCTAssertTrue(app.staticTexts["coolingClock"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["coolingCaption"].exists)
+        shot("en-4-cooling")
+        app.buttons["toMenu"].tap()
+        XCTAssertTrue(app.buttons["skipDrive"].waitForExistence(timeout: 5))
+        shot("en-5-drive")
+        app.buttons["skipDrive"].tap()
+        XCTAssertTrue(app.buttons["stop2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["stop2"].isSelected)
+        app.buttons["stop1"].tap()
+        XCTAssertTrue(app.staticTexts["coolingCaption"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["cardLabel2"].label.hasPrefix("Repeat"), app.staticTexts["cardLabel2"].label)
+        shot("en-6-map-cooling")
+        app.terminate()
+        app.launchArguments = app.launchArguments.filter { !$0.hasPrefix("-save") && !$0.hasPrefix("\"{") }
+        app.launch()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        app.buttons["carNext"].tap()
+        openMap(app)
+        XCTAssertTrue(app.buttons["stop2"].isSelected)
+        XCTAssertEqual(app.staticTexts["cardKing"].label, "Ring Road King")
+    }
+}
