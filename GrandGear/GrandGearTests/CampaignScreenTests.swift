@@ -324,7 +324,8 @@ final class CampaignScreenTests: XCTestCase {
     func testTheKazeClubIsAOneMakeSideMapWithBuiltRivals() throws {
         let data = try data()
         let texts = data.texts
-        let wallet = TestWorld().wallet(data)
+        let world = TestWorld()
+        let wallet = world.wallet(data)
         let club = try data.campaign.racesOfMap(1)
         XCTAssertEqual(club.map { data.campaign.races[$0].id }, ["club_dyno", "club_king"])
         XCTAssertEqual(try data.rivals.time(club[0]).bitPattern, 0x4040f97f3ca373f1)
@@ -369,5 +370,22 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(lostHere.sheet.card.garageNote, "")
         XCTAssertEqual(lostHere.sheet.card.state, .locked)
         XCTAssertEqual(try CampaignGame(data: data, wallet: wallet, carIndex: 0, focus: 0).sheet.card.race, wallet.campaign.targetStop())
+        XCTAssertTrue(lostHere.sheet.card.oneMake)
+        XCTAssertEqual(lostHere.sheet.card.playerIndex, 0)
+        let target = wallet.campaign.targetStop()
+        let time = try data.rivals.time(club[0])
+        let pay = try wallet.finishDuel(club[0], playerTime: time - 0.1, opponentTime: time, carId: "kaze_sx2", startMs: wallet.now)
+        XCTAssertEqual(pay.outcome.win?.firstWin, true)
+        XCTAssertEqual(wallet.campaign.targetStop(), target)
+        let won = try CampaignGame(data: data, wallet: wallet, carIndex: 3, focus: club[0])
+        XCTAssertFalse(won.driving)
+        XCTAssertEqual(won.sheet.stops.map(\.state), [.won, .open])
+        XCTAssertFalse(won.sheet.prizeWon)
+        let restarted = TestWorld()
+        restarted.store.set(world.store.string(forKey: Wallet.saveKey), forKey: Wallet.saveKey)
+        let again = restarted.wallet(data)
+        XCTAssertEqual(try again.campaign.state(club[0]), .won)
+        XCTAssertEqual(again.campaign.targetStop(), target)
+        XCTAssertEqual(try data.campaign.mapOfRace(target), 2)
     }
 }
