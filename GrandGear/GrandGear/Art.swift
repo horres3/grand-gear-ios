@@ -147,6 +147,10 @@ struct ClusterArt {
 
     init(json text: String) throws {
         guard let root = try Json.parse(text).object else { throw SimError("cluster art: the root must be an object") }
+        try self.init(root: root)
+    }
+
+    init(root: [String: JsonValue]) throws {
         func num(_ from: [String: JsonValue], _ key: String) throws -> Double {
             guard let value = from[key]?.number else { throw SimError("cluster art: \(key) is missing") }
             return value

@@ -4,25 +4,39 @@ import SwiftUI
 import UIKit
 
 final class RaceGame: ObservableObject {
+    private static let keysGraceS = 0.35
+    private static let cockpitKey = "cockpitView"
+
     let data: GameData
+    let distanceM: Double
     let scene: RaceScene
+    private let openedAt = Date()
     private(set) var sound: EngineSound?
     private var audioWatch: [NSObjectProtocol] = []
     var pendingShift = 0
 
     @Published var gasHeld = false
     @Published var autoShift = true
+    @Published var cockpitView: Bool {
+        didSet {
+            UserDefaults.standard.set(cockpitView, forKey: RaceGame.cockpitKey)
+            scene.setCabin(cockpitView)
+        }
+    }
     @Published private(set) var started = false
     @Published private(set) var result: RaceResult?
     @Published private(set) var frames = ""
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
 
-    init(data: GameData) throws {
+    init(data: GameData, distanceM: Double) throws {
         self.data = data
+        self.distanceM = distanceM
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
-        scene = try RaceScene(data: data, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
+        let cabin = UserDefaults.standard.bool(forKey: RaceGame.cockpitKey)
+        cockpitView = cabin
+        scene = try RaceScene(data: data, distanceM: distanceM, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
         do {
             sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
         } catch {
@@ -34,6 +48,20 @@ final class RaceGame: ObservableObject {
                 if EngineSound.resumes(after: note) { self?.resumeSound() }
             }
         }
+    }
+
+    deinit {
+        audioWatch.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    var keysArmed: Bool { Date().timeIntervalSince(openedAt) >= RaceGame.keysGraceS }
+
+    var raceInProgress: Bool { started && result == nil }
+
+    func close() {
+        gasHeld = false
+        paused = true
+        sound?.pause()
     }
 
     private func resumeSound() {

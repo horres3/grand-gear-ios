@@ -4,6 +4,7 @@ import SwiftUI
 
 struct RaceView: View {
     @ObservedObject var game: RaceGame
+    let leave: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -15,9 +16,11 @@ struct RaceView: View {
                     .ignoresSafeArea()
                 if let result = game.result {
                     Theme.dim.color.ignoresSafeArea()
-                    ResultPanel(game: game, result: result, k: k)
+                    ResultPanel(game: game, result: result, k: k, leave: leave)
                 } else {
                     Controls(game: game, k: k, bottomInset: insets.bottom)
+                    BackKey(game: game, k: k, leave: leave)
+                    ViewKey(game: game, k: k)
                 }
                 if let problem = game.problem {
                     Text(problem)
@@ -34,8 +37,6 @@ struct RaceView: View {
         }
         .background(Theme.bg.color.ignoresSafeArea())
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .bottom)
     }
 }
@@ -78,38 +79,82 @@ struct Controls: View {
     let k: CGFloat
     let bottomInset: CGFloat
 
-    private var bottom: CGFloat { Swift.max(30 * k, bottomInset) }
+    private var cabin: Bool { game.cockpitView }
 
-    private var height: CGFloat { 190 * k - bottom }
+    private var edge: CGFloat { (cabin ? 24 : 20) * k }
+
+    private var bottom: CGFloat { Swift.max((cabin ? 24 : 30) * k, bottomInset) }
+
+    private var height: CGFloat { (cabin ? 144 : 190) * k - bottom }
 
     private func key(_ textKey: String, primary: Bool = false, id: String, action: @escaping () -> Void) -> some View {
         Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-            .frame(width: 150 * k, height: height)
-            .modifier(OnPress { if $0 { action() } })
-            .accessibilityElement()
-            .accessibilityLabel(game.data.texts.get(textKey))
-            .accessibilityAddTraits(primary ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(.default, action)
-            .accessibilityIdentifier(id)
+            .frame(width: (cabin ? 140 : 150) * k, height: height)
+            .pressable(id: id, label: game.data.texts.get(textKey), selected: primary) { if game.keysArmed { action() } }
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 20 * k) {
+        HStack(alignment: .bottom, spacing: (cabin ? 14 : 20) * k) {
             key("grand_gear_race_button_down", id: "shiftDown") { game.pendingShift = -1 }
             key("grand_gear_race_button_up", id: "shiftUp") { game.pendingShift = 1 }
             key("grand_gear_race_button_auto", primary: game.autoShift, id: "auto") { game.autoShift.toggle() }
             Spacer(minLength: 0)
             Plate(label: game.data.texts.get("grand_gear_race_button_gas"), primary: game.gasHeld, fontName: FontName.bold, fontSize: FontSize.title, k: k)
-                .frame(width: 360 * k, height: height)
+                .frame(width: (cabin ? 240 : 360) * k, height: height)
                 .modifier(OnPress { game.gasHeld = $0 })
                 .accessibilityElement()
                 .accessibilityLabel(game.data.texts.get("grand_gear_race_button_gas"))
                 .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("gas")
         }
-        .padding(.horizontal, 20 * k)
+        .padding(.horizontal, edge)
         .padding(.bottom, bottom - bottomInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+struct BackKey: View {
+    private static let askNs: UInt64 = 2_000_000_000
+
+    @ObservedObject var game: RaceGame
+    let k: CGFloat
+    let leave: () -> Void
+    @State private var asking = false
+
+    var body: some View {
+        let label = game.data.texts.get(asking ? "grand_gear_race_button_leave" : "grand_gear_common_button_back")
+        Plate(label: label, primary: asking, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .frame(width: 200 * k, height: 60 * k)
+            .pressable(id: "back", label: label, selected: asking) {
+                if game.raceInProgress, !asking {
+                    asking = true
+                } else {
+                    leave()
+                }
+            }
+            .padding(.top, 24 * k)
+            .padding(.trailing, 30 * k)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .task(id: asking) {
+                guard asking else { return }
+                try? await Task.sleep(nanoseconds: BackKey.askNs)
+                if !Task.isCancelled { asking = false }
+            }
+    }
+}
+
+struct ViewKey: View {
+    @ObservedObject var game: RaceGame
+    let k: CGFloat
+
+    var body: some View {
+        let label = game.data.texts.get(game.cockpitView ? "grand_gear_race_button_view_side" : "grand_gear_race_button_view_cockpit")
+        Plate(label: label, primary: false, fontName: FontName.regular, fontSize: FontSize.small, k: k)
+            .frame(width: 200 * k, height: 60 * k)
+            .pressable(id: "view", label: label, selected: game.cockpitView) { if game.keysArmed { game.cockpitView.toggle() } }
+            .padding(.top, 98 * k)
+            .padding(.trailing, 30 * k)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 }
 
@@ -135,6 +180,7 @@ struct ResultPanel: View {
     @ObservedObject var game: RaceGame
     let result: RaceResult
     let k: CGFloat
+    let leave: () -> Void
     @State private var armed = false
 
     private var texts: Texts { game.data.texts }
@@ -160,7 +206,7 @@ struct ResultPanel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Spacer(minLength: 0)
-                small(texts.format("grand_gear_race_result_run", game.data.car.name, texts.get("grand_gear_menu_button_half_mile")), Theme.bg)
+                small(texts.format("grand_gear_race_result_run", game.data.car.name, texts.get(game.distanceM == Sim.mileM ? "grand_gear_menu_button_mile" : "grand_gear_menu_button_half_mile")), Theme.bg)
             }
             .padding(.horizontal, 28 * k)
             .frame(height: 64 * k)
@@ -198,14 +244,22 @@ struct ResultPanel: View {
 
             Spacer(minLength: 0)
 
-            Button(action: { if armed { game.retry() } }) {
-                Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            HStack(spacing: 16 * k) {
+                Button(action: { if armed { game.retry() } }) {
+                    Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                }
+                .buttonStyle(.plain)
+                .frame(width: 374 * k, height: 76 * k)
+                .accessibilityIdentifier("retry")
+                Button(action: { if armed { leave() } }) {
+                    Plate(label: texts.get("grand_gear_race_button_menu"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                }
+                .buttonStyle(.plain)
+                .frame(width: 374 * k, height: 76 * k)
+                .accessibilityIdentifier("toMenu")
             }
-            .buttonStyle(.plain)
-            .frame(width: 374 * k, height: 76 * k)
             .padding(.leading, 28 * k)
             .padding(.bottom, 24 * k)
-            .accessibilityIdentifier("retry")
         }
         .frame(width: 820 * k, height: 680 * k)
         .background(Theme.panel.color)

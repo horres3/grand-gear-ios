@@ -1,17 +1,67 @@
+import GrandGearSim
 import SwiftUI
 
 final class Boot: ObservableObject {
-    let game: RaceGame?
+    let data: GameData?
     let failure: String
 
     init() {
         do {
-            game = try RaceGame(data: try GameData.load())
+            data = try GameData.load()
             failure = ""
         } catch {
-            game = nil
+            data = nil
             failure = "\(error)"
         }
+    }
+}
+
+struct FailureText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .foregroundColor(Theme.text.color)
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.bg.color.ignoresSafeArea())
+            .accessibilityIdentifier("failure")
+    }
+}
+
+struct RootView: View {
+    let data: GameData
+    @State private var carIndex = 0
+    @State private var mile = false
+    @State private var race: RaceGame?
+    @State private var failure: String?
+
+    private func start() {
+        var chosen = data
+        chosen.carIndex = carIndex
+        do {
+            race = try RaceGame(data: chosen, distanceM: mile ? Sim.mileM : Sim.halfMileM)
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let failure {
+                FailureText(text: failure)
+            } else if let race {
+                RaceView(game: race) {
+                    race.close()
+                    self.race = nil
+                }
+                .id(ObjectIdentifier(race))
+            } else {
+                MenuView(data: data, carIndex: $carIndex, mile: $mile, start: start)
+            }
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
     }
 }
 
@@ -21,15 +71,10 @@ struct GrandGearApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let game = boot.game {
-                RaceView(game: game)
+            if let data = boot.data {
+                RootView(data: data)
             } else {
-                Text(boot.failure)
-                    .foregroundColor(Theme.text.color)
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.bg.color.ignoresSafeArea())
-                    .accessibilityIdentifier("failure")
+                FailureText(text: boot.failure)
             }
         }
     }

@@ -28,7 +28,22 @@ struct Texts {
         return out
     }
 
-    func get(_ key: String) -> String { table[key] ?? fallback[key] ?? key }
+    private func lookup(_ key: String) -> String? { table[key] ?? fallback[key] }
+
+    func get(_ key: String) -> String { lookup(key) ?? key }
+
+    static func pluralForm(language: String, _ n: Int) -> String {
+        let v = abs(n)
+        guard language == "ru" else { return v == 1 ? "one" : "other" }
+        if v % 10 == 1, v % 100 != 11 { return "one" }
+        if (2...4).contains(v % 10), !(12...14).contains(v % 100) { return "few" }
+        return "many"
+    }
+
+    func plural(_ key: String, _ n: Int) -> String {
+        let template = lookup("\(key)_\(Texts.pluralForm(language: language, n))") ?? lookup("\(key)_other") ?? key
+        return Texts.apply(template, [String(n)])
+    }
 
     func format(_ key: String, _ args: String...) -> String { Texts.apply(get(key), args) }
 

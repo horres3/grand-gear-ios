@@ -16,10 +16,10 @@ final class ClusterNode: SKNode {
     private static let redWidth: CGFloat = 4
     private static let rpmPerLabel = 1000
     private static let speedTickKmh = 20
-    private static let fontScale: CGFloat = 1.5
+    static let fontScale: CGFloat = 1.5
     private static let frame: CGFloat = 3
     private static let frameRadius: CGFloat = 10
-    static let scale: CGFloat = 1.166
+    static let sideScale: CGFloat = 1.166
 
     private let art: ClusterArt
     private let tachMax: Int
@@ -33,25 +33,25 @@ final class ClusterNode: SKNode {
     private var shownLamps = -1
     private var shownShifting = false
 
-    var size: CGSize {
-        CGSize(width: art.size.width * ClusterNode.scale, height: art.size.height * ClusterNode.scale)
-    }
-
-    init(art: ClusterArt, car: CarConfig, texts: Texts, pixelsPerUnit: CGFloat) {
+    init(
+        art: ClusterArt, car: CarConfig, texts: Texts, pixelsPerUnit: CGFloat,
+        scale k: CGFloat = ClusterNode.sideScale, framed: Bool = true, extra: (CGContext) -> Void = { _ in }
+    ) {
         self.art = art
         tachMax = Gauges.tachMaxRpm(redlineRpm: car.engine.redlineRpm)
         speedMax = Gauges.speedMaxKmh(topSpeedKmh: Gauges.topSpeedKmh(car))
         gearNames = car.transmission.gearRatios.indices.map { String($0 + 1) }
         super.init()
 
-        let k = ClusterNode.scale
-        let border = SKShapeNode(
-            rect: CGRect(x: -ClusterNode.frame, y: -ClusterNode.frame, width: art.size.width * k + ClusterNode.frame * 2, height: art.size.height * k + ClusterNode.frame * 2),
-            cornerRadius: ClusterNode.frameRadius
-        )
-        border.fillColor = Theme.shade2
-        border.strokeColor = .clear
-        addChild(border)
+        if framed {
+            let border = SKShapeNode(
+                rect: CGRect(x: -ClusterNode.frame, y: -ClusterNode.frame, width: art.size.width * k + ClusterNode.frame * 2, height: art.size.height * k + ClusterNode.frame * 2),
+                cornerRadius: ClusterNode.frameRadius
+            )
+            border.fillColor = Theme.shade2
+            border.strokeColor = .clear
+            addChild(border)
+        }
 
         let body = SKNode()
         body.setScale(k)
@@ -66,6 +66,7 @@ final class ClusterNode: SKNode {
             let unitHeight = ClusterNode.unitSize * ClusterNode.fontScale
             Art.text(texts.get("grand_gear_race_cluster_rpm_unit"), centre: CGPoint(x: art.tach.centre.x, y: art.tach.centre.y - ClusterNode.unitDrop), lineHeight: unitHeight, fontName: FontName.regular, color: art.unit, in: ctx)
             Art.text(texts.get("grand_gear_race_cluster_speed_unit"), centre: CGPoint(x: art.speed.centre.x, y: art.speed.centre.y - ClusterNode.unitDrop), lineHeight: unitHeight, fontName: FontName.regular, color: art.unit, in: ctx)
+            extra(ctx)
         }
         let faceSprite = SKSpriteNode(texture: SKTexture(image: face), size: art.size)
         faceSprite.anchorPoint = .zero
