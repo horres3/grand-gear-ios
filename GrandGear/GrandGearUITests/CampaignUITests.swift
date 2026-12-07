@@ -16,6 +16,18 @@ final class CampaignUITests: XCTestCase {
         add(attachment)
     }
 
+    private func shot(_ name: String, after seconds: Double) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
+            let image = XCUIScreen.main.screenshot()
+            DispatchQueue.main.async {
+                let attachment = XCTAttachment(screenshot: image)
+                attachment.name = name
+                attachment.lifetime = .keepAlways
+                self.add(attachment)
+            }
+        }
+    }
+
     private func apexSave(won: [String], carStop: Int) -> String {
         let races = won.map { "\"\($0)\"" }.joined(separator: ",")
         return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{},"
@@ -78,22 +90,22 @@ final class CampaignUITests: XCTestCase {
         app.buttons["campaignStart"].tap()
         XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["auto"].exists)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 9) {
-            let image = XCUIScreen.main.screenshot()
-            DispatchQueue.main.async {
-                let attachment = XCTAttachment(screenshot: image)
-                attachment.name = "ru-4-duel"
-                attachment.lifetime = .keepAlways
-                self.add(attachment)
-            }
-        }
+        shot("ru-4-duel", after: 9)
         race(app, holdS: CampaignUITests.yardHoldS)
         XCTAssertTrue(any(app, "resultTitle").label.contains("ПОРАЖЕНИЕ"), any(app, "resultTitle").label)
         XCTAssertEqual(app.staticTexts["resultGap"].label, "медленнее на 0,08 с")
         XCTAssertTrue(app.staticTexts["resultOpponent"].label.contains("22,24"), app.staticTexts["resultOpponent"].label)
         XCTAssertEqual(app.staticTexts["resultReward"].label, "За поражение награды нет")
         shot("ru-5-lost")
-        app.buttons["toMenu"].tap()
+        app.buttons["retry"].tap()
+        XCTAssertTrue(app.buttons["view"].waitForExistence(timeout: 10))
+        app.buttons["view"].tap()
+        app.buttons["gas"].press(forDuration: 4)
+        shot("ru-5a-duel-cabin")
+        app.buttons["view"].tap()
+        XCTAssertFalse(app.buttons["view"].isSelected)
+        app.buttons["back"].tap()
+        app.buttons["back"].tap()
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["stop0"].isSelected)
         XCTAssertEqual(app.staticTexts["cardRow1"].label, "-")
@@ -113,12 +125,21 @@ final class CampaignUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["swapHint"].exists)
         shot("en-1-map")
         app.buttons["campaignStart"].tap()
+        XCTAssertTrue(app.buttons["view"].waitForExistence(timeout: 10))
+        app.buttons["view"].tap()
+        XCTAssertTrue(app.buttons["view"].isSelected)
+        shot("en-2a-docks-cabin", after: 14)
         race(app, holdS: CampaignUITests.docksHoldS)
         XCTAssertTrue(any(app, "resultTitle").label.contains("VICTORY"), any(app, "resultTitle").label)
         XCTAssertEqual(app.staticTexts["resultGap"].label, "faster by 1.23 s")
         XCTAssertTrue(app.staticTexts["resultBonus"].exists)
         shot("en-2-won")
         app.buttons["retry"].tap()
+        XCTAssertTrue(app.buttons["view"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["view"].isSelected)
+        shot("en-2b-retry-cabin")
+        app.buttons["view"].tap()
+        XCTAssertFalse(app.buttons["view"].isSelected)
         race(app, holdS: CampaignUITests.docksHoldS)
         XCTAssertTrue(any(app, "resultTitle").label.contains("VICTORY"))
         XCTAssertFalse(app.staticTexts["resultBonus"].exists)
@@ -167,8 +188,9 @@ final class CampaignUITests: XCTestCase {
         XCTAssertTrue(app.buttons["view"].isSelected)
         XCTAssertTrue(any(app, "manual").exists)
         shot("en-7-boss-cockpit")
-        app.buttons["view"].tap()
         app.buttons["gas"].press(forDuration: 3)
+        shot("en-7-boss-cockpit-gap")
+        app.buttons["view"].tap()
         app.buttons["back"].tap()
         app.buttons["back"].tap()
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))

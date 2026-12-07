@@ -190,6 +190,24 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(RaceScene.gapKey(0.2), RaceScene.gapKey(-0.3))
     }
 
+    func testTheCabinCentresTheGapUnderTheInfoPlateAndPutsTheDiamondOnTheBar() throws {
+        let data = try data()
+        let texts = data.texts
+        let cabin = CabinNode(art: data.cockpit, car: data.car, texts: texts, duel: true, visible: 1560, pixelsPerUnit: 1)
+        let marks = try XCTUnwrap(cabin.marks)
+        cabin.showRival(share: 0.5, gap: -12.6, started: false, texts: texts)
+        XCTAssertTrue(marks.label.isHidden)
+        XCTAssertEqual(marks.diamond.position, CGPoint(x: CabinNode.infoW / 2, y: 13))
+        cabin.showRival(share: 0.5, gap: -12.6, started: true, texts: texts)
+        XCTAssertFalse(marks.label.isHidden)
+        XCTAssertEqual(marks.label.text, texts.format("grand_gear_campaign_gap_behind", "13"))
+        let left = marks.mark.position.x
+        let right = marks.label.position.x + marks.label.frame.width
+        XCTAssertEqual(left + right, CabinNode.infoW, accuracy: 0.001)
+        XCTAssertEqual(marks.mark.position.y, -23)
+        XCTAssertNil(CabinNode(art: data.cockpit, car: data.car, texts: texts, duel: false, visible: 1560, pixelsPerUnit: 1).marks)
+    }
+
     func testTheSaveCarriesTheCampaignAndKeepsTheSideMapWinsOfAndroid() throws {
         let data = try data()
         let world = TestWorld()
