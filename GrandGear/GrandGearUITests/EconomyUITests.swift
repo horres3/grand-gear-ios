@@ -48,8 +48,7 @@ final class EconomyUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-economy-1-menu-limit")
     }
 
-    func testEnglishARaceThatEndsByTheTimeoutWithoutAFinishPaysLikeAndroid() {
-        let app = launch(language: "en", locale: "en_US")
+    private func raceUntilTheTimeout(_ app: XCUIApplication, _ shot: String) {
         app.buttons["start"].tap()
         XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 2)
@@ -60,11 +59,45 @@ final class EconomyUITests: XCTestCase {
             emptyTrack.tap()
             _ = reward.waitForExistence(timeout: EconomyUITests.wakeEveryS)
         }
-        keep(XCUIScreen.main.screenshot(), "en-economy-2-timeout-wait")
+        keep(XCUIScreen.main.screenshot(), shot)
         XCTAssertTrue(reward.exists)
-        XCTAssertEqual(app.staticTexts["resultReward"].label, "+100 credits")
-        XCTAssertEqual(shown(app, "resultBalance"), "Balance 1,100")
+    }
+
+    func testEnglishARaceThatEndsByTheTimeoutWithoutAFinishPaysNothing() {
+        let app = launch(language: "en", locale: "en_US")
+        raceUntilTheTimeout(app, "en-economy-2-timeout-wait")
+        XCTAssertEqual(app.staticTexts["resultReward"].label, "No reward for a defeat")
+        XCTAssertEqual(shown(app, "resultBalance"), "Balance 1,000")
+        XCTAssertEqual(shown(app, "resultRewardsLeft"), "Rewards left today: 5")
+        XCTAssertFalse(app.staticTexts["resultBox"].exists)
         keep(XCUIScreen.main.screenshot(), "en-economy-2-timeout")
+        app.buttons["toMenu"].tap()
+        XCTAssertEqual(shown(app, "balance"), "1,000")
+        XCTAssertEqual(shown(app, "menuRewardsLeft"), "5 of 5")
+    }
+
+    func testRussianATimeoutAfterTheDailyLimitSaysNoRewardAndARelaunchKeepsTheEconomy() {
+        let today = Int(Date().timeIntervalSince1970 * 1000) / 86_400_000
+        let spent = "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":1500,\"parts\":{},\"shards\":{},\"consumables\":{},"
+            + "\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":0,\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":\(today),"
+            + "\"racesToday\":5,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],\"boxQueue\":[],\"boxesGranted\":1,\"bronzeDay\":\(today)},\"cars\":{}}"
+        var app = launch(language: "ru", locale: "ru_RU", save: spent)
+        let balance = shown(app, "balance")
+        let left = shown(app, "menuRewardsLeft")
+        raceUntilTheTimeout(app, "ru-economy-3-timeout-after-limit-wait")
+        XCTAssertEqual(app.staticTexts["resultReward"].label, "За поражение награды нет")
+        XCTAssertEqual(shown(app, "resultRewardsLeft"), "Наград осталось: 0")
+        XCTAssertFalse(app.staticTexts["resultBox"].exists)
+        keep(XCUIScreen.main.screenshot(), "ru-economy-3-timeout-after-limit")
+        app.buttons["toMenu"].tap()
+        XCTAssertEqual(shown(app, "balance"), balance)
+        XCTAssertEqual(shown(app, "menuRewardsLeft"), left)
+        app.terminate()
+
+        app = launch(language: "ru", locale: "ru_RU", save: nil)
+        XCTAssertEqual(shown(app, "balance"), balance)
+        XCTAssertEqual(shown(app, "menuRewardsLeft"), left)
+        keep(XCUIScreen.main.screenshot(), "ru-economy-4-menu-after-relaunch")
     }
 
     func testRussianTheBackgroundKeepsTheOfferChargesItOnceAndPaysNothingForALeftRace() {

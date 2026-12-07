@@ -200,7 +200,7 @@ struct ResultPanel: View {
     }
 
     private var rewardBlock: some View {
-        let line = RewardLine(texts: texts, amount: game.reward, limitKey: "grand_gear_race_result_limit")
+        let line = RewardLine(texts: texts, amount: game.reward, limitKey: game.crossedLine ? "grand_gear_race_result_limit" : "grand_gear_race_result_no_reward")
         return VStack(alignment: .leading, spacing: 8 * k) {
             small(texts.get("grand_gear_race_result_reward_label"), Theme.muted)
             Text(line.text)
