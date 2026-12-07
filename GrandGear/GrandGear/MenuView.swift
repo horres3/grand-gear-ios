@@ -235,14 +235,14 @@ struct MenuView: View {
 
             Plate(label: trackLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "track", label: trackLabel, action: track)
-                .at(MenuView.stageX, 636, 160, 60, k: k)
+                .at(MenuView.stageX, 636, 150, 60, k: k)
             Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garage", label: garageLabel, action: garage)
-                .at(MenuView.stageX + 172, 636, 160, 60, k: k)
+                .at(MenuView.stageX + 162, 636, 150, 60, k: k)
             Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "rewards", label: rewardsLabel, action: rewards)
-                .at(MenuView.stageX + 344, 636, 140, 60, k: k)
-            BalancePill(texts: texts, balance: wallet.balance, x: 1030, w: 220, k: k)
+                .at(MenuView.stageX + 324, 636, 130, 60, k: k)
+            BalancePill(texts: texts, balance: wallet.balance, x: 1000, w: 250, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.rewardPanelY, MenuView.leftW, MenuView.rewardPanelH, k: k)
             rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 62, id: "menuReward", k: k)

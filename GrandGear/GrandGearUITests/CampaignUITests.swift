@@ -134,4 +134,30 @@ final class CampaignUITests: XCTestCase {
         XCTAssertTrue(app.buttons["stop2"].isSelected)
         XCTAssertEqual(app.staticTexts["cardKing"].label, "Ring Road King")
     }
+
+    func testEnglishTheBossIsManualOnlyAndLeavingMidRaceReturnsToTheSameStopUnpaid() {
+        let app = launch(language: "en", locale: "en_US", save: apexSave(won: ["yard", "docks", "ring"], carStop: 3))
+        openMap(app)
+        XCTAssertTrue(app.buttons["stop3"].isSelected)
+        XCTAssertEqual(app.staticTexts["cardKing"].label, "City Boss")
+        XCTAssertEqual(app.staticTexts["balance"].label, "500")
+        app.buttons["campaignStart"].tap()
+        XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
+        XCTAssertTrue(any(app, "manual").exists)
+        XCTAssertEqual(any(app, "manual").label, "MANUAL")
+        XCTAssertFalse(app.buttons["auto"].exists)
+        app.buttons["view"].tap()
+        XCTAssertTrue(app.buttons["view"].isSelected)
+        XCTAssertTrue(any(app, "manual").exists)
+        shot("en-7-boss-cockpit")
+        app.buttons["view"].tap()
+        app.buttons["gas"].press(forDuration: 3)
+        app.buttons["back"].tap()
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["stop3"].isSelected)
+        XCTAssertEqual(app.staticTexts["balance"].label, "500")
+        XCTAssertEqual(app.staticTexts["cardRow1"].label, "-")
+        shot("en-8-boss-left")
+    }
 }
