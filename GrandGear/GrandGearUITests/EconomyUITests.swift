@@ -48,7 +48,7 @@ final class EconomyUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-economy-1-menu-limit")
     }
 
-    func testEnglishARaceThatEndsByTheTimeoutWithoutAFinishPaysLikeAndroid() {
+    func testEnglishARaceThatEndsByTheTimeoutWithoutAFinishPaysNothing() {
         let app = launch(language: "en", locale: "en_US")
         app.buttons["start"].tap()
         XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
@@ -62,9 +62,14 @@ final class EconomyUITests: XCTestCase {
         }
         keep(XCUIScreen.main.screenshot(), "en-economy-2-timeout-wait")
         XCTAssertTrue(reward.exists)
-        XCTAssertEqual(app.staticTexts["resultReward"].label, "+100 credits")
-        XCTAssertEqual(shown(app, "resultBalance"), "Balance 1,100")
+        XCTAssertEqual(app.staticTexts["resultReward"].label, "No reward for a defeat")
+        XCTAssertEqual(shown(app, "resultBalance"), "Balance 1,000")
+        XCTAssertEqual(shown(app, "resultRewardsLeft"), "Rewards left today: 5")
+        XCTAssertFalse(app.staticTexts["resultBox"].exists)
         keep(XCUIScreen.main.screenshot(), "en-economy-2-timeout")
+        app.buttons["toMenu"].tap()
+        XCTAssertEqual(shown(app, "balance"), "1,000")
+        XCTAssertEqual(shown(app, "menuRewardsLeft"), "5 of 5")
     }
 
     func testRussianTheBackgroundKeepsTheOfferChargesItOnceAndPaysNothingForALeftRace() {

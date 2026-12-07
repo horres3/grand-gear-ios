@@ -28,6 +28,7 @@ final class RaceGame: ObservableObject {
     @Published private(set) var result: RaceResult?
     private(set) var reward = 0
     private(set) var boxLine = ""
+    private(set) var crossedLine = true
     @Published private(set) var frames = ""
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
@@ -87,9 +88,15 @@ final class RaceGame: ObservableObject {
     func finish(_ result: RaceResult, frames: String) {
         gasHeld = false
         self.frames = showsFrames ? frames : ""
-        let pay = wallet.finishRace()
-        reward = pay.reward
-        boxLine = RewardTexts(texts: data.texts, config: data.economy).raceBox(pay.box)
+        crossedLine = result.timeFinish != nil
+        if crossedLine {
+            let pay = wallet.finishRace()
+            reward = pay.reward
+            boxLine = RewardTexts(texts: data.texts, config: data.economy).raceBox(pay.box)
+        } else {
+            reward = 0
+            boxLine = ""
+        }
         self.result = result
     }
 
