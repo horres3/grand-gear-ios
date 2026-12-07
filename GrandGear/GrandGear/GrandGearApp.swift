@@ -101,7 +101,7 @@ struct RootView: View {
         chosen.carIndex = carIndex
         do {
             let game = try TuneGame(
-                car: chosen.factoryCar, cfg: data.tune, texts: data.texts, onboarding: TuneEntry.runs(.standard) < data.tune.onboardingRuns
+                car: chosen.car, cfg: data.tune, texts: data.texts, onboarding: TuneEntry.runs(.standard) < data.tune.onboardingRuns
             )
             guard case .spent = wallet.spend(carId: game.car.id, partId: part.id) else { return false }
             TuneEntry.count(.standard)
@@ -121,7 +121,9 @@ struct RootView: View {
     }
 
     private func openFlash(_ part: PartDef) -> Bool {
-        let car = data.cars[carIndex].config
+        var chosen = data
+        chosen.carIndex = carIndex
+        let car = chosen.car
         guard let tier = wallet.lowestTier(part.id) else { return false }
         let game: FlashBarGame
         do {

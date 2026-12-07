@@ -9,9 +9,9 @@ final class SuspensionRigUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func save(springs: [Int], owned: [String] = ["kaze_sx2"]) -> String {
+    private func save(springs: [Int], connectors: Int = 0, owned: [String] = ["kaze_sx2"]) -> String {
         let cars = owned.map { "\"\($0)\"" }.joined(separator: ",")
-        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"suspension_spring\":[\(springs.map(String.init).joined(separator: ","))]},"
+        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"suspension_spring\":[\(springs.map(String.init).joined(separator: ","))],\"ecu_connector\":[\(connectors),0,0]},"
             + "\"shards\":{},\"consumables\":{},\"owned\":[\(cars)],\"seed\":\"7\",\"dailyClaims\":5,"
             + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
             + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{}}"
@@ -41,11 +41,15 @@ final class SuspensionRigUITests: XCTestCase {
         gas.press(forDuration: SuspensionRigUITests.raceHoldS)
         let time = label(app, "resultTime")
         keep(XCUIScreen.main.screenshot(), "ru-rig-8-race")
+        app.buttons["retry"].tap()
+        XCTAssertTrue(gas.waitForExistence(timeout: 5))
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         return time
     }
 
     func testRussianHintsBottomingPauseLeaveAndTheInstalledSetupDrivesTheRace() throws {
-        let app = launch(language: "ru", locale: "ru_RU", save: save(springs: [2, 0, 0]))
+        let app = launch(language: "ru", locale: "ru_RU", save: save(springs: [2, 0, 0], connectors: 1), flashHits: "B")
         app.buttons["garage"].tap()
         XCTAssertEqual(label(app, "stock2"), "В наличии: 2")
         enter(app)
@@ -144,6 +148,15 @@ final class SuspensionRigUITests: XCTestCase {
         app.buttons["garageBack"].tap()
         let now = try XCTUnwrap(half.components(separatedBy: " > ").last)
         XCTAssertEqual(raceTime(app), now)
+
+        app.buttons["garage"].tap()
+        app.buttons["part0"].tap()
+        app.buttons["enterNovice"].tap()
+        XCTAssertTrue(app.staticTexts["flashTitle"].waitForExistence(timeout: 5))
+        app.buttons["flashButton"].tap()
+        let flashHalf = label(app, "flashHalf")
+        XCTAssertTrue(flashHalf.hasPrefix(now.replacingOccurrences(of: " с", with: " > ")), flashHalf)
+        keep(XCUIScreen.main.screenshot(), "ru-rig-9-flash")
     }
 
     func testEnglishAllWheelDriveRigKeepsTheBetterFactorySetupAndLeaveSpendsTheSpring() throws {
