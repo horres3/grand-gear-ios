@@ -3,9 +3,11 @@ name: Model tests
 # Runs the model and golden tests of Packages/GrandGearSim on macOS for every pull request and every push to main.
 # The job name "swift-test" is the required check for auto-merge. The data and goldens come from the private
 # submodule horres3/grand-gear, read with the GRAND_GEAR_READ_TOKEN secret (read-only access to its contents).
-# The iPhone passes cannot run here and stay a manual step before merging.
+# The iPhone passes cannot run here and stay a manual step before merging. "edited" is there because a stacked
+# pull request is moved onto main by editing its base, which does not count as a new push.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
