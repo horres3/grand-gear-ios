@@ -18,22 +18,6 @@ final class RaceScreenUITests: XCTestCase {
         return Double(bitPattern: try XCTUnwrap(UInt64(hex, radix: 16)))
     }
 
-    private func keep(_ screenshot: XCUIScreenshot, _ name: String) {
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    private func launch(language: String, locale: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES"]
-        app.launch()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["failure"].exists)
-        return app
-    }
-
     private func setView(_ app: XCUIApplication, cabin: Bool) {
         let view = app.buttons["view"]
         XCTAssertTrue(view.waitForExistence(timeout: 5))
@@ -145,5 +129,23 @@ final class RaceScreenUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-4-leave")
         back.tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+    }
+}
+
+extension XCTestCase {
+    func keep(_ screenshot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func launch(language: String, locale: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["failure"].exists)
+        return app
     }
 }

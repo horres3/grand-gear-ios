@@ -21,6 +21,7 @@ struct GameData {
     let cluster: ClusterArt
     let cockpit: CockpitArt
     let shiftLights: ShiftLights
+    let economy: EconomyConfig
 
     var car: CarConfig { cars[carIndex].config }
 
@@ -65,7 +66,8 @@ struct GameData {
             suspension: try SuspensionLoader.fromJson(try text("tune/suspension.json")),
             cluster: try ClusterArt(json: try text("race/cluster.json")),
             cockpit: try CockpitArt(json: try text("race/cockpit.json")),
-            shiftLights: try ShiftLights(json: try text("race/shiftlights.json"))
+            shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
+            economy: try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
         )
     }
 

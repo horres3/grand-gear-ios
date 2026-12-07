@@ -31,16 +31,23 @@ struct FailureText: View {
 
 struct RootView: View {
     let data: GameData
+    @StateObject private var wallet: Wallet
     @State private var carIndex = 0
     @State private var mile = false
+    @State private var inGarage = false
     @State private var race: RaceGame?
     @State private var failure: String?
+
+    init(data: GameData) {
+        self.data = data
+        _wallet = StateObject(wrappedValue: Wallet(config: data.economy))
+    }
 
     private func start() {
         var chosen = data
         chosen.carIndex = carIndex
         do {
-            race = try RaceGame(data: chosen, distanceM: mile ? Sim.mileM : Sim.halfMileM)
+            race = try RaceGame(data: chosen, wallet: wallet, distanceM: mile ? Sim.mileM : Sim.halfMileM)
         } catch {
             failure = "\(error)"
         }
@@ -56,8 +63,10 @@ struct RootView: View {
                     self.race = nil
                 }
                 .id(ObjectIdentifier(race))
+            } else if inGarage {
+                GarageView(data: data, wallet: wallet, carIndex: $carIndex) { inGarage = false }
             } else {
-                MenuView(data: data, carIndex: $carIndex, mile: $mile, start: start)
+                MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { inGarage = true }, start: start)
             }
         }
         .statusBarHidden()

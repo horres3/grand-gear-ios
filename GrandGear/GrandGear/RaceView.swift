@@ -197,6 +197,26 @@ struct ResultPanel: View {
         value.map { texts.number($0) } ?? "-"
     }
 
+    private var rewardBlock: some View {
+        let line = RewardLine(texts: texts, amount: game.reward, limitKey: "grand_gear_race_result_limit")
+        return VStack(alignment: .leading, spacing: 8 * k) {
+            small(texts.get("grand_gear_race_result_reward_label"), Theme.muted)
+            Text(line.text)
+                .font(.custom(line.paid ? FontName.bold : FontName.regular, fixedSize: (line.paid ? FontSize.ui : FontSize.small) * k))
+                .foregroundColor((line.paid ? Theme.accent2 : Theme.muted).color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityIdentifier("resultReward")
+            small(texts.format("grand_gear_race_result_balance", texts.integer(game.wallet.balance)), Theme.muted)
+                .accessibilityIdentifier("resultBalance")
+            small(texts.format("grand_gear_race_result_full_rewards_left", String(game.wallet.raceRewardsLeft)), Theme.muted)
+                .accessibilityIdentifier("resultRewardsLeft")
+        }
+        .frame(width: 274 * k, alignment: .leading)
+        .padding(.leading, 518 * k)
+        .padding(.top, 92 * k)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16 * k) {
@@ -262,6 +282,7 @@ struct ResultPanel: View {
             .padding(.bottom, 24 * k)
         }
         .frame(width: 820 * k, height: 680 * k)
+        .overlay(alignment: .topLeading) { rewardBlock }
         .background(Theme.panel.color)
         .clipShape(RoundedRectangle(cornerRadius: 14 * k))
         .overlay(RoundedRectangle(cornerRadius: 14 * k).stroke(Theme.shade2.color, lineWidth: 2 * k))

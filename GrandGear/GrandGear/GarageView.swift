@@ -1,0 +1,437 @@
+import GrandGearSim
+import SwiftUI
+
+struct Coin: View {
+    private static let rings: [CGFloat] = [1, 0.5, 0.22]
+
+    var face = Theme.accent2
+    var hole = Theme.bg
+
+    var body: some View {
+        Canvas { ctx, size in
+            let radius = Swift.min(size.width, size.height) / 2
+            for (index, share) in Coin.rings.enumerated() {
+                let r = radius * share
+                let ring = CGRect(x: size.width / 2 - r, y: size.height / 2 - r, width: r * 2, height: r * 2)
+                ctx.fill(Path(ellipseIn: ring), with: .color((index == 1 ? hole : face).color))
+            }
+        }
+    }
+}
+
+struct PartIcon: View {
+    static let side: CGFloat = 44
+
+    let slot: String
+    let ink: UIColor
+    let bg: UIColor
+
+    var body: some View {
+        Canvas { ctx, size in
+            let u = size.width / PartIcon.side
+            let centre = PartIcon.side / 2
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: (centre + x) * u, y: (centre - y) * u)
+            }
+            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: UIColor) {
+                ctx.fill(Path(CGRect(x: (centre + x) * u, y: (centre - y - h) * u, width: w * u, height: h * u)), with: .color(color.color))
+            }
+            func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: UIColor) {
+                let disc = CGRect(x: (centre + x - r) * u, y: (centre - y - r) * u, width: r * 2 * u, height: r * 2 * u)
+                ctx.fill(Path(ellipseIn: disc), with: .color(color.color))
+            }
+            switch slot {
+            case "ecu":
+                rect(-14, -14, 28, 28, ink)
+                for pin in [-1, 0, 1] as [CGFloat] {
+                    rect(pin * 9 - 1.5, 14, 3, 7, ink)
+                    rect(pin * 9 - 1.5, -21, 3, 7, ink)
+                    rect(14, pin * 9 - 1.5, 7, 3, ink)
+                    rect(-21, pin * 9 - 1.5, 7, 3, ink)
+                }
+                rect(-10, -10, 20, 20, bg)
+                rect(-5, -5, 10, 10, ink)
+            case "gearbox":
+                circle(0, 0, 15, ink)
+                for tooth in 0..<8 {
+                    let angle = CGFloat(tooth) * .pi / 4
+                    circle(cos(angle) * 17, sin(angle) * 17, 4, ink)
+                }
+                circle(0, 0, 9, bg)
+                circle(0, 0, 4, ink)
+            default:
+                var coil = Path()
+                var y: CGFloat = -18
+                var left = true
+                while y < 18 {
+                    coil.move(to: point(left ? -13 : 13, y))
+                    coil.addLine(to: point(left ? 13 : -13, y + 7))
+                    left.toggle()
+                    y += 7
+                }
+                ctx.stroke(coil, with: .color(ink.color), lineWidth: 4 * u)
+            }
+        }
+    }
+}
+
+struct GarageStage: View {
+    static let floorY: CGFloat = 250
+    static let carX: CGFloat = 100
+    static let carScale: CGFloat = 1.5
+    static let carW = CarArt.length * carScale
+    private static let pillars = -2..<11
+    private static let pillarStep: CGFloat = 150
+    private static let pillarX: CGFloat = 40
+    private static let pillarH: CGFloat = 330
+
+    let art: CarArt
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.height / Board.h
+            let left = (size.width - Board.w * k) / 2
+            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+                CGRect(x: left + x * k, y: size.height - (y + h) * k, width: w * k, height: h * k)
+            }
+            func band(_ y: CGFloat, _ h: CGFloat) -> CGRect {
+                CGRect(x: 0, y: size.height - (y + h) * k, width: size.width, height: h * k)
+            }
+            func fade(_ area: CGRect, bottom: UIColor, top: UIColor) {
+                ctx.fill(
+                    Path(area),
+                    with: .linearGradient(
+                        Gradient(colors: [top.color, bottom.color]),
+                        startPoint: CGPoint(x: area.midX, y: area.minY),
+                        endPoint: CGPoint(x: area.midX, y: area.maxY)
+                    )
+                )
+            }
+            fade(band(GarageStage.floorY, Board.h - GarageStage.floorY), bottom: Theme.sky2, top: Theme.bg)
+            for pillar in GarageStage.pillars {
+                let x = GarageStage.pillarX + CGFloat(pillar) * GarageStage.pillarStep
+                ctx.fill(Path(rect(x, GarageStage.floorY, 3, GarageStage.pillarH)), with: .color(Theme.sky3.color))
+            }
+            fade(band(0, GarageStage.floorY), bottom: Theme.shade1, top: Theme.panel)
+            ctx.fill(Path(band(GarageStage.floorY, 4)), with: .color(Theme.shade2.color))
+            ctx.fill(
+                Path(ellipseIn: rect(GarageStage.carX - 20, GarageStage.floorY - 14, GarageStage.carW + 40, 34)),
+                with: .color(Theme.bg.color)
+            )
+            let origin = CGPoint(x: left + GarageStage.carX * k, y: size.height - GarageStage.floorY * k)
+            ctx.withCGContext { cg in
+                cg.translateBy(x: origin.x, y: origin.y)
+                cg.scaleBy(x: GarageStage.carScale * k, y: -GarageStage.carScale * k)
+                art.draw(in: cg, fillWells: false)
+            }
+        }
+    }
+}
+
+struct BalancePill: View {
+    let texts: Texts
+    let balance: Int
+    let x: CGFloat
+    let w: CGFloat
+    let k: CGFloat
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(Theme.shade2.color).at(x, 640, w, 52, k: k)
+            Capsule().fill(Theme.panel.color).at(x + 2, 642, w - 4, 48, k: k)
+            Coin().at(x + 16, 652, 28, 28, k: k)
+            Text(texts.integer(balance))
+                .font(.custom(FontName.bold, fixedSize: FontSize.ui * k))
+                .foregroundColor(Theme.text.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .accessibilityIdentifier("balance")
+                .at(x + 54, 644, w - 160, 44, k: k, alignment: .leading)
+            Text(texts.get("grand_gear_garage_credits_label"))
+                .font(.custom(FontName.regular, fixedSize: FontSize.small * k))
+                .foregroundColor(Theme.muted.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .at(x + w - 106, 648, 90, 34, k: k, alignment: .trailing)
+        }
+    }
+}
+
+struct GarageView: View {
+    private static let cardX: CGFloat = 20
+    private static let cardY: CGFloat = 20
+    private static let cardW: CGFloat = 330
+    private static let cardH: CGFloat = 112
+    private static let cardGap: CGFloat = 10
+    private static let pillW: CGFloat = 112
+    private static let pillH: CGFloat = 44
+    private static let dialogX: CGFloat = 380
+    private static let dialogY: CGFloat = 150
+    private static let dialogW: CGFloat = 520
+    private static let dialogH: CGFloat = 450
+    private static let dialogTop = dialogY + dialogH
+    private static let soonNs: UInt64 = 1_200_000_000
+    private static let deltaNs: UInt64 = 2_000_000_000
+
+    let data: GameData
+    @ObservedObject var wallet: Wallet
+    @Binding var carIndex: Int
+    let back: () -> Void
+    @State private var offer: BuyOffer?
+    @State private var soon = 0
+    @State private var soonShown = false
+    @State private var spent = 0
+    @State private var spentText = ""
+
+    private var texts: Texts { data.texts }
+
+    private var car: CarConfig { data.cars[carIndex].config }
+
+    private func text(_ string: String, _ font: String, _ size: CGFloat, _ color: UIColor, k: CGFloat) -> some View {
+        Text(string)
+            .font(.custom(font, fixedSize: size * k))
+            .foregroundColor(color.color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+    }
+
+    private func small(_ string: String, _ color: UIColor, k: CGFloat) -> some View {
+        text(string, FontName.regular, FontSize.small, color, k: k)
+    }
+
+    private func tap(_ part: PartDef, onPill: Bool) {
+        let economy = wallet.economy
+        guard economy.owns(car.id) else { return }
+        let have = economy.count(car.id, part.id)
+        if onPill {
+            if have < economy.config.maxStock { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: false) }
+        } else if have > 0 {
+            soonShown = true
+            soon += 1
+        } else {
+            offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true)
+        }
+    }
+
+    private func confirm(_ offer: BuyOffer) {
+        if case .bought(_, let price) = wallet.buy(offer.opId, carId: car.id, partId: offer.part.id) {
+            spentText = "-" + texts.integer(price)
+            spent += 1
+        }
+        self.offer = nil
+    }
+
+    private func arrow(_ glyph: String, x: CGFloat, id: String, k: CGFloat, step: Int) -> some View {
+        let count = data.cars.count
+        return Plate(label: glyph, primary: false, fontName: FontName.bold, fontSize: FontSize.title, k: k)
+            .pressable(id: id, label: glyph) { carIndex = (carIndex + count + step) % count }
+            .at(x, 142, 110, 72, k: k)
+    }
+
+    @ViewBuilder
+    private func card(_ index: Int, _ part: PartDef, k: CGFloat) -> some View {
+        let economy = wallet.economy
+        let x = GarageView.cardX + CGFloat(index) * (GarageView.cardW + GarageView.cardGap)
+        let y = GarageView.cardY
+        let owned = economy.owns(car.id)
+        let have = economy.count(car.id, part.id)
+        let full = have >= economy.config.maxStock
+        let afford = owned && !full && economy.balance >= part.price
+        let lit = owned && have > 0
+        let name = texts.get(part.nameKey)
+        let textX = x + 112
+        let textW = GarageView.cardW - 124
+
+        RoundedRectangle(cornerRadius: 20 * k).fill((lit ? Theme.accent : Theme.shade2).color)
+            .at(x - 2, y - 2, GarageView.cardW + 4, GarageView.cardH + 4, k: k)
+        RoundedRectangle(cornerRadius: 18 * k).fill(Theme.panel.color)
+            .pressable(id: "part\(index)", label: name) { tap(part, onPill: false) }
+            .at(x, y, GarageView.cardW, GarageView.cardH, k: k)
+        Group {
+            RoundedRectangle(cornerRadius: 14 * k).fill(Theme.track.color).at(x + 14, y + 24, 64, 64, k: k)
+            PartIcon(slot: part.slot, ink: owned ? (have > 0 ? Theme.accent : Theme.muted) : Theme.shade2, bg: Theme.track)
+                .at(x + 46 - PartIcon.side / 2, y + 56 - PartIcon.side / 2, PartIcon.side, PartIcon.side, k: k)
+            Circle().fill(Theme.panel.color).at(x + 55, y + 65, 34, 34, k: k)
+            Circle().fill((lit ? Theme.accent : Theme.shade2).color).at(x + 58, y + 68, 28, 28, k: k)
+            small(name, owned ? Theme.text : Theme.muted, k: k)
+                .at(textX, y + GarageView.cardH - 48, textW, 30, k: k, alignment: .leading)
+            if owned {
+                small("x\(Garage.shown(have))", have > 0 ? Theme.bg : Theme.text, k: k).at(x + 60, y + 72, 24, 20, k: k)
+                small(texts.format("grand_gear_garage_stock", Garage.shown(have)), have > 0 ? Theme.accent : Theme.muted, k: k)
+                    .accessibilityIdentifier("stock\(index)")
+                    .at(textX, y + 24, textW - GarageView.pillW - 8, 30, k: k, alignment: .leading)
+            } else {
+                small(texts.get("grand_gear_garage_locked"), Theme.muted, k: k)
+                    .accessibilityIdentifier("locked\(index)")
+                    .at(textX, y + 24, textW, 30, k: k, alignment: .leading)
+            }
+        }
+        .allowsHitTesting(false)
+        if owned {
+            let pillX = x + GarageView.cardW - GarageView.pillW - 12
+            ZStack {
+                RoundedRectangle(cornerRadius: 14 * k).fill((afford ? Theme.accent2 : Theme.shade2).color)
+                if !afford { RoundedRectangle(cornerRadius: 12 * k).fill(Theme.track.color).padding(2 * k) }
+                if full {
+                    small(texts.get("grand_gear_garage_stock_max"), Theme.muted, k: k).padding(.horizontal, 10 * k)
+                } else {
+                    HStack(spacing: 6 * k) {
+                        Coin(face: afford ? Theme.bg : Theme.muted, hole: afford ? Theme.accent2 : Theme.track)
+                            .frame(width: 18 * k, height: 18 * k)
+                        small(texts.integer(part.price), afford ? Theme.bg : Theme.muted, k: k)
+                    }
+                    .padding(.horizontal, 10 * k)
+                }
+            }
+            .pressable(id: "buy\(index)", label: texts.integer(part.price), selected: afford) { tap(part, onPill: true) }
+            .at(pillX, y + 12, GarageView.pillW, GarageView.pillH, k: k)
+        }
+    }
+
+    private func row(_ key: String, _ value: String, top: CGFloat, big: Bool, color: UIColor, id: String, k: CGFloat) -> some View {
+        let leftX = GarageView.dialogX + 40
+        let width = GarageView.dialogW - 80
+        return ZStack {
+            small(texts.get(key), Theme.muted, k: k).at(leftX, top - 30, width / 2, 30, k: k, alignment: .leading)
+            text(value, big ? FontName.bold : FontName.regular, big ? FontSize.ui : FontSize.small, color, k: k)
+                .accessibilityIdentifier(id)
+                .at(leftX + width / 2, top - 36, width / 2, 40, k: k, alignment: .trailing)
+        }
+    }
+
+    @ViewBuilder
+    private func dialog(_ offer: BuyOffer, k: CGFloat) -> some View {
+        let x = GarageView.dialogX
+        let y = GarageView.dialogY
+        let top = GarageView.dialogTop
+        let centre = x + GarageView.dialogW / 2
+        let wide = GarageView.dialogW - 60
+
+        RoundedRectangle(cornerRadius: 24 * k).fill(Theme.shade2.color).at(x - 2, y - 2, GarageView.dialogW + 4, GarageView.dialogH + 4, k: k)
+        RoundedRectangle(cornerRadius: 22 * k).fill(Theme.panel.color).at(x, y, GarageView.dialogW, GarageView.dialogH, k: k)
+        RoundedRectangle(cornerRadius: 16 * k).fill(Theme.track.color).at(centre - 36, top - 94, 72, 72, k: k)
+        PartIcon(slot: offer.part.slot, ink: Theme.accent2, bg: Theme.track)
+            .at(centre - PartIcon.side / 2, top - 58 - PartIcon.side / 2, PartIcon.side, PartIcon.side, k: k)
+        text(offer.name, FontName.bold, FontSize.ui, Theme.text, k: k)
+            .accessibilityIdentifier("offerName")
+            .at(x + 30, top - 146, wide, 40, k: k)
+        small(offer.desc, Theme.muted, k: k).at(x + 30, top - 176, wide, 30, k: k, alignment: .leading)
+        Theme.track.color.at(x + 30, top - 184, wide, 2, k: k)
+        Coin().at(x + GarageView.dialogW - 181, top - 226, 22, 22, k: k)
+        row("grand_gear_garage_buy_price", offer.price, top: top - 203, big: true, color: Theme.text, id: "offerPrice", k: k)
+        row("grand_gear_garage_buy_balance", offer.balance, top: top - 243, big: false, color: Theme.text, id: "offerBalance", k: k)
+        if let after = offer.after {
+            row("grand_gear_garage_buy_after", after, top: top - 279, big: true, color: Theme.accent, id: "offerAfter", k: k)
+        }
+        if let missing = offer.missing {
+            Warning().fill(Theme.stateEdge.color, style: FillStyle(eoFill: true)).at(x + 35, top - 304, 26, 23, k: k)
+            small(missing, Theme.stateEdge, k: k)
+                .accessibilityIdentifier("offerMissing")
+                .at(x + 80, top - 311, GarageView.dialogW - 120, 30, k: k, alignment: .leading)
+        }
+        row("grand_gear_garage_buy_stock", offer.stock, top: top - 319, big: false, color: offer.canBuy ? Theme.accent : Theme.text, id: "offerStock", k: k)
+        if offer.hint {
+            small(texts.get("grand_gear_garage_buy_hint"), Theme.accent2, k: k)
+                .at(x + 40, top - 375, GarageView.dialogW - 80, 30, k: k, alignment: .leading)
+        }
+        Plate(label: texts.get("grand_gear_garage_buy_cancel"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .pressable(id: "buyCancel", label: texts.get("grand_gear_garage_buy_cancel")) { self.offer = nil }
+            .at(x + 30, y + 26, 210, 56, k: k)
+        let buy = texts.get("grand_gear_garage_buy_confirm")
+        if offer.canBuy {
+            Plate(label: buy, primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "buyConfirm", label: buy, selected: true) { confirm(offer) }
+                .at(x + 260, y + 26, 230, 56, k: k)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 16 * k).fill(Theme.panel.color)
+                text(buy, FontName.bold, FontSize.ui, Theme.muted, k: k)
+            }
+            .accessibilityElement()
+            .accessibilityLabel(buy)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("buyConfirm")
+            .at(x + 260, y + 26, 230, 56, k: k)
+        }
+    }
+
+    private func board(k: CGFloat) -> some View {
+        let parts = Garage.parts(wallet.economy.config)
+        let middle = GarageStage.carX + GarageStage.carW / 2
+        let backLabel = texts.get("grand_gear_common_button_back")
+        return ZStack {
+            Plate(label: backLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "garageBack", label: backLabel, action: back)
+                .at(30, 636, 200, 60, k: k)
+            text(car.name, FontName.bold, FontSize.title, Theme.text, k: k)
+                .accessibilityIdentifier("garageCar")
+                .at(middle - 190, 634, 380, 64, k: k)
+            arrow("<", x: GarageStage.carX, id: "garagePrev", k: k, step: -1)
+            arrow(">", x: GarageStage.carX + GarageStage.carW - 110, id: "garageNext", k: k, step: 1)
+            ForEach(data.cars.indices, id: \.self) { i in
+                let on = i == carIndex
+                let r: CGFloat = on ? 9 : 7
+                Circle().fill((on ? Theme.accent : Theme.track).color)
+                    .at(middle + (CGFloat(i) - CGFloat(data.cars.count - 1) / 2) * 34 - r, 178 - r, r * 2, r * 2, k: k)
+            }
+            BalancePill(texts: texts, balance: wallet.balance, x: 1000, w: 250, k: k)
+            if !spentText.isEmpty {
+                text(spentText, FontName.bold, FontSize.ui, Theme.accent2, k: k)
+                    .at(790, 644, 200, 44, k: k, alignment: .trailing)
+            }
+            ForEach(parts.indices, id: \.self) { i in card(i, parts[i], k: k) }
+            if soonShown {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16 * k).fill(Theme.shade2.color)
+                    text(texts.get("grand_gear_common_soon"), FontName.bold, FontSize.ui, Theme.accent2, k: k)
+                }
+                .at(Board.w / 2 - 110, 340, 220, 64, k: k)
+            }
+        }
+        .frame(width: Board.w * k, height: Board.h * k)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let insets = geo.safeAreaInsets
+            let k = (geo.size.height + insets.top + insets.bottom) / Board.h
+            ZStack {
+                GarageStage(art: data.cars[carIndex].art).ignoresSafeArea()
+                board(k: k)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea(edges: .vertical)
+                if let offer {
+                    Theme.dim.color.ignoresSafeArea()
+                    ZStack { dialog(offer, k: k) }
+                        .frame(width: Board.w * k, height: Board.h * k)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea(edges: .vertical)
+                }
+            }
+        }
+        .background(Theme.bg.color.ignoresSafeArea())
+        .task(id: soon) {
+            guard soonShown else { return }
+            try? await Task.sleep(nanoseconds: GarageView.soonNs)
+            if !Task.isCancelled { soonShown = false }
+        }
+        .task(id: spent) {
+            guard !spentText.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: GarageView.deltaNs)
+            if !Task.isCancelled { spentText = "" }
+        }
+    }
+}
+
+struct Warning: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        path.addRect(CGRect(x: rect.midX - rect.width * 0.06, y: rect.minY + rect.height * 0.3, width: rect.width * 0.12, height: rect.height * 0.42))
+        path.addEllipse(in: CGRect(x: rect.midX - rect.width * 0.07, y: rect.minY + rect.height * 0.78, width: rect.width * 0.14, height: rect.width * 0.14))
+        return path
+    }
+}

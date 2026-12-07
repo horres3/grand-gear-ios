@@ -8,6 +8,7 @@ final class RaceGame: ObservableObject {
     private static let cockpitKey = "cockpitView"
 
     let data: GameData
+    let wallet: Wallet
     let distanceM: Double
     let scene: RaceScene
     private let openedAt = Date()
@@ -25,12 +26,14 @@ final class RaceGame: ObservableObject {
     }
     @Published private(set) var started = false
     @Published private(set) var result: RaceResult?
+    private(set) var reward = 0
     @Published private(set) var frames = ""
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
 
-    init(data: GameData, distanceM: Double) throws {
+    init(data: GameData, wallet: Wallet, distanceM: Double) throws {
         self.data = data
+        self.wallet = wallet
         self.distanceM = distanceM
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
@@ -83,6 +86,7 @@ final class RaceGame: ObservableObject {
     func finish(_ result: RaceResult, frames: String) {
         gasHeld = false
         self.frames = showsFrames ? frames : ""
+        reward = wallet.payRace()
         self.result = result
     }
 

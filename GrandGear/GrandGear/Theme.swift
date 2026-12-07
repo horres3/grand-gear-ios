@@ -10,6 +10,8 @@ enum Theme {
     static let muted = UIColor(hex: "8DA698")
     static let accent = UIColor(hex: "5CF0A6")
     static let accent2 = UIColor(hex: "FF9A3C")
+    static let sky2 = UIColor(hex: "0D1712")
+    static let sky3 = UIColor(hex: "121E18")
     static let shade1 = UIColor(hex: "16231C")
     static let shade2 = UIColor(hex: "2A3D33")
     static let stateEdge = UIColor(hex: "FFD23F")
