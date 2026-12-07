@@ -92,6 +92,39 @@ struct Sketch {
     func diamond(_ halfW: CGFloat, _ halfH: CGFloat, _ color: Color) {
         polygon([(-halfW, 0), (0, halfH), (halfW, 0), (0, -halfH)], color)
     }
+
+    func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: Color) {
+        polygon(
+            (0..<8).map { corner in
+                let reach = corner % 2 == 0 ? r : r * 0.3
+                let angle = CGFloat(corner) * .pi / 4
+                return (x + cos(angle) * reach, y + sin(angle) * reach)
+            },
+            color
+        )
+    }
+
+    func label(_ string: String, _ x: CGFloat, _ top: CGFloat, _ anchor: UnitPoint, _ color: UIColor, size: CGFloat = FontSize.small) {
+        let font = size == FontSize.small ? FontName.regular : FontName.bold
+        ctx.draw(Text(string).font(.custom(font, fixedSize: size * u)).foregroundColor(color.color), at: point(x, top - size * capPart), anchor: anchor)
+    }
+}
+
+let capPart: CGFloat = 0.35
+
+func boardText(
+    _ string: String, _ x: CGFloat, _ top: CGFloat, _ w: CGFloat, _ alignment: Alignment, _ color: UIColor, size: CGFloat = FontSize.small,
+    id: String, k: CGFloat
+) -> some View {
+    gameText(string, size == FontSize.small ? FontName.regular : FontName.bold, size, color, k: k)
+        .accessibilityIdentifier(id)
+        .at(x, top - size * (capPart + 0.6), w, size * 1.2, k: k, alignment: alignment)
+}
+
+struct KnockStar: View {
+    var body: some View {
+        Drawing(side: 2) { $0.star(0, 0, 1, Theme.stateRisk.color) }
+    }
 }
 
 struct Drawing: View {

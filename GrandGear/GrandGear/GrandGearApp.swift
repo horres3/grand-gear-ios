@@ -30,7 +30,7 @@ struct FailureText: View {
 }
 
 struct RootView: View {
-    let data: GameData
+    @State private var data: GameData
     @StateObject private var wallet: Wallet
     @State private var carIndex = 0
     @State private var mile = false
@@ -38,10 +38,11 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var race: RaceGame?
     @State private var dyno: DynoGame?
+    @State private var tune: TuneGame?
     @State private var failure: String?
 
     init(data: GameData) {
-        self.data = data
+        _data = State(initialValue: data)
         _wallet = StateObject(
             wrappedValue: Wallet(config: data.economy, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max))
         )
@@ -78,6 +79,24 @@ struct RootView: View {
         dyno = DynoGame(data: chosen)
     }
 
+    private func openTune(_ part: PartDef) -> Bool {
+        var chosen = data
+        chosen.carIndex = carIndex
+        do {
+            let game = try TuneGame(car: chosen.factoryCar, cfg: data.tune, texts: data.texts)
+            guard case .spent = wallet.spend(carId: game.car.id, partId: part.id) else { return false }
+            tune = game
+        } catch {
+            failure = "\(error)"
+        }
+        return true
+    }
+
+    private func closeTune(_ game: TuneGame, _ maps: EcuMaps?) {
+        if let maps { data.flashed[game.car.id] = maps }
+        tune = nil
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -93,12 +112,14 @@ struct RootView: View {
                     dyno.close()
                     self.dyno = nil
                 }
+            } else if let tune {
+                TuneView(game: tune) { closeTune(tune, $0) }
             } else {
                 switch place {
                 case .menu:
                     MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
                 case .garage:
-                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno) { place = .menu }
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:

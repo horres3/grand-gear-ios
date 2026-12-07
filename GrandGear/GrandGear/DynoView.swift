@@ -70,6 +70,17 @@ struct DynoView: View {
         }
         stroke(s, thin, Theme.shade2, 2)
 
+        var stock = Path()
+        for index in stride(from: 1, to: scales.factory.count, by: 2) {
+            let p0 = scales.factory[index - 1]
+            let p1 = scales.factory[index]
+            stock.move(to: s.point(a.sx(p0.rpm / scales.axisRpm), a.sy(p0.torque / scales.torqueMax)))
+            stock.addLine(to: s.point(a.sx(p1.rpm / scales.axisRpm), a.sy(p1.torque / scales.torqueMax)))
+            stock.move(to: s.point(a.sx(p0.rpm / scales.axisRpm), a.sy(p0.power / scales.powerMax)))
+            stock.addLine(to: s.point(a.sx(p1.rpm / scales.axisRpm), a.sy(p1.power / scales.powerMax)))
+        }
+        stroke(s, stock, Theme.muted, 3)
+
         var torque = Trace()
         var power = Trace()
         var force = Trace()
@@ -224,6 +235,10 @@ struct DynoView: View {
             let a = DynoChart.engine
             put(game.words.chartTorque(game.peakTorque), a.x, DynoView.unitTop, 300, .leading, Theme.accent, id: "dynoPeakTorque", k: k)
             put(game.words.chartPower(game.peakPower), a.x + a.w - 340, DynoView.unitTop - 28, 340, .trailing, Theme.accent2, id: "dynoPeakPower", k: k)
+        }
+        if !game.scales.factory.isEmpty {
+            let a = DynoChart.engine
+            put(texts.get("grand_gear_dyno_legend_factory"), a.x + a.w - 380, a.y - 34, 380, .trailing, Theme.muted, id: "dynoFactory", k: k)
         }
         readouts(k)
         keys(k)
