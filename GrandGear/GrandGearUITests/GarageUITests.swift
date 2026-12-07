@@ -5,12 +5,6 @@ final class GarageUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func label(_ app: XCUIApplication, _ id: String) -> String {
-        let text = app.staticTexts[id]
-        XCTAssertTrue(text.waitForExistence(timeout: 5), id)
-        return text.label
-    }
-
     func testRussianGarageSellsAConnectorOnceAndRefusesTheGear() throws {
         let app = launch(language: "ru", locale: "ru_RU")
         XCTAssertEqual(label(app, "balance"), "1 000")

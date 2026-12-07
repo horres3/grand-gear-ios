@@ -47,14 +47,16 @@ struct Plate: View {
     let fontName: String
     let fontSize: CGFloat
     let k: CGFloat
+    var enabled = true
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16 * k).fill((primary ? Theme.accent : Theme.shade2).color)
-            RoundedRectangle(cornerRadius: 13 * k).fill((primary ? Theme.accent : Theme.track).color).padding(3 * k)
+        let face = primary ? Theme.accent : enabled ? Theme.track : Theme.panel
+        return ZStack {
+            RoundedRectangle(cornerRadius: 16 * k).fill((enabled && !primary ? Theme.shade2 : face).color)
+            RoundedRectangle(cornerRadius: 13 * k).fill(face.color).padding(3 * k)
             Text(label)
                 .font(.custom(fontName, fixedSize: fontSize * k))
-                .foregroundColor((primary ? Theme.bg : Theme.text).color)
+                .foregroundColor((primary ? Theme.bg : enabled ? Theme.text : Theme.muted).color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .padding(.horizontal, 10 * k)
@@ -209,6 +211,9 @@ struct ResultPanel: View {
                 .accessibilityIdentifier("resultReward")
             small(texts.format("grand_gear_race_result_balance", texts.integer(game.wallet.balance)), Theme.muted)
                 .accessibilityIdentifier("resultBalance")
+            if !game.boxLine.isEmpty {
+                small(game.boxLine, Theme.text).accessibilityIdentifier("resultBox")
+            }
             small(texts.format("grand_gear_race_result_full_rewards_left", String(game.wallet.raceRewardsLeft)), Theme.muted)
                 .accessibilityIdentifier("resultRewardsLeft")
         }

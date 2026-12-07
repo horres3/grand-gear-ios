@@ -59,6 +59,8 @@ struct GameData {
                 peakTorqueNm: Dyno.peakTorque(config).value
             )
         }
+        let economy = try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
+        guard economy.daily.count == Days.streak else { throw SimError("the daily table must hold \(Days.streak) days") }
         return GameData(
             engineSounds: bundle.bundleURL.appendingPathComponent("engine-sounds"),
             texts: Texts(language: language, table: table, fallback: english),
@@ -67,7 +69,7 @@ struct GameData {
             cluster: try ClusterArt(json: try text("race/cluster.json")),
             cockpit: try CockpitArt(json: try text("race/cockpit.json")),
             shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
-            economy: try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
+            economy: economy
         )
     }
 

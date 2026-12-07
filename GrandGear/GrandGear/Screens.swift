@@ -1,0 +1,231 @@
+import GrandGearSim
+import SwiftUI
+
+func gameText(_ string: String, _ font: String = FontName.regular, _ size: CGFloat = FontSize.small, _ color: UIColor = Theme.text, k: CGFloat) -> some View {
+    Text(string)
+        .font(.custom(font, fixedSize: size * k))
+        .foregroundColor(color.color)
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
+}
+
+struct BoardScreen<Content: View, Cover: View>: View {
+    let covered: Bool
+    @ViewBuilder let content: (CGFloat) -> Content
+    @ViewBuilder let cover: (CGFloat) -> Cover
+
+    private func board<Inner: View>(_ k: CGFloat, @ViewBuilder _ inner: () -> Inner) -> some View {
+        ZStack { inner() }
+            .frame(width: Board.w * k, height: Board.h * k)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(edges: .vertical)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let insets = geo.safeAreaInsets
+            let k = (geo.size.height + insets.top + insets.bottom) / Board.h
+            ZStack {
+                board(k) { content(k) }
+                if covered {
+                    Theme.bg.color.opacity(0.85).ignoresSafeArea()
+                    board(k) { cover(k) }
+                }
+            }
+        }
+        .background(
+            LinearGradient(colors: [Theme.bg.color, Theme.panel.color], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        )
+    }
+}
+
+struct ScreenHead: View {
+    let texts: Texts
+    let title: String
+    let backId: String
+    let k: CGFloat
+    var backEnabled = true
+    let back: () -> Void
+
+    var body: some View {
+        let label = texts.get("grand_gear_common_button_back")
+        Plate(label: label, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .pressable(id: backId, label: label) { if backEnabled { back() } }
+            .at(30, 636, 200, 60, k: k)
+        gameText(title, FontName.bold, FontSize.title, Theme.text, k: k)
+            .at(340, 636, 600, 64, k: k)
+    }
+}
+
+struct Sketch {
+    let ctx: GraphicsContext
+    let u: CGFloat
+    let mid: CGPoint
+
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: mid.x + x * u, y: mid.y - y * u)
+    }
+
+    func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color, radius: CGFloat = 0) {
+        let area = CGRect(x: mid.x + x * u, y: mid.y - (y + h) * u, width: w * u, height: h * u)
+        ctx.fill(Path(roundedRect: area, cornerRadius: Swift.min(radius, w / 2, h / 2) * u), with: .color(color))
+    }
+
+    func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: Color) {
+        ctx.fill(Path(ellipseIn: CGRect(x: mid.x + (x - r) * u, y: mid.y - (y + r) * u, width: r * 2 * u, height: r * 2 * u)), with: .color(color))
+    }
+
+    func polygon(_ corners: [(CGFloat, CGFloat)], _ color: Color) {
+        var path = Path()
+        path.addLines(corners.map { point($0.0, $0.1) })
+        path.closeSubpath()
+        ctx.fill(path, with: .color(color))
+    }
+
+    func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ width: CGFloat, _ color: Color) {
+        var path = Path()
+        path.move(to: point(x1, y1))
+        path.addLine(to: point(x2, y2))
+        ctx.stroke(path, with: .color(color), lineWidth: width * u)
+    }
+
+    func diamond(_ halfW: CGFloat, _ halfH: CGFloat, _ color: Color) {
+        polygon([(-halfW, 0), (0, halfH), (halfW, 0), (0, -halfH)], color)
+    }
+}
+
+struct Drawing: View {
+    let side: CGFloat
+    let draw: (Sketch) -> Void
+
+    var body: some View {
+        Canvas { ctx, size in
+            draw(Sketch(ctx: ctx, u: size.width / side, mid: CGPoint(x: size.width / 2, y: size.height / 2)))
+        }
+    }
+}
+
+struct TierMark: View {
+    static let side: CGFloat = 28
+
+    let tier: PartTier
+
+    var body: some View {
+        Drawing(side: TierMark.side) { s in
+            let r: CGFloat = 10
+            let color = Theme.tier(tier).color
+            switch tier {
+            case .common: s.rect(-r, -r * 0.25, r * 2, r * 0.5, color)
+            case .rare: s.circle(0, 0, r, color)
+            case .epic: s.diamond(r * 1.1, r * 1.4, color)
+            }
+        }
+    }
+}
+
+struct ZoneMark: View {
+    static let side: CGFloat = 40
+
+    let zone: MergeZone
+    var framed = true
+
+    var body: some View {
+        Drawing(side: ZoneMark.side) { s in
+            let r: CGFloat = 11
+            let ink = (zone == .miss ? Theme.muted : Theme.bg).color
+            if framed { s.rect(-20, -20, 40, 40, Theme.zone(zone).color, radius: 8) }
+            switch zone {
+            case .miss: s.rect(-r, -r * 0.22, r * 2, r * 0.45, ink)
+            case .green: s.rect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6, ink)
+            case .blue: s.circle(0, 0, r, ink)
+            case .purple: s.diamond(r, r * 1.3, ink)
+            }
+        }
+    }
+}
+
+struct LootBox: View {
+    static let side: CGFloat = 2
+
+    let tint: UIColor
+    var open: CGFloat = 0
+
+    private var dark: Color {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return Color(red: r * 0.6, green: g * 0.6, blue: b * 0.6)
+    }
+
+    var body: some View {
+        Drawing(side: LootBox.side) { s in
+            let bodyTop: CGFloat = 0.12
+            if open > 0 { s.rect(-0.42, bodyTop - 0.04, 0.84, 0.12, Theme.sand.color.opacity(open), radius: 0.05) }
+            s.rect(-0.5, -0.5, 1, 0.62, dark, radius: 0.12)
+            s.rect(-0.09, -0.5, 0.18, 0.62, tint.color)
+            let lidY = bodyTop + open * 0.5
+            s.rect(-0.56, lidY, 1.12, 0.3, tint.color, radius: 0.1)
+            s.rect(-0.09, lidY, 0.18, 0.3, dark)
+            if open < 0.3 { s.rect(-0.07, bodyTop - 0.08, 0.14, 0.2, Theme.text.color, radius: 0.04) }
+        }
+    }
+}
+
+struct BoxIcon: View {
+    static let side: CGFloat = 2
+
+    let ink: UIColor
+    let cut: UIColor
+
+    var body: some View {
+        Drawing(side: BoxIcon.side) { s in
+            s.rect(-0.9, -0.85, 1.8, 1.1, ink.color, radius: 0.2)
+            s.rect(-1, 0.2, 2, 0.65, ink.color, radius: 0.2)
+            s.rect(-1, 0.16, 2, 0.08, cut.color)
+            s.rect(-0.1, -0.85, 0.2, 0.9, cut.color)
+        }
+    }
+}
+
+struct CheckMark: View {
+    static let side: CGFloat = 1.2
+
+    var body: some View {
+        Drawing(side: CheckMark.side) { s in
+            s.line(-0.5, 0, -0.12, -0.4, 8.0 / 46, Theme.accent.color)
+            s.line(-0.12, -0.4, 0.55, 0.45, 8.0 / 46, Theme.accent.color)
+        }
+    }
+}
+
+struct Rays: View {
+    let inner: CGFloat
+    let outer: CGFloat
+    let count: Int
+    let spin: CGFloat
+    let color: Color
+
+    var body: some View {
+        Canvas { ctx, size in
+            let s = Sketch(ctx: ctx, u: size.width / (outer * 2), mid: CGPoint(x: size.width / 2, y: size.height / 2))
+            for ray in 0..<count {
+                let angle = (spin + CGFloat(ray) * 360 / CGFloat(count)) * .pi / 180
+                s.line(cos(angle) * inner, sin(angle) * inner, cos(angle) * outer, sin(angle) * outer, 10, color)
+            }
+        }
+    }
+}
+
+struct ProgressRing: View {
+    let fraction: CGFloat
+    let thickness: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(Theme.track.color, lineWidth: thickness)
+            Circle().inset(by: thickness / 2)
+                .trim(from: 0, to: Swift.min(Swift.max(fraction, 0), 1))
+                .stroke(Theme.accent.color, lineWidth: thickness)
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}

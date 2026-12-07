@@ -35,7 +35,7 @@ final class EconomyScreenTests: XCTestCase {
 
     func testANewWalletHoldsTheStartBalanceAndNoParts() throws {
         let data = try data("en")
-        let wallet = Wallet(config: data.economy)
+        let wallet = TestWorld().wallet(data)
         XCTAssertEqual(wallet.balance, 1000)
         XCTAssertEqual(Garage.parts(data.economy).map { wallet.economy.count(kaze, $0.id) }, [0, 0, 0])
         XCTAssertTrue(wallet.economy.owns(kaze))
@@ -44,7 +44,7 @@ final class EconomyScreenTests: XCTestCase {
 
     func testAnOfferShowsWhatIsLeftAfterBuying() throws {
         let data = try data("ru")
-        let wallet = Wallet(config: data.economy)
+        let wallet = TestWorld().wallet(data)
         let offer = BuyOffer(texts: data.texts, wallet: wallet, carId: kaze, part: try part(data, "ecu"), hint: false)
         XCTAssertTrue(offer.canBuy)
         XCTAssertEqual(offer.name, "Коннектор ЭБУ")
@@ -58,7 +58,7 @@ final class EconomyScreenTests: XCTestCase {
     func testAnOfferSaysHowManyCreditsAreMissing() throws {
         let russian = try data("ru")
         let english = try data("en")
-        let wallet = Wallet(config: russian.economy)
+        let wallet = TestWorld().wallet(russian)
         let gear = BuyOffer(texts: russian.texts, wallet: wallet, carId: kaze, part: try part(russian, "gearbox"), hint: true)
         XCTAssertFalse(gear.canBuy)
         XCTAssertEqual(gear.missing, "Не хватает 100 кредитов")
@@ -73,7 +73,7 @@ final class EconomyScreenTests: XCTestCase {
 
     func testConfirmingTheSameOfferTwiceChargesOnce() throws {
         let data = try data("en")
-        let wallet = Wallet(config: data.economy)
+        let wallet = TestWorld().wallet(data)
         let offer = BuyOffer(texts: data.texts, wallet: wallet, carId: kaze, part: try part(data, "ecu"), hint: false)
         XCTAssertEqual(wallet.buy(offer.opId, carId: kaze, partId: offer.part.id), .bought(partId: "ecu_connector", price: 750))
         XCTAssertEqual(wallet.buy(offer.opId, carId: kaze, partId: offer.part.id), .alreadyDone)
@@ -86,10 +86,10 @@ final class EconomyScreenTests: XCTestCase {
 
     func testEveryFinishedRacePaysOnceUntilTheDailyLimit() throws {
         let data = try data("en")
-        let wallet = Wallet(config: data.economy)
+        let wallet = TestWorld().wallet(data)
         XCTAssertEqual(wallet.nextRaceReward, 100)
         XCTAssertEqual(wallet.raceRewardsLeft, 5)
-        XCTAssertEqual((1...6).map { _ in wallet.payRace() }, [100, 100, 100, 100, 100, 0])
+        XCTAssertEqual((1...6).map { _ in wallet.finishRace().reward }, [100, 100, 100, 100, 100, 0])
         XCTAssertEqual(wallet.balance, 1500)
         XCTAssertEqual(wallet.raceRewardsLeft, 0)
         XCTAssertEqual(wallet.nextRaceReward, 0)
@@ -109,8 +109,14 @@ final class EconomyScreenTests: XCTestCase {
     }
 
     func testTheDayChangesAtMidnightUtc() {
-        XCTAssertEqual(Wallet.day(Date(timeIntervalSince1970: 3 * 86_400)), 3)
-        XCTAssertEqual(Wallet.day(Date(timeIntervalSince1970: 3 * 86_400 - 0.001)), 2)
-        XCTAssertEqual(Wallet.day(Date(timeIntervalSince1970: 1_794_000_000)), 20763)
+        XCTAssertEqual(Days.index(3 * Days.dayMs), 3)
+        XCTAssertEqual(Days.index(3 * Days.dayMs - 1), 2)
+        XCTAssertEqual(Days.index(1_794_000_000_000), 20763)
+        XCTAssertEqual(Days.index(-1), -1)
+        XCTAssertEqual(Days.msToNext(3 * Days.dayMs), Days.dayMs)
+        XCTAssertEqual(Days.msToNext(3 * Days.dayMs - 1), 1)
+        XCTAssertEqual(Days.clock(3600), "01:00:00")
+        XCTAssertEqual(Days.clock(86_399), "23:59:59")
+        XCTAssertEqual(Days.minutes(1800), "30:00")
     }
 }
