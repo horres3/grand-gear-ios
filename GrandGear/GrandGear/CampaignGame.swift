@@ -431,30 +431,37 @@ final class CampaignGame: ObservableObject {
         } else {
             lockedText = texts.format("grand_gear_campaign_locked_hint", String(selected - first))
         }
-        let playerShares = shares(data, playerIndex)
-        let (task, book) = try books.book(data, playerIndex, wins: campaign.wins, shares: playerShares)
         let opponentTime = try data.rivals.time(selected)
-        let odds = try book.odds(distance: race.distance.meters, opponentTime: opponentTime)
-        let nextLabel: String
-        switch task {
-        case .yard?: nextLabel = texts.format("grand_gear_strip_next_ecu", String(KingOddsCalc.tuneStepPercent))
-        case .gearbox?: nextLabel = texts.format("grand_gear_strip_next_gearbox", String(KingOddsCalc.tuneStepPercent))
-        case .suspension?: nextLabel = texts.format("grand_gear_strip_next_suspension", String(KingOddsCalc.tuneStepPercent))
-        case .purple?: nextLabel = texts.format("grand_gear_strip_next_purple", String(ShareBands.purplePercent))
-        default: nextLabel = ""
+        let playerShares = shares(data, playerIndex)
+        let strip: KingStrip
+        do {
+            strip = try { () throws -> KingStrip in
+                let (task, book) = try books.book(data, playerIndex, wins: campaign.wins, shares: playerShares)
+                let odds = try book.odds(distance: race.distance.meters, opponentTime: try data.rivals.time(selected))
+                let nextLabel: String
+                switch task {
+                case .yard?: nextLabel = texts.format("grand_gear_strip_next_ecu", String(KingOddsCalc.tuneStepPercent))
+                case .gearbox?: nextLabel = texts.format("grand_gear_strip_next_gearbox", String(KingOddsCalc.tuneStepPercent))
+                case .suspension?: nextLabel = texts.format("grand_gear_strip_next_suspension", String(KingOddsCalc.tuneStepPercent))
+                case .purple?: nextLabel = texts.format("grand_gear_strip_next_purple", String(ShareBands.purplePercent))
+                default: nextLabel = ""
+                }
+                let noAuto = try config.isBoss(selected)
+                let gaps = [odds.auto, odds.lights] + (odds.next.map { [$0] } ?? [])
+                var values = gaps.map { KingStrip.words(texts, $0) }
+                if noAuto { values[0] = "" }
+                return KingStrip(
+                    task: task != nil,
+                    head: task.map { texts.get($0.titleKey) } ?? texts.format("grand_gear_strip_car", player.name.uppercased(with: locale)),
+                    labels: Array([
+                        texts.get(noAuto ? "grand_gear_strip_manual_only" : "grand_gear_strip_auto"), texts.get("grand_gear_strip_lights"), nextLabel,
+                    ].prefix(gaps.count)),
+                    values: values, gaps: gaps, noAuto: noAuto
+                )
+            }()
+        } catch {
+            strip = KingStrip(task: false, head: "\(error)", labels: [], values: [], gaps: [], noAuto: false)
         }
-        let noAuto = try config.isBoss(selected)
-        let gaps = [odds.auto, odds.lights] + (odds.next.map { [$0] } ?? [])
-        var values = gaps.map { KingStrip.words(texts, $0) }
-        if noAuto { values[0] = "" }
-        let strip = KingStrip(
-            task: task != nil,
-            head: task.map { texts.get($0.titleKey) } ?? texts.format("grand_gear_strip_car", player.name.uppercased(with: locale)),
-            labels: Array([
-                texts.get(noAuto ? "grand_gear_strip_manual_only" : "grand_gear_strip_auto"), texts.get("grand_gear_strip_lights"), nextLabel,
-            ].prefix(gaps.count)),
-            values: values, gaps: gaps, noAuto: noAuto
-        )
         let card = CampaignCard(
             race: selected,
             head: texts.format(
