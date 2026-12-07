@@ -178,7 +178,7 @@ struct GarageView: View {
     @Binding var carIndex: Int
     let stock: () -> Void
     let dyno: () -> Void
-    let tune: (PartDef) -> Void
+    let tune: (PartDef) -> Bool
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -227,7 +227,7 @@ struct GarageView: View {
     private func enter(_ part: PartDef) {
         entry = nil
         if part.slot == "ecu" {
-            tune(part)
+            if !tune(part) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
         } else {
             soonShown = true
             soon += 1

@@ -79,20 +79,20 @@ struct RootView: View {
         dyno = DynoGame(data: chosen)
     }
 
-    private func openTune(_ part: PartDef) {
+    private func openTune(_ part: PartDef) -> Bool {
         var chosen = data
         chosen.carIndex = carIndex
         do {
             let game = try TuneGame(
                 car: chosen.factoryCar, cfg: data.tune, texts: data.texts, onboarding: TuneEntry.runs(.standard) < data.tune.onboardingRuns
             )
-            if case .spent = wallet.spend(carId: game.car.id, partId: part.id) {
-                TuneEntry.count(.standard)
-                tune = game
-            }
+            guard case .spent = wallet.spend(carId: game.car.id, partId: part.id) else { return false }
+            TuneEntry.count(.standard)
+            tune = game
         } catch {
             failure = "\(error)"
         }
+        return true
     }
 
     private func closeTune(_ game: TuneGame, _ maps: EcuMaps?) {
