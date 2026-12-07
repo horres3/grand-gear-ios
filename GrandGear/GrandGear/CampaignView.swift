@@ -42,6 +42,9 @@ enum CampaignLayout {
     static let chipPad: CGFloat = 12
     static let chipGap: CGFloat = 8
     static let cardCarScale: CGFloat = 0.72
+    static let cardCarScaleBuilt: CGFloat = 0.6
+    static let oneMakeMark: CGFloat = 30
+    static let swapGap: CGFloat = 14
     static let barW: CGFloat = 190
     static let barX: CGFloat = 130
     static let barGap: CGFloat = 10
@@ -71,6 +74,12 @@ extension Sketch {
     func check(_ cx: CGFloat, _ cy: CGFloat, _ size: CGFloat, _ color: Color, _ width: CGFloat) {
         line(cx - size * 0.5, cy, cx - size * 0.12, cy - size * 0.4, width, color)
         line(cx - size * 0.12, cy - size * 0.4, cx + size * 0.55, cy + size * 0.45, width, color)
+    }
+
+    func oneMake(_ cx: CGFloat, _ cy: CGFloat) {
+        circle(cx, cy, 11, Theme.accent2.color)
+        rect(cx - 6, cy + 1.5, 12, 3, Theme.bg.color)
+        rect(cx - 6, cy - 4.5, 12, 3, Theme.bg.color)
     }
 
     func lock(_ cx: CGFloat, _ cy: CGFloat, _ k: CGFloat, _ color: Color) {
@@ -316,6 +325,7 @@ struct CampaignView: View {
         s.rect(L.sideX + 2, L.prizeY + 2, L.sideW - 4, L.prizeH - 4, Theme.bg.color, radius: 10)
         s.car(sheet.prizeArt, at: L.sideX + (L.sideW - CarArt.length * L.prizeCarScale) / 2, L.prizeY + 78, scale: L.prizeCarScale)
         if sheet.prizeWon { s.check(L.sideX + 20, L.prizeY + 24, 14, Theme.accent.color, 3) }
+        if sheet.side { s.oneMake(L.sideX + 22, L.prizeY + L.prizeH - 20) }
     }
 
     private func bars() -> TuneBarSpan {
@@ -330,6 +340,13 @@ struct CampaignView: View {
         ChipRow.fit(game.sheet.card.chips.map { Measure.width($0) + L.chipPad * 2 }, gap: L.chipGap, room: L.cardW - 36)
     }
 
+    private func swapWidth() -> CGFloat {
+        let card = game.sheet.card
+        let right = L.cardX + L.cardW - 30
+        let room = right - (L.cardX + 30 + Measure.width(card.yourCar) + L.swapGap) - (card.oneMake ? L.oneMakeMark : 0)
+        return Swift.min(Measure.width(card.swapHint), Swift.max(room, 0))
+    }
+
     private func drawCard(_ s: Sketch) {
         let card = game.sheet.card
         let x = L.cardX
@@ -339,7 +356,8 @@ struct CampaignView: View {
         s.rect(x + 2, top - L.cardHead - 2, L.cardW - 4, L.cardHead, Theme.track.color, radius: 12)
         s.rect(x + 2, top - L.cardHead - 2, L.cardW - 4, 14, Theme.track.color)
         s.rect(x + 50, 398, L.cardW - 100, 10, Theme.bg.color)
-        s.car(card.art, at: x + (L.cardW - CarArt.length * L.cardCarScale) / 2, 402, scale: L.cardCarScale)
+        let artScale = card.engine.isEmpty ? L.cardCarScale : L.cardCarScaleBuilt
+        s.car(card.art, at: x + (L.cardW - CarArt.length * artScale) / 2, 402, scale: artScale)
         var chipX = x + 18
         for w in chipWidths() {
             s.rect(chipX, 342, w, 34, Theme.track.color, radius: 17)
@@ -355,6 +373,7 @@ struct CampaignView: View {
             s.rect(span.x + span.width * CGFloat(ShareBands.bluePercent) / 100 - 1, y - 3, 2, 16, Theme.muted.color)
             s.rect(span.x + span.width * CGFloat(ShareBands.purplePercent) / 100 - 1, y - 3, 2, 16, Theme.muted.color)
         }
+        if card.oneMake { s.oneMake(x + L.cardW - 30 - swapWidth() - 16, 217) }
         if card.state == .locked { s.rect(L.start.minX, L.start.minY, L.start.width, L.start.height, Theme.track.color, radius: 12) }
     }
 
@@ -377,7 +396,7 @@ struct CampaignView: View {
         let x = L.cardX
         let top = L.cardY + L.cardH
         let widths = chipWidths()
-        let swapW = Swift.min(Measure.width(card.swapHint), Swift.max(x + L.cardW - 30 - (x + 30 + Measure.width(card.yourCar) + 14), 0))
+        let swapW = swapWidth()
         return ZStack {
             boardText(card.head, x + 18, top - 12, L.cardW / 2, .leading, Theme.muted, id: "cardHead", k: k)
             boardText(
@@ -386,6 +405,9 @@ struct CampaignView: View {
             )
             boardText(card.king, x + 18, top - L.cardHead - 14, L.cardW - 36, .leading, Theme.text, size: FontSize.ui, id: "cardKing", k: k)
             boardText(card.car, x + 18, top - L.cardHead - 54, L.cardW - 36, .leading, Theme.muted, id: "cardCar", k: k)
+            if !card.engine.isEmpty {
+                boardText(card.engine, x + 18, top - L.cardHead - 82, L.cardW - 36, .leading, Theme.accent2, id: "cardEngine", k: k)
+            }
             ForEach(Array(card.chips.enumerated()), id: \.offset) { i, chip in
                 let chipX = x + 18 + widths[0..<i].reduce(0, +) + CGFloat(i) * L.chipGap
                 gameText(chip, k: k).at(chipX + L.chipPad, 342, Swift.max(widths[i] - L.chipPad * 2, 1), 34, k: k)
@@ -397,7 +419,7 @@ struct CampaignView: View {
             }
             boardText(card.yourCar, x + 30, 228, L.cardW - 60, .leading, Theme.muted, id: "yourCar", k: k)
             if !card.swapHint.isEmpty {
-                boardText(card.swapHint, x + L.cardW - 30 - swapW, 228, swapW, .trailing, Theme.muted, id: "swapHint", k: k)
+                boardText(card.swapHint, x + L.cardW - 30 - swapW, 228, swapW, .trailing, card.oneMake ? Theme.accent2 : Theme.muted, id: "swapHint", k: k)
             }
             ForEach(0..<3, id: \.self) { r in
                 let y = 200 - CGFloat(r) * 24
@@ -472,7 +494,14 @@ struct CampaignView: View {
                 .minimumScaleFactor(0.4)
                 .accessibilityIdentifier("balance")
                 .at(1112, 644, 130, 44, k: k, alignment: .leading)
-            boardText(texts.get("grand_gear_campaign_prize_title"), L.sideX + 10, L.prizeY + L.prizeH - 8, L.sideW - 20, .leading, Theme.muted, id: "prizeTitle", k: k)
+            if sheet.side {
+                boardText(sheet.prizeTitle, L.sideX + 40, L.prizeY + L.prizeH - 8, L.sideW - 50, .leading, Theme.accent2, id: "prizeTitle", k: k)
+            } else {
+                boardText(sheet.prizeTitle, L.sideX + 10, L.prizeY + L.prizeH - 8, L.sideW - 20, .leading, Theme.muted, id: "prizeTitle", k: k)
+            }
+            if !sheet.card.garageNote.isEmpty {
+                boardText(sheet.card.garageNote, L.mapX + 20, L.mapY + L.mapH - 14, L.mapW - 150, .leading, Theme.accent2, id: "garageNote", k: k)
+            }
             boardText(sheet.prizeName, L.sideX + 10, L.prizeY + 70, L.sideW - 20, .leading, Theme.text, id: "prizeName", k: k)
             if sheet.prizeWon {
                 boardText(sheet.prizeState, L.sideX + 34, L.prizeY + 36, L.sideW - 44, .leading, Theme.accent, id: "prizeState", k: k)

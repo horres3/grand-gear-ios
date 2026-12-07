@@ -85,9 +85,10 @@ struct GameData {
         let economy = try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
         guard economy.daily.count == Days.streak else { throw SimError("the daily table must hold \(Days.streak) days") }
         let campaignText = try text("campaign/campaign.json")
-        let campaign = try CampaignLoader.fromJson(campaignText).mainMaps()
-        let strangers = (campaign.races.flatMap { [$0.carId, $0.prizeCar].compactMap { $0 } } + [campaign.playerCar]).filter { !carIds.contains($0) }
-        guard strangers.isEmpty else { throw SimError("the campaign names unknown cars: \(strangers)") }
+        let campaign = try CampaignLoader.fromJson(campaignText)
+        let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
+        for car in cars { try works.check(car.config) }
+        try campaign.check(cars: Set(carIds), works: works)
         guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
         let look = try CampaignLooks.parse(campaignText).only(campaign)
         let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))
@@ -109,7 +110,7 @@ struct GameData {
             look: look,
             carTop: try Art.layers(topRoot["layers"], "car top: layers"),
             rivals: try CampaignRivals(
-                races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension
+                races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension, works: works
             )
         )
     }

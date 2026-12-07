@@ -3,6 +3,7 @@ import XCTest
 final class CampaignUITests: XCTestCase {
     private static let yardHoldS = 22.33 + 4
     private static let docksHoldS = 33.52 + 4
+    private static let clubHoldS = 35.15 + 4
 
     override func setUp() {
         continueAfterFailure = false
@@ -56,8 +57,16 @@ final class CampaignUITests: XCTestCase {
         XCTAssertFalse(app.buttons["campaignStart"].exists)
         shot("ru-2-locked")
         app.buttons["mapNext"].tap()
+        XCTAssertEqual(app.staticTexts["mapName"].label, "КЛУБ KAZE")
+        XCTAssertEqual(any(app, "prizeTitle").label, "МОНОГОНКА")
+        XCTAssertEqual(any(app, "prizeName").label, "только Kaze SX-2")
+        XCTAssertEqual(any(app, "cardEngine").label, "Мотор с работами: маховик, поршни, вал")
+        XCTAssertTrue(app.staticTexts["lockedText"].exists)
+        XCTAssertFalse(app.buttons["campaignStart"].exists)
+        shot("ru-3-club-locked")
+        app.buttons["mapNext"].tap()
         XCTAssertEqual(app.staticTexts["mapName"].label, "ПОРТ")
-        shot("ru-3-port")
+        app.buttons["mapPrev"].tap()
         app.buttons["mapPrev"].tap()
         app.buttons["stop0"].tap()
         app.buttons["campaignStart"].tap()
@@ -159,5 +168,43 @@ final class CampaignUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["balance"].label, "500")
         XCTAssertEqual(app.staticTexts["cardRow1"].label, "-")
         shot("en-8-boss-left")
+    }
+
+    func testEnglishTheKazeClubSeatsTheKazeAgainstABuiltEngineAndALossStaysOnTheClub() {
+        let app = launch(language: "en", locale: "en_US", save: apexSave(won: ["yard", "docks", "ring", "boss"], carStop: 4))
+        app.buttons["carNext"].tap()
+        XCTAssertEqual(app.staticTexts["carName"].label, "Apex Ultra")
+        openMap(app)
+        XCTAssertEqual(app.staticTexts["mapName"].label, "PORT")
+        XCTAssertFalse(any(app, "garageNote").exists)
+        app.buttons["mapPrev"].tap()
+        XCTAssertEqual(app.staticTexts["mapName"].label, "KAZE CLUB")
+        XCTAssertTrue(app.buttons["stop0"].isSelected)
+        XCTAssertEqual(app.staticTexts["cardKing"].label, "King of the Dyno")
+        XCTAssertEqual(any(app, "prizeTitle").label, "ONE-MAKE")
+        XCTAssertEqual(any(app, "prizeName").label, "Kaze SX-2 only")
+        XCTAssertEqual(any(app, "cardEngine").label, "Built engine: flywheel, pistons, crank")
+        XCTAssertEqual(any(app, "garageNote").label, "Apex Ultra is picked in the garage. The Kaze SX-2 runs here.")
+        XCTAssertEqual(app.staticTexts["yourCar"].label, "YOUR KAZE SX-2")
+        XCTAssertEqual(app.staticTexts["swapHint"].label, "ONE-MAKE")
+        XCTAssertTrue(app.staticTexts["cardRow0"].label.contains("33.95"), app.staticTexts["cardRow0"].label)
+        shot("en-9-club")
+        app.buttons["stop1"].tap()
+        XCTAssertTrue(app.staticTexts["lockedText"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["cardRow0"].label.contains("33.80"), app.staticTexts["cardRow0"].label)
+        app.buttons["stop0"].tap()
+        app.buttons["campaignStart"].tap()
+        XCTAssertTrue(app.buttons["auto"].waitForExistence(timeout: 10))
+        race(app, holdS: CampaignUITests.clubHoldS)
+        XCTAssertTrue(any(app, "resultTitle").label.contains("DEFEAT"), any(app, "resultTitle").label)
+        XCTAssertEqual(app.staticTexts["resultGap"].label, "slower by 1.20 s")
+        XCTAssertTrue(app.staticTexts["resultOpponent"].label.contains("33.95"), app.staticTexts["resultOpponent"].label)
+        shot("en-10-club-lost")
+        app.buttons["toMenu"].tap()
+        XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["mapName"].label, "KAZE CLUB")
+        XCTAssertTrue(app.buttons["stop0"].isSelected)
+        XCTAssertEqual(app.staticTexts["balance"].label, "500")
+        shot("en-11-club-again")
     }
 }

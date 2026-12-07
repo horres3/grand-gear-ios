@@ -9,9 +9,10 @@ final class CampaignScreenTests: XCTestCase {
 
     private func rgb(_ color: UIColor) -> [Float] { Array(CampaignLooks.rgba(color).prefix(3)) }
 
-    func testTheAppShowsTheMainMapsInOrderWithOneStopPerRace() throws {
+    func testTheAppShowsEveryMapInOrderWithOneStopPerRace() throws {
         let data = try data()
-        XCTAssertEqual(data.campaign.maps.map(\.id), ["city", "port", "airfield", "salt"])
+        XCTAssertEqual(data.campaign.maps.map(\.id), ["city", "club", "port", "airfield", "salt"])
+        XCTAssertEqual(data.campaign.maps.map(\.side), [false, true, false, false, false])
         XCTAssertEqual(data.look.maps.map(\.id), data.campaign.maps.map(\.id))
         for (m, map) in data.campaign.maps.enumerated() {
             XCTAssertEqual(data.look.maps[m].stops.count, map.raceIds.count, map.id)
@@ -55,9 +56,9 @@ final class CampaignScreenTests: XCTestCase {
         let config = data.campaign
         let look = data.look
         let cityBoss = try config.racesOfMap(0).last ?? -1
-        let portFirst = try config.racesOfMap(1)[0]
+        let portFirst = try config.racesOfMap(2)[0]
         let legs = try CampaignRoute.legs(look, config, cityBoss, portFirst)
-        XCTAssertEqual(legs.map(\.map), [0, 1])
+        XCTAssertEqual(legs.map(\.map), [0, 2])
         XCTAssertEqual(legs[0].from, try CampaignRoute.park(look, config, cityBoss))
         XCTAssertEqual(legs[0].to, look.maps[0].road.length)
         XCTAssertEqual(legs[1].from, 0)
@@ -206,6 +207,7 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(loaded.campaign.carStop, 1)
         XCTAssertEqual(loaded.campaign.snapshot().won, ["yard", "club_dyno"])
         XCTAssertEqual(loaded.campaign.snapshot().best["club_dyno"], 19.25)
+        XCTAssertEqual(try loaded.campaign.state(try data.campaign.racesOfMap(1)[0]), .won)
         let old = try GameSave.encode(SaveState(opSeq: 0, economy: wallet.economy.snapshot()))
         XCTAssertNil(try GameSave.decode(old).campaign)
         XCTAssertNil(try GameSave.decode(old.replacingOccurrences(of: "\"cars\":{}", with: "\"cars\":{},\"campaign\":null")).campaign)
@@ -221,7 +223,7 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(sheet.view, 0)
         XCTAssertEqual(sheet.card.race, 0)
         XCTAssertEqual(sheet.stops.map(\.state), [.open, .locked, .locked, .locked])
-        XCTAssertEqual(sheet.pips, [.open, .locked, .locked, .locked])
+        XCTAssertEqual(sheet.pips, [.open, .locked, .locked, .locked, .locked])
         XCTAssertEqual(sheet.card.playerIndex, 0)
         XCTAssertEqual(sheet.card.rows[0], CampaignTexts.time(data.texts, try data.rivals.time(0)))
         XCTAssertEqual(sheet.card.rows[1], data.texts.get("grand_gear_campaign_best_none"))
@@ -292,7 +294,7 @@ final class CampaignScreenTests: XCTestCase {
         let game = try CampaignGame(data: data, wallet: wallet, carIndex: 3)
         XCTAssertEqual(game.sheet.card.playerIndex, 3)
         XCTAssertEqual(game.banner, data.texts.format("grand_gear_campaign_new_map", CampaignTexts.map(data.texts, "port")))
-        XCTAssertEqual(game.legs.map(\.map), [0, 1])
+        XCTAssertEqual(game.legs.map(\.map), [0, 2])
         XCTAssertNotEqual(game.sheet.card.swapHint, "")
     }
 
@@ -317,5 +319,73 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertNil(cold.box)
         world.pass(data.campaign.heat.cooldownMs + 1)
         XCTAssertEqual(try wallet.campaign.unpaidLeftMs(0, carId: "kaze_sx2", nowMs: wallet.now), 0)
+    }
+
+    func testTheKazeClubIsAOneMakeSideMapWithBuiltRivals() throws {
+        let data = try data()
+        let texts = data.texts
+        let world = TestWorld()
+        let wallet = world.wallet(data)
+        let club = try data.campaign.racesOfMap(1)
+        XCTAssertEqual(club.map { data.campaign.races[$0].id }, ["club_dyno", "club_king"])
+        XCTAssertEqual(try data.rivals.time(club[0]).bitPattern, 0x4040f97f3ca373f1)
+        XCTAssertEqual(try data.rivals.time(club[1]).bitPattern, 0x4040e60d7880f2fb)
+        XCTAssertFalse(BossRace.manualOnly(data.campaign, club[1]))
+        for i in 0..<4 {
+            let time = try data.rivals.time(i)
+            _ = try wallet.finishDuel(i, playerTime: time - 0.1, opponentTime: time, carId: "kaze_sx2", startMs: wallet.now)
+        }
+        let game = try CampaignGame(data: data, wallet: wallet, carIndex: 3)
+        try game.arrive()
+        XCTAssertEqual(game.sheet.view, 2)
+        try game.browse(-1)
+        let sheet = game.sheet
+        XCTAssertEqual(sheet.view, 1)
+        XCTAssertTrue(sheet.side)
+        XCTAssertEqual(sheet.pips[1], .open)
+        XCTAssertEqual(sheet.stops.map(\.state), [.open, .locked])
+        XCTAssertEqual(game.traveled(at: Date()), 0)
+        XCTAssertEqual(sheet.prizeTitle, texts.get("grand_gear_campaign_one_make"))
+        XCTAssertEqual(sheet.prizeName, texts.format("grand_gear_campaign_one_make_only", "Kaze SX-2"))
+        XCTAssertFalse(sheet.prizeWon)
+        XCTAssertEqual(sheet.prizeState, "")
+        XCTAssertEqual(sheet.card.race, club[0])
+        XCTAssertTrue(sheet.card.oneMake)
+        XCTAssertEqual(sheet.card.playerIndex, 0)
+        XCTAssertEqual(sheet.card.garageNote, texts.format("grand_gear_campaign_one_make_garage", "Horizon GT-X", "Kaze SX-2"))
+        XCTAssertEqual(sheet.card.swapHint, texts.get("grand_gear_campaign_one_make"))
+        XCTAssertEqual(sheet.card.engine, texts.get("grand_gear_campaign_rival_engine"))
+        XCTAssertEqual(sheet.card.rows[0], CampaignTexts.time(texts, try data.rivals.time(club[0])))
+        XCTAssertEqual(game.playerCarId, "kaze_sx2")
+        try game.browse(1)
+        XCTAssertFalse(game.sheet.side)
+        XCTAssertFalse(game.sheet.card.oneMake)
+        XCTAssertEqual(game.sheet.card.engine, "")
+        XCTAssertEqual(game.sheet.card.garageNote, "")
+        XCTAssertEqual(game.sheet.card.playerIndex, 3)
+        XCTAssertEqual(game.sheet.prizeTitle, texts.get("grand_gear_campaign_prize_title"))
+        let lostHere = try CampaignGame(data: data, wallet: wallet, carIndex: 0, focus: club[1])
+        XCTAssertEqual(lostHere.sheet.view, 1)
+        XCTAssertEqual(lostHere.sheet.card.race, club[1])
+        XCTAssertEqual(lostHere.sheet.card.garageNote, "")
+        XCTAssertEqual(lostHere.sheet.card.state, .locked)
+        XCTAssertEqual(try CampaignGame(data: data, wallet: wallet, carIndex: 0, focus: 0).sheet.card.race, wallet.campaign.targetStop())
+        XCTAssertTrue(lostHere.sheet.card.oneMake)
+        XCTAssertEqual(lostHere.sheet.card.playerIndex, 0)
+        let target = wallet.campaign.targetStop()
+        let time = try data.rivals.time(club[0])
+        let pay = try wallet.finishDuel(club[0], playerTime: time - 0.1, opponentTime: time, carId: "kaze_sx2", startMs: wallet.now)
+        XCTAssertEqual(pay.outcome.win?.firstWin, true)
+        XCTAssertEqual(wallet.campaign.targetStop(), target)
+        let won = try CampaignGame(data: data, wallet: wallet, carIndex: 3, focus: club[0])
+        XCTAssertFalse(won.driving)
+        XCTAssertEqual(won.sheet.stops.map(\.state), [.won, .open])
+        XCTAssertFalse(won.sheet.prizeWon)
+        let restarted = TestWorld()
+        restarted.store.set(world.store.string(forKey: Wallet.saveKey), forKey: Wallet.saveKey)
+        let again = restarted.wallet(data)
+        XCTAssertEqual(try again.campaign.state(club[0]), .won)
+        XCTAssertEqual(again.campaign.targetStop(), target)
+        XCTAssertEqual(try data.campaign.mapOfRace(target), 2)
     }
 }
