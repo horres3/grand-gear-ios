@@ -42,12 +42,15 @@ struct RootView: View {
     @State private var flash: FlashBarGame?
     @State private var rig: SuspensionRigGame?
     @State private var gearbox: GearboxRunGame?
+    @State private var campaign: CampaignGame?
     @State private var failure: String?
 
     init(data: GameData) {
         _data = State(initialValue: data)
         _wallet = StateObject(
-            wrappedValue: Wallet(config: data.economy, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max))
+            wrappedValue: Wallet(
+                config: data.economy, campaign: data.campaign, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max)
+            )
         )
     }
 
@@ -56,6 +59,7 @@ struct RootView: View {
         case garage
         case stock
         case rewards
+        case campaign
     }
 
     private static var clockOffsetMs: Int64 {
@@ -101,6 +105,33 @@ struct RootView: View {
         chosen.carIndex = carIndex
         do {
             race = try RaceGame(data: chosen, wallet: wallet, distanceM: mile ? Sim.mileM : Sim.halfMileM)
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
+    private func openCampaign(focus: Int? = nil) {
+        do {
+            campaign = try CampaignGame(data: data, wallet: wallet, carIndex: carIndex, focus: focus)
+            place = .campaign
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
+    private func startDuel(_ map: CampaignGame) {
+        let card = map.sheet.card
+        let i = card.race
+        let config = wallet.campaign.config
+        var chosen = data
+        chosen.carIndex = card.playerIndex
+        do {
+            let duel = Duel(
+                race: i, opponent: try data.rivals.opponent(i), opponentTime: try data.rivals.time(i), art: data.rivals.arts[i],
+                name: CampaignTexts.king(data.texts, config.races[i].id), manualOnly: BossRace.manualOnly(config, i)
+            )
+            race = try RaceGame(data: chosen, wallet: wallet, distanceM: config.races[i].distance.meters, duel: duel)
+            campaign = nil
         } catch {
             failure = "\(error)"
         }
@@ -215,6 +246,7 @@ struct RootView: View {
                 RaceView(game: race) {
                     race.close()
                     self.race = nil
+                    if race.duel != nil { openCampaign(focus: race.mapFocus) }
                 }
                 .id(ObjectIdentifier(race))
             } else if let dyno {
@@ -233,13 +265,24 @@ struct RootView: View {
             } else {
                 switch place {
                 case .menu:
-                    MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
+                    MenuView(
+                        data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards },
+                        track: { openCampaign() }, start: start
+                    )
                 case .garage:
                     GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
                     RewardsView(texts: data.texts, wallet: wallet) { place = .menu }
+                case .campaign:
+                    if let campaign {
+                        CampaignView(game: campaign, back: {
+                            self.campaign = nil
+                            place = .menu
+                        }, start: { startDuel(campaign) })
+                        .id(ObjectIdentifier(campaign))
+                    }
                 }
             }
         }

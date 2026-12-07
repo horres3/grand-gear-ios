@@ -17,6 +17,14 @@ struct RaceView: View {
                 if let result = game.result {
                     Theme.dim.color.ignoresSafeArea()
                     ResultPanel(game: game, result: result, k: k, leave: leave)
+                    if game.asking {
+                        Theme.dim.color.ignoresSafeArea()
+                        HeatDialog(
+                            texts: game.data.texts, cooldownMs: game.wallet.campaign.heat.config.cooldownMs, hotLeftMs: game.hotLeftMs, k: k,
+                            wait: { game.asking = false }, race: game.acceptHeat
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 } else {
                     Controls(game: game, k: k, bottomInset: insets.bottom)
                     BackKey(game: game, k: k, leave: leave)
@@ -99,7 +107,15 @@ struct Controls: View {
         HStack(alignment: .bottom, spacing: (cabin ? 14 : 20) * k) {
             key("grand_gear_race_button_down", id: "shiftDown") { game.pendingShift = -1 }
             key("grand_gear_race_button_up", id: "shiftUp") { game.pendingShift = 1 }
-            key("grand_gear_race_button_auto", primary: game.autoShift, id: "auto") { game.autoShift.toggle() }
+            if game.duel?.manualOnly == true {
+                Plate(label: game.data.texts.get("grand_gear_race_button_manual"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: false)
+                    .frame(width: (cabin ? 140 : 150) * k, height: height)
+                    .accessibilityElement()
+                    .accessibilityLabel(game.data.texts.get("grand_gear_race_button_manual"))
+                    .accessibilityIdentifier("manual")
+            } else {
+                key("grand_gear_race_button_auto", primary: game.autoShift, id: "auto") { game.autoShift.toggle() }
+            }
             Spacer(minLength: 0)
             Plate(label: game.data.texts.get("grand_gear_race_button_gas"), primary: game.gasHeld, fontName: FontName.bold, fontSize: FontSize.title, k: k)
                 .frame(width: (cabin ? 240 : 360) * k, height: height)
@@ -200,7 +216,8 @@ struct ResultPanel: View {
     }
 
     private var rewardBlock: some View {
-        let line = RewardLine(texts: texts, amount: game.reward, limitKey: game.crossedLine ? "grand_gear_race_result_limit" : "grand_gear_race_result_no_reward")
+        let line = RewardLine(texts: texts, amount: game.reward, limitKey: game.rewardLimitKey)
+        let duel = game.duelResult
         return VStack(alignment: .leading, spacing: 8 * k) {
             small(texts.get("grand_gear_race_result_reward_label"), Theme.muted)
             Text(line.text)
@@ -209,6 +226,9 @@ struct ResultPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .accessibilityIdentifier("resultReward")
+            if let duel, !duel.bonus.isEmpty {
+                small(duel.bonus, Theme.accent2).accessibilityIdentifier("resultBonus")
+            }
             small(texts.format("grand_gear_race_result_balance", texts.integer(game.wallet.balance)), Theme.muted)
                 .accessibilityIdentifier("resultBalance")
             if !game.boxLine.isEmpty {
@@ -216,6 +236,31 @@ struct ResultPanel: View {
             }
             small(texts.format("grand_gear_race_result_full_rewards_left", String(game.wallet.raceRewardsLeft)), Theme.muted)
                 .accessibilityIdentifier("resultRewardsLeft")
+            if let duel, !duel.prize.isEmpty {
+                small(duel.prize, Theme.accent).accessibilityIdentifier("resultPrize")
+            }
+            if let duel, duel.cooled {
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    let left = game.coolLeftMs()
+                    if left > 0 {
+                        HStack(spacing: 12 * k) {
+                            Drawing(side: 56) { $0.thermometer(0, -28, 56, Theme.accent2.color) }
+                                .frame(width: 40 * k, height: 56 * k)
+                            VStack(alignment: .leading, spacing: 4 * k) {
+                                small(texts.get("grand_gear_heat_result"), Theme.muted)
+                                Text(HeatClock.text(left))
+                                    .font(.custom(FontName.bold, fixedSize: FontSize.ui * k))
+                                    .foregroundColor(Theme.accent2.color)
+                                    .accessibilityIdentifier("coolingClock")
+                            }
+                        }
+                        .padding(10 * k)
+                        .frame(width: 274 * k, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10 * k).fill(Theme.track.color))
+                        .overlay(RoundedRectangle(cornerRadius: 12 * k).stroke(Theme.accent2.color, lineWidth: 2 * k))
+                    }
+                }
+            }
         }
         .frame(width: 274 * k, alignment: .leading)
         .padding(.leading, 518 * k)
@@ -225,17 +270,31 @@ struct ResultPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16 * k) {
-                Text(texts.get("grand_gear_race_result_title"))
+                if let duel = game.duelResult {
+                    Drawing(side: 32) { s in
+                        if duel.won {
+                            s.line(-12, 0, -4, -9, 5, Theme.bg.color)
+                            s.line(-4, -9, 12, 10, 5, Theme.bg.color)
+                        } else {
+                            s.line(-10, -10, 10, 10, 5, Theme.bg.color)
+                            s.line(-10, 10, 10, -10, 5, Theme.bg.color)
+                        }
+                    }
+                    .frame(width: 32 * k, height: 32 * k)
+                }
+                Text(game.duelResult?.title ?? texts.get("grand_gear_race_result_title"))
                     .font(.custom(FontName.bold, fixedSize: FontSize.title * k))
                     .foregroundColor(Theme.bg.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Spacer(minLength: 0)
-                small(texts.format("grand_gear_race_result_run", game.data.car.name, texts.get(game.distanceM == Sim.mileM ? "grand_gear_menu_button_mile" : "grand_gear_menu_button_half_mile")), Theme.bg)
+                small(texts.format("grand_gear_race_result_run", game.duel?.name ?? game.data.car.name, texts.get(game.distanceM == Sim.mileM ? "grand_gear_menu_button_mile" : "grand_gear_menu_button_half_mile")), Theme.bg)
             }
             .padding(.horizontal, 28 * k)
             .frame(height: 64 * k)
-            .background(Theme.accent.color)
+            .background((game.duelResult.map { $0.won } == false ? Theme.stateRisk : Theme.accent).color)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("resultTitle")
 
             VStack(alignment: .leading, spacing: 12 * k) {
                 small(texts.get("grand_gear_race_hud_time_label"), Theme.muted)
@@ -245,6 +304,15 @@ struct ResultPanel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityIdentifier("resultTime")
+                if let duel = game.duelResult {
+                    small(duel.opponentLine, Theme.muted).accessibilityIdentifier("resultOpponent")
+                    Text(duel.gapLine)
+                        .font(.custom(FontName.bold, fixedSize: FontSize.ui * k))
+                        .foregroundColor((duel.won ? Theme.accent : Theme.stateRisk).color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .accessibilityIdentifier("resultGap")
+                }
                 small(texts.format("grand_gear_race_result_eighth", seconds(result.timeEighth)))
                 small(texts.format("grand_gear_race_result_quarter", seconds(result.timeQuarter)))
                 small(texts.format(
@@ -270,14 +338,24 @@ struct ResultPanel: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 16 * k) {
-                Button(action: { if armed { game.retry() } }) {
-                    Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    let left = game.coolLeftMs()
+                    Button(action: { if armed { game.again() } }) {
+                        if left > 0 {
+                            CoolingPlate(label: texts.get("grand_gear_race_button_retry"), leftMs: left, texts: texts, k: k)
+                        } else {
+                            Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("retry")
                 }
-                .buttonStyle(.plain)
                 .frame(width: 374 * k, height: 76 * k)
-                .accessibilityIdentifier("retry")
                 Button(action: { if armed { leave() } }) {
-                    Plate(label: texts.get("grand_gear_race_button_menu"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                    Plate(
+                        label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
+                        primary: game.coolLeftMs() > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
+                    )
                 }
                 .buttonStyle(.plain)
                 .frame(width: 374 * k, height: 76 * k)

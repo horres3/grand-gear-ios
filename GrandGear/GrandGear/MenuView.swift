@@ -148,6 +148,7 @@ struct MenuView: View {
     @Binding var mile: Bool
     let garage: () -> Void
     let rewards: () -> Void
+    let track: () -> Void
     let start: () -> Void
 
     private var texts: Texts { data.texts }
@@ -212,6 +213,7 @@ struct MenuView: View {
         let reward = RewardLine(texts: texts, amount: wallet.nextRaceReward, limitKey: "grand_gear_common_reward_limit")
         let garageLabel = texts.get("grand_gear_hub_spot_garage")
         let rewardsLabel = texts.get("grand_gear_hub_spot_box")
+        let trackLabel = texts.get("grand_gear_hub_spot_track")
         let outlook = RewardTexts(texts: texts, config: wallet.economy.config).outlook(wallet.economy.raceBoxOutlook(wallet.today))
         let statW = (CarStage.w - MenuView.statGap * CGFloat(MenuView.stats - 1)) / CGFloat(MenuView.stats)
         return ZStack {
@@ -231,13 +233,16 @@ struct MenuView: View {
             row("grand_gear_menu_button_half_mile", Sim.halfMileM, y: MenuView.distancePanelY + MenuView.rowH, on: !mile, id: "distanceHalf", k: k) { mile = false }
             row("grand_gear_menu_button_mile", Sim.mileM, y: MenuView.distancePanelY, on: mile, id: "distanceMile", k: k) { mile = true }
 
+            Plate(label: trackLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "track", label: trackLabel, action: track)
+                .at(MenuView.stageX, 636, 150, 60, k: k)
             Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garage", label: garageLabel, action: garage)
-                .at(MenuView.stageX, 636, 200, 60, k: k)
+                .at(MenuView.stageX + 162, 636, 150, 60, k: k)
             Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "rewards", label: rewardsLabel, action: rewards)
-                .at(MenuView.stageX + 214, 636, 190, 60, k: k)
-            BalancePill(texts: texts, balance: wallet.balance, x: 950, w: 300, k: k)
+                .at(MenuView.stageX + 324, 636, 130, 60, k: k)
+            BalancePill(texts: texts, balance: wallet.balance, x: 1000, w: 250, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.rewardPanelY, MenuView.leftW, MenuView.rewardPanelH, k: k)
             rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 62, id: "menuReward", k: k)

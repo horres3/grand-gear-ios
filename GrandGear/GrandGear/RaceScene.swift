@@ -47,10 +47,17 @@ final class RaceScene: SKScene {
     private static let hintTop: CGFloat = 430
     private static let edge: CGFloat = 24
     private static let minProgress = 0.03
+    private static let rivalScale: CGFloat = 0.6
+    private static let farLaneH: CGFloat = 40
+    private static let gapLevelM = 0.5
+    private static let gapY: CGFloat = 435
+    private static let diamondY: CGFloat = 600
+    private static let diamondR: CGFloat = 10
 
     weak var game: RaceGame?
     private let data: GameData
     private let distanceM: Double
+    private let duel: Duel?
     private let pixelsPerUnit: CGFloat
     private var cabin: CabinNode?
     private var cabinOn: Bool
@@ -62,6 +69,12 @@ final class RaceScene: SKScene {
     private let ground = SKSpriteNode(color: Theme.panel, size: .zero)
     private let lane = SKSpriteNode(color: Theme.track, size: .zero)
     private let car: CarNode
+    private let farLane = SKSpriteNode(color: Theme.shade1, size: .zero)
+    private let rivalCar: CarNode?
+    private let diamond = SKShapeNode()
+    private let gapMark = SKShapeNode()
+    private let gapLabel: SKLabelNode
+    private var gapKey = Int.min
     private let cluster: ClusterNode
     private let distanceLabel: SKLabelNode
     private let distanceValue: SKLabelNode
@@ -84,12 +97,15 @@ final class RaceScene: SKScene {
     private var paceKey = Int.min
     private var barKey = Int.min
 
-    init(data: GameData, distanceM: Double, cabin: Bool, size: CGSize, pixelsPerUnit: CGFloat) throws {
+    init(data: GameData, distanceM: Double, duel: Duel? = nil, cabin: Bool, size: CGSize, pixelsPerUnit: CGFloat) throws {
         self.data = data
         self.distanceM = distanceM
+        self.duel = duel
         self.pixelsPerUnit = pixelsPerUnit
         cabinOn = cabin
-        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: true, suspension: data.suspension)
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: !(duel?.manualOnly ?? false), suspension: data.suspension, rival: duel?.opponent)
+        rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceScene.rivalScale) }
+        gapLabel = RaceScene.label(FontName.regular, FontSize.small, Theme.muted, x: RaceScene.infoX + 24, top: RaceScene.gapY + 13)
         soundRpm = data.car.engine.idleRpm
         car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)
         cluster = ClusterNode(art: data.cluster, car: data.car, texts: data.texts, pixelsPerUnit: pixelsPerUnit)
@@ -132,6 +148,15 @@ final class RaceScene: SKScene {
         lane.zPosition = 1
         stage.addChild(ground)
         stage.addChild(lane)
+        if let rivalCar {
+            farLane.anchorPoint = .zero
+            farLane.position = CGPoint(x: 0, y: RaceScene.roadTop)
+            farLane.zPosition = 1
+            stage.addChild(farLane)
+            rivalCar.setScale(RaceScene.rivalScale)
+            rivalCar.zPosition = 9
+            stage.addChild(rivalCar)
+        }
         road.zPosition = 2
         stage.addChild(road)
         buildRoad()
@@ -151,6 +176,28 @@ final class RaceScene: SKScene {
         bar.strokeColor = .clear
         bar.zPosition = 1
         hud.addChild(bar)
+        if duel != nil {
+            let r = RaceScene.diamondR
+            let outline = CGMutablePath()
+            outline.addLines(between: [CGPoint(x: -r - 2, y: 0), CGPoint(x: 0, y: r + 2), CGPoint(x: r + 2, y: 0), CGPoint(x: 0, y: -r - 2)])
+            outline.closeSubpath()
+            let back = SKShapeNode(path: outline)
+            back.fillColor = Theme.bg
+            back.strokeColor = .clear
+            diamond.addChild(back)
+            let inner = CGMutablePath()
+            inner.addLines(between: [CGPoint(x: -r, y: 0), CGPoint(x: 0, y: r), CGPoint(x: r, y: 0), CGPoint(x: 0, y: -r)])
+            inner.closeSubpath()
+            let face = SKShapeNode(path: inner)
+            face.fillColor = Theme.accent2
+            face.strokeColor = .clear
+            diamond.addChild(face)
+            diamond.zPosition = 2
+            hud.addChild(diamond)
+            gapMark.strokeColor = .clear
+            hud.addChild(gapMark)
+            hud.addChild(gapLabel)
+        }
         distanceLabel.text = data.texts.get("grand_gear_race_hud_distance_label")
         timeLabel.text = data.texts.get("grand_gear_race_hud_time_label")
         for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { hud.addChild(node) }
@@ -202,7 +249,8 @@ final class RaceScene: SKScene {
     }
 
     private func showView() {
-        for node in [ground, lane, road, car] as [SKNode] { node.isHidden = cabinOn }
+        for node in [ground, lane, road, car, farLane] as [SKNode] { node.isHidden = cabinOn }
+        rivalCar?.isHidden = cabinOn
         hud.isHidden = cabinOn || !hudShown
         cabin?.isHidden = !cabinOn
         cabin?.info.isHidden = !hudShown
@@ -226,6 +274,7 @@ final class RaceScene: SKScene {
         let left = insetLeft / k
         ground.size = CGSize(width: visible, height: RaceScene.roadBottom)
         lane.size = CGSize(width: visible, height: RaceScene.roadTop - RaceScene.roadBottom)
+        farLane.size = CGSize(width: visible, height: RaceScene.farLaneH)
         noseX = left + RaceScene.carScreenX
         car.position = CGPoint(x: noseX - CarArt.length * RaceScene.carScale, y: RaceScene.roadTop - RaceScene.carSink)
         hud.position = CGPoint(x: left, y: 0)
@@ -235,6 +284,7 @@ final class RaceScene: SKScene {
         hint.fit(hintRoom)
         infoRoom = visible - insetRight / k - left - RaceScene.infoX - RaceScene.edge
         for node in [distanceLabel, distanceValue, timeLabel, timeValue, pace] { node.fit(infoRoom) }
+        gapLabel.fit(infoRoom - 24)
         road.position = CGPoint(x: noseX - CGFloat(runner.race.x) * RaceScene.ppm, y: 0)
         cabin?.layout(visible: visible)
     }
@@ -245,7 +295,8 @@ final class RaceScene: SKScene {
     }
 
     func restart() throws {
-        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension)
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension, rival: duel?.opponent)
+        gapKey = Int.min
         shownAccel = 0
         soundRpm = data.car.engine.idleRpm
         stats = FrameStats()
@@ -333,6 +384,7 @@ final class RaceScene: SKScene {
                 lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds), progress: progress, started: runner.started
             )
         }
+        drawRival()
         let width = (RaceScene.infoW * CGFloat(progress)).rounded()
         if Int(width) != barKey {
             barKey = Int(width)
@@ -341,5 +393,54 @@ final class RaceScene: SKScene {
                 cornerWidth: RaceScene.barH / 2, cornerHeight: RaceScene.barH / 2, transform: nil
             )
         }
+    }
+
+    static func gapKey(_ gapM: Double) -> Int {
+        let meters = Int(abs(gapM).rounded())
+        if gapM >= gapLevelM { return meters }
+        if gapM <= -gapLevelM { return -meters - 1 }
+        return Int.min + 1
+    }
+
+    static func gapText(_ texts: Texts, _ gapM: Double) -> String {
+        let meters = String(Int(abs(gapM).rounded()))
+        if gapM >= gapLevelM { return texts.format("grand_gear_campaign_gap_ahead", meters) }
+        if gapM <= -gapLevelM { return texts.format("grand_gear_campaign_gap_behind", meters) }
+        return texts.get("grand_gear_campaign_gap_level")
+    }
+
+    private func drawRival() {
+        guard let duel, let rival = runner.rival, let rivalCar else { return }
+        let race = runner.race
+        rivalCar.position = CGPoint(
+            x: noseX + CGFloat(rival.x - race.x) * RaceScene.ppm - CarArt.length * RaceScene.rivalScale,
+            y: RaceScene.roadTop + RaceScene.farLaneH - RaceScene.carSink * RaceScene.rivalScale
+        )
+        let turn = (rival.x / duel.opponent.body.wheelRadiusM).truncatingRemainder(dividingBy: 2 * Double.pi)
+        rivalCar.update(wheelAngle: -CGFloat(turn), pitchDeg: 0)
+        let share = Swift.min(Swift.max(rival.x / distanceM, 0), 1)
+        diamond.position = CGPoint(x: RaceScene.infoX + RaceScene.infoW * CGFloat(share), y: RaceScene.diamondY)
+        let started = runner.started
+        gapMark.isHidden = !started
+        gapLabel.isHidden = !started
+        let gap = race.x - rival.x
+        let key = RaceScene.gapKey(gap)
+        guard started, key != gapKey else { return }
+        gapKey = key
+        let color = gap >= RaceScene.gapLevelM ? Theme.accent : gap <= -RaceScene.gapLevelM ? Theme.stateRisk : Theme.muted
+        gapLabel.text = RaceScene.gapText(data.texts, gap)
+        gapLabel.fontColor = color
+        gapLabel.fit(infoRoom - 24)
+        let x = RaceScene.infoX
+        let y = RaceScene.gapY
+        let path = CGMutablePath()
+        if gap >= RaceScene.gapLevelM {
+            path.addLines(between: [CGPoint(x: x, y: y - 7), CGPoint(x: x + 16, y: y - 7), CGPoint(x: x + 8, y: y + 7)])
+        } else if gap <= -RaceScene.gapLevelM {
+            path.addLines(between: [CGPoint(x: x, y: y + 7), CGPoint(x: x + 16, y: y + 7), CGPoint(x: x + 8, y: y - 7)])
+        }
+        if !path.isEmpty { path.closeSubpath() }
+        gapMark.path = path
+        gapMark.fillColor = color
     }
 }

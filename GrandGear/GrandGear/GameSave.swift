@@ -4,13 +4,15 @@ import GrandGearSim
 struct SaveState: Equatable {
     var opSeq: Int
     var economy: EconomySnapshot
+    var campaign: CampaignSnapshot? = nil
 }
 
 enum GameSave {
     static let version = 1
 
     static func encode(_ state: SaveState) throws -> String {
-        "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":{}}"
+        let campaign = try state.campaign.map { ",\"campaign\":\(try CampaignSave.toJson($0))" } ?? ""
+        return "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":{}\(campaign)}"
     }
 
     static func decode(_ text: String) throws -> SaveState {
@@ -20,6 +22,11 @@ enum GameSave {
         guard let seq = root["opSeq"]?.number else { throw SimError("save: opSeq is missing") }
         guard seq >= 0, let opSeq = Int(exactly: seq) else { throw SimError("save: bad opSeq") }
         guard let economy = root["economy"]?.object else { throw SimError("save: economy is missing") }
-        return SaveState(opSeq: opSeq, economy: try EconomySave.fromMap(economy))
+        let campaign = try root["campaign"].flatMap { value -> CampaignSnapshot? in
+            if case .null = value { return nil }
+            guard let map = value.object else { throw SimError("save: campaign must be an object") }
+            return try CampaignSave.fromMap(map)
+        }
+        return SaveState(opSeq: opSeq, economy: try EconomySave.fromMap(economy), campaign: campaign)
     }
 }
