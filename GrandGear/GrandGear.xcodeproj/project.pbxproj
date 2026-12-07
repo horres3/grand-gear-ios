@@ -276,7 +276,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nSHARED=\"$SRCROOT/../shared/grand-gear\"\nOUT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/grand-gear\"\nrm -rf \"$OUT\"\nmkdir -p \"$OUT/sim/golden\" \"$OUT/assets\"\ncp \"$SHARED/sim/golden/races.json\" \"$OUT/sim/golden/\"\ncp -R \"$SHARED/assets/cars\" \"$SHARED/assets/tune\" \"$SHARED/assets/economy\" \"$OUT/assets/\"\n";
+			shellScript = "set -e\nSHARED=\"$SRCROOT/../shared/grand-gear\"\nOUT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/grand-gear\"\nrm -rf \"$OUT\"\nmkdir -p \"$OUT/sim/golden\" \"$OUT/assets\"\ncp \"$SHARED/sim/golden/races.json\" \"$OUT/sim/golden/\"\ncp -R \"$SHARED/assets/cars\" \"$SHARED/assets/tune\" \"$SHARED/assets/economy\" \"$SHARED/assets/campaign\" \"$OUT/assets/\"\n";
 		};
 		AE0000000000000000000002 /* Convert engine sounds */ = {
 			isa = PBXShellScriptBuildPhase;
