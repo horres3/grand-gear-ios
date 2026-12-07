@@ -306,12 +306,16 @@ struct CampaignView: View {
         s.circle(1090, 666, 13, Theme.accent2.color)
         s.circle(1090, 666, 6.5, Theme.bg.color)
         s.circle(1090, 666, 2.86, Theme.accent2.color)
+        s.rect(L.mapX, L.stripY, L.mapW, L.stripH, Theme.accent.color, radius: 14)
+        s.rect(L.mapX + 2, L.stripY + 2, L.mapW - 4, L.stripH - 4, Theme.panel.color, radius: 12)
+    }
+
+    private func drawPrize(_ s: Sketch) {
+        let sheet = game.sheet
         s.rect(L.sideX, L.prizeY, L.sideW, L.prizeH, Theme.shade2.color, radius: 12)
         s.rect(L.sideX + 2, L.prizeY + 2, L.sideW - 4, L.prizeH - 4, Theme.bg.color, radius: 10)
         s.car(sheet.prizeArt, at: L.sideX + (L.sideW - CarArt.length * L.prizeCarScale) / 2, L.prizeY + 78, scale: L.prizeCarScale)
         if sheet.prizeWon { s.check(L.sideX + 20, L.prizeY + 24, 14, Theme.accent.color, 3) }
-        s.rect(L.mapX, L.stripY, L.mapW, L.stripH, Theme.accent.color, radius: 14)
-        s.rect(L.mapX + 2, L.stripY + 2, L.mapW - 4, L.stripH - 4, Theme.panel.color, radius: 12)
     }
 
     private func bars() -> TuneBarSpan {
@@ -448,6 +452,7 @@ struct CampaignView: View {
                     drawChrome(s)
                     drawMap(s, mapSketch(s), now: frame.date)
                     mapLabels(mapSketch(s))
+                    drawPrize(s)
                     drawCard(s)
                 }
             }
