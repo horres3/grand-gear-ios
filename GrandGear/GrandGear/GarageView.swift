@@ -179,6 +179,7 @@ struct GarageView: View {
     let stock: () -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
+    @State private var entry: PartDef?
     @State private var soon = 0
     @State private var soonShown = false
     @State private var spent = 0
@@ -207,8 +208,7 @@ struct GarageView: View {
         if onPill {
             if have < economy.config.maxStock { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: false) }
         } else if have > 0 {
-            soonShown = true
-            soon += 1
+            entry = part
         } else {
             offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true)
         }
@@ -220,6 +220,12 @@ struct GarageView: View {
             spent += 1
         }
         self.offer = nil
+    }
+
+    private func showSoon() {
+        entry = nil
+        soonShown = true
+        soon += 1
     }
 
     private func arrow(_ glyph: String, x: CGFloat, id: String, k: CGFloat, step: Int) -> some View {
@@ -301,7 +307,7 @@ struct GarageView: View {
     }
 
     @ViewBuilder
-    private func dialog(_ offer: BuyOffer, k: CGFloat) -> some View {
+    private func dialogHead(_ part: PartDef, k: CGFloat) -> some View {
         let x = GarageView.dialogX
         let y = GarageView.dialogY
         let top = GarageView.dialogTop
@@ -311,13 +317,44 @@ struct GarageView: View {
         RoundedRectangle(cornerRadius: 24 * k).fill(Theme.shade2.color).at(x - 2, y - 2, GarageView.dialogW + 4, GarageView.dialogH + 4, k: k)
         RoundedRectangle(cornerRadius: 22 * k).fill(Theme.panel.color).at(x, y, GarageView.dialogW, GarageView.dialogH, k: k)
         RoundedRectangle(cornerRadius: 16 * k).fill(Theme.track.color).at(centre - 36, top - 94, 72, 72, k: k)
-        PartIcon(slot: offer.part.slot, ink: Theme.accent2, bg: Theme.track)
+        PartIcon(slot: part.slot, ink: Theme.accent2, bg: Theme.track)
             .at(centre - PartIcon.side / 2, top - 58 - PartIcon.side / 2, PartIcon.side, PartIcon.side, k: k)
-        text(offer.name, FontName.bold, FontSize.ui, Theme.text, k: k)
+        text(texts.get(part.nameKey), FontName.bold, FontSize.ui, Theme.text, k: k)
             .accessibilityIdentifier("offerName")
             .at(x + 30, top - 146, wide, 40, k: k)
-        small(offer.desc, Theme.muted, k: k).at(x + 30, top - 176, wide, 30, k: k, alignment: .leading)
+        small(texts.get(part.descKey), Theme.muted, k: k).at(x + 30, top - 176, wide, 30, k: k, alignment: .leading)
         Theme.track.color.at(x + 30, top - 184, wide, 2, k: k)
+        Plate(label: texts.get("grand_gear_garage_buy_cancel"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .pressable(id: "buyCancel", label: texts.get("grand_gear_garage_buy_cancel")) {
+                offer = nil
+                entry = nil
+            }
+            .at(x + 30, y + 26, 210, 56, k: k)
+    }
+
+    @ViewBuilder
+    private func enterDialog(_ part: PartDef, k: CGFloat) -> some View {
+        let x = GarageView.dialogX
+        let top = GarageView.dialogTop
+        let enter = texts.get("grand_gear_garage_enter_confirm")
+
+        dialogHead(part, k: k)
+        text(texts.get("grand_gear_garage_enter_text"), FontName.bold, FontSize.ui, Theme.accent2, k: k)
+            .accessibilityIdentifier("enterText")
+            .at(x + 30, top - 255, GarageView.dialogW - 60, 40, k: k)
+        row("grand_gear_garage_buy_stock", Garage.spending(wallet.economy.count(car.id, part.id)), top: top - 281, big: false, color: Theme.accent, id: "enterStock", k: k)
+        Plate(label: enter, primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+            .pressable(id: "enterConfirm", label: enter, selected: true, action: showSoon)
+            .at(x + 260, GarageView.dialogY + 26, 230, 56, k: k)
+    }
+
+    @ViewBuilder
+    private func dialog(_ offer: BuyOffer, k: CGFloat) -> some View {
+        let x = GarageView.dialogX
+        let y = GarageView.dialogY
+        let top = GarageView.dialogTop
+
+        dialogHead(offer.part, k: k)
         Coin().at(x + GarageView.dialogW - 181, top - 226, 22, 22, k: k)
         row("grand_gear_garage_buy_price", offer.price, top: top - 203, big: true, color: Theme.text, id: "offerPrice", k: k)
         row("grand_gear_garage_buy_balance", offer.balance, top: top - 243, big: false, color: Theme.text, id: "offerBalance", k: k)
@@ -335,9 +372,6 @@ struct GarageView: View {
             small(texts.get("grand_gear_garage_buy_hint"), Theme.accent2, k: k)
                 .at(x + 40, top - 375, GarageView.dialogW - 80, 30, k: k, alignment: .leading)
         }
-        Plate(label: texts.get("grand_gear_garage_buy_cancel"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-            .pressable(id: "buyCancel", label: texts.get("grand_gear_garage_buy_cancel")) { self.offer = nil }
-            .at(x + 30, y + 26, 210, 56, k: k)
         let buy = texts.get("grand_gear_garage_buy_confirm")
         if offer.canBuy {
             Plate(label: buy, primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
@@ -353,6 +387,22 @@ struct GarageView: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("buyConfirm")
             .at(x + 260, y + 26, 230, 56, k: k)
+        }
+    }
+
+    @ViewBuilder
+    private func specs(k: CGFloat) -> some View {
+        let rows = Garage.specs(texts, car)
+        RoundedRectangle(cornerRadius: 20 * k).fill(Theme.panel.color).at(830, 330, 420, 290, k: k)
+        Theme.accent.color.at(830, 590, 6, 30, k: k)
+        text(texts.get("grand_gear_garage_stats_title"), FontName.bold, FontSize.ui, Theme.muted, k: k)
+            .at(856, 574, 370, 40, k: k, alignment: .leading)
+        ForEach(rows.indices, id: \.self) { i in
+            let y = 560 - CGFloat(i) * 48
+            small(rows[i].label, Theme.muted, k: k).at(856, y - 30, 180, 30, k: k, alignment: .leading)
+            text(rows[i].value, FontName.bold, FontSize.ui, Theme.text, k: k)
+                .accessibilityIdentifier("spec\(i)")
+                .at(1036, y - 34, 190, 40, k: k, alignment: .trailing)
         }
     }
 
@@ -384,6 +434,11 @@ struct GarageView: View {
             Plate(label: texts.get("grand_gear_garage_button_stock"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "stock", label: texts.get("grand_gear_garage_button_stock"), action: stock)
                 .at(1050, GarageView.cardY, 210, GarageView.cardH, k: k)
+            specs(k: k)
+            let dyno = texts.get("grand_gear_garage_button_dyno")
+            Plate(label: dyno, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                .pressable(id: "dyno", label: dyno) { if wallet.economy.owns(car.id) { showSoon() } }
+                .at(830, 200, 250, 90, k: k)
             if soonShown {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16 * k).fill(Theme.shade2.color)
@@ -404,9 +459,12 @@ struct GarageView: View {
                 board(k: k)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ignoresSafeArea(edges: .vertical)
-                if let offer {
+                if offer != nil || entry != nil {
                     Theme.dim.color.ignoresSafeArea()
-                    ZStack { dialog(offer, k: k) }
+                    ZStack {
+                        if let offer { dialog(offer, k: k) }
+                        if let entry { enterDialog(entry, k: k) }
+                    }
                         .frame(width: Board.w * k, height: Board.h * k)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea(edges: .vertical)

@@ -169,4 +169,17 @@ enum Garage {
     static func shown(_ have: Int) -> String {
         have > badgeLimit ? "\(badgeLimit)+" : String(have)
     }
+
+    static func spending(_ have: Int) -> String { "\(have) > \(have - 1)" }
+
+    static func specs(_ texts: Texts, _ car: CarConfig) -> [(label: String, value: String)] {
+        let torque = car.engine.torqueCurve.map(\.nm).max() ?? 0
+        return [
+            (texts.get("grand_gear_garage_stats_mass_label"), texts.format("grand_gear_garage_stats_mass_value", String(Int(car.body.massKg)))),
+            (texts.get("grand_gear_garage_stats_drivetrain_label"), car.body.drivetrain.rawValue),
+            (texts.get("grand_gear_garage_stats_gears_label"), String(car.transmission.gearRatios.count)),
+            (texts.get("grand_gear_garage_stats_redline_label"), texts.format("grand_gear_garage_stats_redline_value", String(Int(car.engine.redlineRpm)))),
+            (texts.get("grand_gear_garage_stats_torque_label"), texts.format("grand_gear_garage_stats_torque_value", String(Int(torque)))),
+        ]
+    }
 }
