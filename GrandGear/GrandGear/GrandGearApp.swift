@@ -41,6 +41,7 @@ struct RootView: View {
     @State private var tune: TuneGame?
     @State private var flash: FlashBarGame?
     @State private var rig: SuspensionRigGame?
+    @State private var gearbox: GearboxRunGame?
     @State private var failure: String?
 
     init(data: GameData) {
@@ -71,6 +72,21 @@ struct RootView: View {
         #else
         return []
         #endif
+    }
+
+    private static var gearboxHits: [FlashZone] {
+        #if DEBUG
+        return (UserDefaults.standard.string(forKey: "gearboxHits") ?? "").compactMap { FlashBarGame.letters[$0] }
+        #else
+        return []
+        #endif
+    }
+
+    private static var gearboxSeed: Int64 {
+        #if DEBUG
+        if let seed = UserDefaults.standard.string(forKey: "gearboxSeed").flatMap(Int64.init) { return seed }
+        #endif
+        return .random(in: .min ... .max)
     }
 
     private static var rigSeed: Int64 {
@@ -163,6 +179,34 @@ struct RootView: View {
         rig = nil
     }
 
+    private func openGearbox(_ part: PartDef) -> Bool {
+        var chosen = data
+        chosen.carIndex = carIndex
+        let car = chosen.car
+        guard let tier = wallet.lowestTier(part.id) else { return false }
+        let game: GearboxRunGame
+        do {
+            game = try GearboxRunGame(
+                car: car, cfg: data.gearbox, suspension: data.suspension, texts: data.texts, tier: tier, current: data.gearShare[car.id] ?? 0.0,
+                seed: RootView.gearboxSeed, hits: RootView.gearboxHits
+            )
+        } catch {
+            failure = "\(error)"
+            return true
+        }
+        guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        gearbox = game
+        return true
+    }
+
+    private func closeGearbox(_ game: GearboxRunGame) {
+        if let gears = game.gears, let share = game.gain {
+            data.gears[game.car.id] = gears
+            data.gearShare[game.car.id] = share
+        }
+        gearbox = nil
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -184,12 +228,14 @@ struct RootView: View {
                 FlashBarView(game: flash) { closeFlash(flash) }
             } else if let rig {
                 SuspensionRigView(game: rig, art: data.cars[carIndex].art) { closeRig(rig) }
+            } else if let gearbox {
+                GearboxRunView(game: gearbox) { closeGearbox(gearbox) }
             } else {
                 switch place {
                 case .menu:
                     MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
                 case .garage:
-                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig) { place = .menu }
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
