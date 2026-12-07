@@ -17,11 +17,6 @@ private func javaLong(_ value: Double) -> Int64 {
     return Int64(value)
 }
 
-private func javaInt(_ value: Double) -> Int {
-    if value.isNaN { return 0 }
-    return Int(Swift.max(Swift.min(value, 2_147_483_647.0), -2_147_483_648.0))
-}
-
 public struct EngineSetup: Equatable {
     public static let factorySetup = EngineSetup(checked: [:])
 
@@ -200,6 +195,16 @@ public struct CampaignConfig: Equatable {
         return try CampaignConfig(playerCar: playerCar, races: races.filter { ids.contains($0.id) }, heat: heat, maps: kept)
     }
 
+    public func check(cars: Set<String>, works: EngineWorksConfig) throws {
+        try require(cars.contains(playerCar), "campaign: the player car \(playerCar) is unknown")
+        for race in races {
+            for car in [race.carId, race.prizeCar, race.onlyCar].compactMap({ $0 }) {
+                try require(cars.contains(car), "campaign: race \(race.id) names an unknown car \(car)")
+            }
+            _ = try works.change(race.engine)
+        }
+    }
+
     public func firstMaps(_ count: Int) throws -> CampaignConfig {
         try require(count >= 1 && count <= maps.count, "campaign: there are \(maps.count) maps, not \(count)")
         let kept = Array(maps.prefix(count))
@@ -300,16 +305,24 @@ public enum ShareBuild {
         return geared
     }
 
-    public static func opponent(_ race: CampaignRace, cars: [String: CarConfig], tune: TuneConfig, suspension: SuspensionConfig) throws -> CarConfig {
+    public static func opponent(
+        _ race: CampaignRace, cars: [String: CarConfig], tune: TuneConfig, suspension: SuspensionConfig, works: EngineWorksConfig? = nil
+    ) throws -> CarConfig {
         guard let base = cars[race.carId] else { throw SimError("campaign: race \(race.id) names an unknown car \(race.carId)") }
-        try require(race.engine.factory, "campaign: race \(race.id) needs the engine works catalogue")
+        var built = base
+        if !race.engine.factory {
+            guard let works else { throw SimError("campaign: race \(race.id) needs the engine works catalogue") }
+            built = try EngineBuild.car(base, works, race.engine)
+        }
         return try car(
-            base, ecuShare: race.ecuShare, gearboxShare: race.gearboxShare, suspensionShare: race.suspensionShare, tune: tune, suspension: suspension
+            built, ecuShare: race.ecuShare, gearboxShare: race.gearboxShare, suspensionShare: race.suspensionShare, tune: tune, suspension: suspension
         )
     }
 
-    public static func opponentTime(_ race: CampaignRace, cars: [String: CarConfig], tune: TuneConfig, suspension: SuspensionConfig) throws -> Double {
-        let car = try opponent(race, cars: cars, tune: tune, suspension: suspension)
+    public static func opponentTime(
+        _ race: CampaignRace, cars: [String: CarConfig], tune: TuneConfig, suspension: SuspensionConfig, works: EngineWorksConfig? = nil
+    ) throws -> Double {
+        let car = try opponent(race, cars: cars, tune: tune, suspension: suspension, works: works)
         guard let time = try simulate(car, RaceInput(), distanceM: race.distance.meters, suspension: suspension).timeFinish else {
             throw SimError("campaign: the opponent of \(race.id) never finishes")
         }

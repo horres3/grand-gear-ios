@@ -19,3 +19,8 @@ func coerce(_ value: Double, _ low: Double, _ high: Double) -> Double {
 func coerceAtMost(_ value: Double, _ high: Double) -> Double {
     value > high ? high : value
 }
+
+func javaInt(_ value: Double) -> Int {
+    if value.isNaN { return 0 }
+    return Int(Swift.max(Swift.min(value, 2_147_483_647.0), -2_147_483_648.0))
+}

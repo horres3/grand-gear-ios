@@ -180,15 +180,15 @@ public struct CarConfig: Equatable {
     public let id: String
     public let name: String
     public var body: BodySpec
-    public let engine: EngineSpec
+    public private(set) var engine: EngineSpec
     public var transmission: TransmissionSpec
     public var ecu: EcuMaps
     public var suspension: Suspension
-    public let shiftRpm: Double?
+    public private(set) var shiftRpm: Double?
     public let factorySuspension: Suspension
     public let factoryTransmission: TransmissionSpec
     public let bestGears: GearSet
-    public let shiftLightRpm: Double
+    public private(set) var shiftLightRpm: Double
     public let factoryEngine: EngineSpec
     public let factoryShiftLightRpm: Double
     public let factoryShiftRpm: Double?
@@ -226,6 +226,15 @@ public struct CarConfig: Equatable {
 
     public var autoShiftRpm: Double {
         shiftRpm ?? (engine.redlineRpm * 0.97)
+    }
+
+    public func withEngine(_ engine: EngineSpec, shiftLightRpm: Double, shiftRpm: Double?) throws -> CarConfig {
+        try require(shiftLightRpm > engine.idleRpm && shiftLightRpm <= engine.redlineRpm, "car \(id): shiftLightRpm must be between idle and the redline")
+        var built = self
+        built.engine = engine
+        built.shiftLightRpm = shiftLightRpm
+        built.shiftRpm = shiftRpm
+        return built
     }
 }
 
