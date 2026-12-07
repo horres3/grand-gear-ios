@@ -13,7 +13,7 @@ final class TuneSceneUITests: XCTestCase {
 
     private func openTune(_ app: XCUIApplication) {
         app.buttons["part0"].tap()
-        app.buttons["enterConfirm"].tap()
+        app.buttons["enterMaster"].tap()
         XCTAssertTrue(app.staticTexts["tuneTitle"].waitForExistence(timeout: 5))
     }
 

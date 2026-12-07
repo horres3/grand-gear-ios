@@ -83,8 +83,12 @@ final class Wallet: ObservableObject {
         change { _ in economy.buy(opId, carId, partId) }
     }
 
-    func spend(carId: String, partId: String) -> SpendResult {
-        change { _ in economy.spend(nextOp("spend"), carId, partId) }
+    func spend(carId: String, partId: String, tier: PartTier? = nil) -> SpendResult {
+        change { _ in economy.spend(nextOp("spend"), carId, partId, tier) }
+    }
+
+    func lowestTier(_ partId: String) -> PartTier? {
+        PartTier.allCases.first { economy.count(partId, $0) > 0 }
     }
 
     func finishRace() -> RacePay {

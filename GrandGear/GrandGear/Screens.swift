@@ -133,6 +133,44 @@ func boardText(
         .at(x, top - size * (capPart + 0.6), w, size * 1.2, k: k, alignment: alignment)
 }
 
+func boardKey(
+    _ label: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, primary: Bool = false, size: CGFloat = FontSize.ui, id: String, k: CGFloat,
+    action: @escaping () -> Void
+) -> some View {
+    Plate(label: label, primary: primary, fontName: FontName.bold, fontSize: size, k: k)
+        .pressable(id: id, label: label, selected: primary, action: action)
+        .at(x, y, w, h, k: k)
+}
+
+func boardSheet(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, edge: UIColor = Theme.shade2, k: CGFloat) -> some View {
+    ZStack {
+        RoundedRectangle(cornerRadius: 24 * k).fill(edge.color)
+        RoundedRectangle(cornerRadius: 22 * k).fill(Theme.panel.color).padding(2 * k)
+    }
+    .at(x - 2, y - 2, w + 4, h + 4, k: k)
+}
+
+struct PausedCover: View {
+    let texts: Texts
+    let prefix: String
+    let k: CGFloat
+    let resume: () -> Void
+
+    var body: some View {
+        let label = texts.get("grand_gear_tune_paused")
+        Color.clear
+            .contentShape(Rectangle())
+            .modifier(OnPress { if $0 { resume() } })
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("\(prefix)Resume")
+            .at(-640, 0, Board.w + 1280, Board.h, k: k)
+        boardText(label, 240, 300, 800, .center, Theme.accent2, size: FontSize.ui, id: "\(prefix)Paused", k: k)
+            .allowsHitTesting(false)
+    }
+}
+
 struct KnockStar: View {
     var body: some View {
         Drawing(side: 2) { $0.star(0, 0, 1, Theme.stateRisk.color) }

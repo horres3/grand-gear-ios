@@ -39,6 +39,7 @@ struct RootView: View {
     @State private var race: RaceGame?
     @State private var dyno: DynoGame?
     @State private var tune: TuneGame?
+    @State private var flash: FlashBarGame?
     @State private var failure: String?
 
     init(data: GameData) {
@@ -60,6 +61,14 @@ struct RootView: View {
         return Int64(UserDefaults.standard.double(forKey: "clockOffsetMs"))
         #else
         return 0
+        #endif
+    }
+
+    private static var flashHits: [FlashZone] {
+        #if DEBUG
+        return (UserDefaults.standard.string(forKey: "flashHits") ?? "").compactMap { FlashBarGame.letters[$0] }
+        #else
+        return []
         #endif
     }
 
@@ -96,8 +105,37 @@ struct RootView: View {
     }
 
     private func closeTune(_ game: TuneGame, _ maps: EcuMaps?) {
-        if let maps { data.flashed[game.car.id] = maps }
+        if let maps {
+            data.flashed[game.car.id] = maps
+            data.flashShare[game.car.id] = game.result.map { $0.knock ? 0.0 : $0.score } ?? 0.0
+        }
         tune = nil
+    }
+
+    private func openFlash(_ part: PartDef) -> Bool {
+        let car = data.cars[carIndex].config
+        guard let tier = wallet.lowestTier(part.id) else { return false }
+        let game: FlashBarGame
+        do {
+            game = try FlashBarGame(
+                car: car, bar: data.flashBar, tune: data.tune, suspension: data.suspension, texts: data.texts, tier: tier,
+                current: data.flashShare[car.id] ?? 0.0, seed: .random(in: .min ... .max), hits: RootView.flashHits
+            )
+        } catch {
+            failure = "\(error)"
+            return true
+        }
+        guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        flash = game
+        return true
+    }
+
+    private func closeFlash(_ game: FlashBarGame) {
+        if let gain = game.gain {
+            data.flashed[game.car.id] = gain.maps
+            data.flashShare[game.car.id] = gain.share
+        }
+        flash = nil
     }
 
     var body: some View {
@@ -117,12 +155,14 @@ struct RootView: View {
                 }
             } else if let tune {
                 TuneView(game: tune, art: data.cars[carIndex].art) { closeTune(tune, $0) }
+            } else if let flash {
+                FlashBarView(game: flash) { closeFlash(flash) }
             } else {
                 switch place {
                 case .menu:
                     MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, start: start)
                 case .garage:
-                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune) { place = .menu }
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:

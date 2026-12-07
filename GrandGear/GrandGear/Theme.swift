@@ -41,6 +41,15 @@ enum Theme {
         }
     }
 
+    static func flash(_ zone: FlashZone) -> UIColor {
+        switch zone {
+        case .red: return stateRisk
+        case .grey: return tierCommon
+        case .blue: return tierRare
+        case .purple: return tierEpic
+        }
+    }
+
     static func zone(_ zone: MergeZone) -> UIColor {
         switch zone {
         case .miss: return track
