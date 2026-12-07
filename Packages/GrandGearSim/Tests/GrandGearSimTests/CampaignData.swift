@@ -21,6 +21,7 @@ final class CampaignWorld {
     let suspension: SuspensionConfig
     let cars: [String: CarConfig]
     let economy: EconomyConfig
+    let works: EngineWorksConfig
     private var times: [String: Double] = [:]
 
     private init() throws {
@@ -36,11 +37,12 @@ final class CampaignWorld {
         }
         self.cars = cars
         economy = try EconomyData.config()
+        works = try EngineWorksLoader.fromJson(try SharedData.text("assets/tune/engineworks.json"))
     }
 
     func time(_ race: CampaignRace) throws -> Double {
         if let time = times[race.id] { return time }
-        let time = try ShareBuild.opponentTime(race, cars: cars, tune: tune, suspension: suspension)
+        let time = try ShareBuild.opponentTime(race, cars: cars, tune: tune, suspension: suspension, works: works)
         times[race.id] = time
         return time
     }
