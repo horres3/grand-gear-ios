@@ -1,0 +1,52 @@
+name: Model tests
+
+# Runs the model and golden tests of Packages/GrandGearSim on macOS for every pull request and every push to main.
+# The job name "swift-test" is the required check for auto-merge. The data and goldens come from the private
+# submodule horres3/grand-gear, read with the GRAND_GEAR_READ_TOKEN secret (read-only access to its contents).
+# The iPhone passes cannot run here and stay a manual step before merging. "edited" is there because a stacked
+# pull request is moved onto main by editing its base, which does not count as a new push.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check for the grand-gear read token
+        env:
+          TOKEN: ${{ secrets.GRAND_GEAR_READ_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add GRAND_GEAR_READ_TOKEN (read access to the contents of horres3/grand-gear) to the repository secrets"
+            exit 1
+          fi
+      - name: Read the pinned submodule commit
+        id: pin
+        run: echo "sha=$(git rev-parse HEAD:shared/grand-gear)" >> "$GITHUB_OUTPUT"
+      - name: Check out shared/grand-gear at the pinned commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: horres3/grand-gear
+          ref: ${{ steps.pin.outputs.sha }}
+          token: ${{ secrets.GRAND_GEAR_READ_TOKEN }}
+          path: shared/grand-gear
+          persist-credentials: false
+      - run: swift --version
+      - name: Model tests
+        run: swift test --package-path Packages/GrandGearSim
+      - name: Model tests with optimization
+        run: swift test -c release --package-path Packages/GrandGearSim

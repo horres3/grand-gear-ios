@@ -49,6 +49,10 @@ final class EngineSound {
         try start()
     }
 
+    static func resumes(after note: Notification) -> Bool {
+        note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt != AVAudioSession.InterruptionType.began.rawValue
+    }
+
     private func start() throws {
         try engine.start()
         for (player, buffer) in zip(players, buffers) {

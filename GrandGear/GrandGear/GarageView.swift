@@ -178,8 +178,8 @@ struct GarageView: View {
     @Binding var carIndex: Int
     let stock: () -> Void
     let dyno: () -> Void
-    let tune: (PartDef) -> Void
-    let flash: (PartDef) -> Void
+    let tune: (PartDef) -> Bool
+    let flash: (PartDef) -> Bool
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -229,13 +229,11 @@ struct GarageView: View {
 
     private func enter(_ part: PartDef, master: Bool = true) {
         entry = nil
-        if part.slot != "ecu" {
+        if part.slot == "ecu" {
+            if !(master ? tune(part) : flash(part)) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
+        } else {
             soonShown = true
             soon += 1
-        } else if master {
-            tune(part)
-        } else {
-            flash(part)
         }
     }
 

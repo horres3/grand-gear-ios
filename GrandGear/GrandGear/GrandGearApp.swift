@@ -88,20 +88,20 @@ struct RootView: View {
         dyno = DynoGame(data: chosen)
     }
 
-    private func openTune(_ part: PartDef) {
+    private func openTune(_ part: PartDef) -> Bool {
         var chosen = data
         chosen.carIndex = carIndex
         do {
             let game = try TuneGame(
                 car: chosen.factoryCar, cfg: data.tune, texts: data.texts, onboarding: TuneEntry.runs(.standard) < data.tune.onboardingRuns
             )
-            if case .spent = wallet.spend(carId: game.car.id, partId: part.id) {
-                TuneEntry.count(.standard)
-                tune = game
-            }
+            guard case .spent = wallet.spend(carId: game.car.id, partId: part.id) else { return false }
+            TuneEntry.count(.standard)
+            tune = game
         } catch {
             failure = "\(error)"
         }
+        return true
     }
 
     private func closeTune(_ game: TuneGame, _ maps: EcuMaps?) {
@@ -112,9 +112,9 @@ struct RootView: View {
         tune = nil
     }
 
-    private func openFlash(_ part: PartDef) {
+    private func openFlash(_ part: PartDef) -> Bool {
         let car = data.cars[carIndex].config
-        guard case .spent(_, let tier) = wallet.spend(carId: car.id, partId: part.id) else { return }
+        guard case .spent(_, let tier) = wallet.spend(carId: car.id, partId: part.id) else { return false }
         do {
             flash = try FlashBarGame(
                 car: car, bar: data.flashBar, tune: data.tune, suspension: data.suspension, texts: data.texts, tier: tier,
@@ -123,6 +123,7 @@ struct RootView: View {
         } catch {
             failure = "\(error)"
         }
+        return true
     }
 
     private func closeFlash(_ game: FlashBarGame) {
