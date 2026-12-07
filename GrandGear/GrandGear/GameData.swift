@@ -25,9 +25,12 @@ struct GameData {
     let tune: TuneConfig
     let flashBar: FlashBarConfig
     let rig: SuspensionRigConfig
+    let gearbox: GearboxConfig
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
     var tuned: [String: Suspension] = [:]
+    var gears: [String: TransmissionSpec] = [:]
+    var gearShare: [String: Double] = [:]
 
     var factoryCar: CarConfig { cars[carIndex].config }
 
@@ -35,6 +38,7 @@ struct GameData {
         var car = factoryCar
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
+        if let transmission = gears[car.id] { car.transmission = transmission }
         return car
     }
 
@@ -85,7 +89,8 @@ struct GameData {
             economy: economy,
             tune: try TuneLoader.fromJson(try text("tune/stage1.json")),
             flashBar: try FlashBarLoader.fromJson(try text("tune/flashbar.json")),
-            rig: try SuspensionRigLoader.fromJson(try text("tune/suspensionrig.json"))
+            rig: try SuspensionRigLoader.fromJson(try text("tune/suspensionrig.json")),
+            gearbox: try GearboxLoader.fromJson(try text("tune/gearbox.json"))
         )
     }
 

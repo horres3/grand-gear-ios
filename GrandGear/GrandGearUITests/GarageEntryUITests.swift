@@ -2,7 +2,7 @@ import XCTest
 
 final class GarageEntryUITests: XCTestCase {
     private static let soonGoneS = 1.5
-    private static let stocked = "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"final_drive_gear\":[12,0,0],\"suspension_spring\":[999,0,0]},"
+    private static let stocked = "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"final_drive_gear\":[12,0,0],\"suspension_spring\":[999,0,0],\"crank_kit\":[12,0,0]},"
         + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":0,\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,"
         + "\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{}}"
     private static let specs: [(car: String, values: [String])] = [
@@ -31,8 +31,8 @@ final class GarageEntryUITests: XCTestCase {
     func testRussianEnterCountsDownHoldsTheArrowsAndTheSoonNoteGoes() {
         let app = launch(language: "ru", locale: "ru_RU", save: GarageEntryUITests.stocked)
         app.buttons["garage"].tap()
-        XCTAssertEqual(label(app, "stock1"), "В наличии: 12")
-        app.buttons["part1"].tap()
+        XCTAssertEqual(label(app, "stock3"), "В наличии: 12")
+        app.buttons["part3"].tap()
         XCTAssertEqual(label(app, "enterStock"), "12 > 11")
         app.buttons["garagePrev"].tap()
         XCTAssertEqual(label(app, "garageCar"), "Kaze SX-2")
@@ -42,13 +42,13 @@ final class GarageEntryUITests: XCTestCase {
         let soon = app.staticTexts["СКОРО"]
         app.buttons["enterConfirm"].tap()
         XCTAssertTrue(soon.exists)
-        app.buttons["part1"].tap()
+        app.buttons["part3"].tap()
         app.buttons["enterConfirm"].tap()
         XCTAssertTrue(soon.exists)
         keep(XCUIScreen.main.screenshot(), "ru-entry-1-soon")
         Thread.sleep(forTimeInterval: GarageEntryUITests.soonGoneS)
         XCTAssertFalse(soon.exists)
-        XCTAssertEqual(label(app, "stock1"), "В наличии: 12")
+        XCTAssertEqual(label(app, "stock3"), "В наличии: 12")
         XCTAssertEqual(label(app, "balance"), "500")
 
         XCTAssertTrue(app.staticTexts["ПОЛОН"].exists)

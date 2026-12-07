@@ -181,6 +181,7 @@ struct GarageView: View {
     let tune: (PartDef) -> Bool
     let flash: (PartDef) -> Bool
     let rig: (PartDef) -> Bool
+    let gearbox: (PartDef) -> Bool
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
@@ -234,6 +235,8 @@ struct GarageView: View {
             if !(master ? tune(part) : flash(part)) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
         } else if part.slot == "suspension" {
             if !rig(part) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
+        } else if part.slot == "gearbox" {
+            if !gearbox(part) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
         } else {
             soonShown = true
             soon += 1
