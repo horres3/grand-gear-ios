@@ -5,8 +5,8 @@ final class TuneUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func enter(language: String, locale: String) -> XCUIApplication {
-        let app = launch(language: language, locale: locale)
+    private func enter(language: String, locale: String, tuneRuns: Int = 0) -> XCUIApplication {
+        let app = launch(language: language, locale: locale, tuneRuns: tuneRuns)
         app.buttons["garage"].tap()
         app.buttons["buy0"].tap()
         app.buttons["buyConfirm"].tap()
@@ -18,6 +18,11 @@ final class TuneUITests: XCTestCase {
 
     private func texts(_ app: XCUIApplication, _ id: String) -> [String] {
         (0..<3).map { label(app, "\(id)\($0)") }
+    }
+
+    private func settles(_ app: XCUIApplication, _ id: String, _ value: String) -> Bool {
+        let done = expectation(for: NSPredicate(format: "label == %@", value), evaluatedWith: app.staticTexts[id])
+        return XCTWaiter.wait(for: [done], timeout: 6) == .completed
     }
 
     private func tap(_ app: XCUIApplication, _ id: String, times: Int) {
@@ -35,6 +40,7 @@ final class TuneUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "ru-tune-0-card")
         app.buttons["tuneNext"].tap()
         XCTAssertEqual(label(app, "tuneIntroTitle"), "Детонация")
+        keep(XCUIScreen.main.screenshot(), "ru-tune-0-card-knock")
         app.buttons["tuneNext"].tap()
         XCTAssertEqual(label(app, "tuneCard"), "3 / 3")
         XCTAssertEqual(label(app, "tuneIntroTitle"), "Ваша задача")
@@ -43,9 +49,22 @@ final class TuneUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "ru-tune-1-task")
 
         app.buttons["tuneStart"].tap()
-        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 6))
+        keep(XCUIScreen.main.screenshot(), "ru-tune-2-countdown")
+        app.buttons["tuneBack"].tap()
+        XCTAssertEqual(label(app, "tuneLeaveTitle"), "Выйти в гараж?")
+        XCTAssertTrue(["3", "2", "1"].contains(label(app, "tuneCount")))
+        XCTAssertEqual(label(app, "tuneCountHint"), "Палец на ОТКАТ. Скоро стенд начнёт поднимать угол.")
+        app.buttons["tuneStay"].tap()
+        app.buttons["tuneRollback"].tap()
+        XCTAssertTrue(app.staticTexts["tuneWarmup"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["tuneWarmup"].label, "Мотор прогревается. Следите за датчиком и цилиндром.")
+        XCTAssertFalse(app.staticTexts["tuneCount"].exists)
+        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 8))
+        keep(XCUIScreen.main.screenshot(), "ru-tune-2-knock")
         app.buttons["tuneRollback"].tap()
         XCTAssertTrue(app.buttons["tuneToTune"].waitForExistence(timeout: 3))
+        XCTAssertEqual(label(app, "tuneCylinder"), "ЦИЛИНДР")
+        XCTAssertFalse(app.staticTexts["tuneCoach1"].exists)
         XCTAssertEqual(label(app, "tuneProbeTitle"), "Прогон 1: разведка")
         XCTAssertEqual(label(app, "tuneSensor"), "ДАТЧИК ДЕТОНАЦИИ")
         XCTAssertTrue(label(app, "tunePress").hasPrefix("Ваш ОТКАТ: "), label(app, "tunePress"))
@@ -60,6 +79,7 @@ final class TuneUITests: XCTestCase {
         XCTAssertEqual(texts(app, "tuneZone"), ["2700-3600 об/мин", "4500-5400 об/мин", "6300-7200 об/мин"])
         XCTAssertEqual(texts(app, "tuneFuel"), ["12,5", "12,5", "12,5"])
         XCTAssertEqual(texts(app, "tuneIgn"), ["0,0", "0,0", "0,0"])
+        XCTAssertEqual(texts(app, "tuneAfr"), ["НОРМА", "НОРМА", "НОРМА"])
         XCTAssertEqual(label(app, "tuneFuelLabel0"), "ТОПЛИВО, AFR")
         XCTAssertEqual(label(app, "tuneIgnLabel0"), "УГОЛ ЗАЖИГАНИЯ")
         XCTAssertEqual(label(app, "tuneRunsLeft"), "Прогонов осталось: 1")
@@ -79,8 +99,9 @@ final class TuneUITests: XCTestCase {
         app.buttons["tuneRun2"].tap()
         XCTAssertEqual(label(app, "tuneCheckTitle"), "Прогон 2: проверка")
         XCTAssertEqual(label(app, "tuneCheckRun"), "Стенд проверяет вашу карту")
-        XCTAssertTrue(app.staticTexts["tuneResultTitle"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["tuneResultRating"].waitForExistence(timeout: 25))
         XCTAssertEqual(label(app, "tuneResultTitle"), "Итог")
+        XCTAssertTrue(settles(app, "tuneResultMarks", "2 / 4"), label(app, "tuneResultMarks"))
         XCTAssertEqual(label(app, "tuneResultTorque"), "371 Нм при 4000 об/мин")
         XCTAssertEqual(label(app, "tuneResultPower"), "189 кВт (253 л.с.) при 5850 об/мин")
         XCTAssertEqual(label(app, "tuneResultGain"), "+5,3 %")
@@ -111,10 +132,14 @@ final class TuneUITests: XCTestCase {
         XCTAssertEqual(label(app, "tuneTitle"), "Stage 1: ECU tune")
         XCTAssertEqual(app.buttons["tuneSkip"].label, "SKIP")
         app.buttons["tuneSkip"].tap()
+        XCTAssertEqual(label(app, "tuneCountHint"), "Finger on ROLLBACK. The stand will soon raise the advance.")
         XCTAssertEqual(label(app, "tuneProbeTitle"), "Run 1: recon")
-        XCTAssertEqual(label(app, "tuneHint"), "Watch the sensor. Press ROLLBACK when the engine knocks.")
         XCTAssertEqual(app.buttons["tuneRollback"].label, "ROLLBACK")
-        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["tuneHint"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["tuneHint"].label, "Watch the sensor. Press ROLLBACK when the engine knocks.")
+        XCTAssertTrue(app.staticTexts["tuneCoach1"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["tuneCoach1"].label, "This is knock!")
+        XCTAssertEqual(app.staticTexts["tuneCoach2"].label, "Press ROLLBACK")
         keep(XCUIScreen.main.screenshot(), "en-tune-0-knock")
         XCTAssertTrue(app.staticTexts["tuneFailTitle"].waitForExistence(timeout: 8))
         XCTAssertEqual(label(app, "tuneFailTitle"), "FAILURE")
@@ -131,25 +156,37 @@ final class TuneUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["dynoFactory"].exists)
     }
 
-    func testEnglishEarlyPressThenAMapWithKnockIsWeakAndCancelKeepsTheFactoryMap() throws {
-        let app = enter(language: "en", locale: "en_US")
-        app.buttons["tuneSkip"].tap()
+    func testEnglishFourthEntryHasNoCardsThenAMapWithKnockIsWeakAndCancelKeepsTheFactoryMap() throws {
+        let app = enter(language: "en", locale: "en_US", tuneRuns: 3)
+        XCTAssertFalse(app.staticTexts["tuneCard"].exists)
+        XCTAssertFalse(app.buttons["tuneSkip"].exists)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["tunePaused"].waitForExistence(timeout: 5))
+        let held = label(app, "tuneCount")
+        keep(XCUIScreen.main.screenshot(), "en-tune-2-countdown-paused")
+        XCTAssertEqual(label(app, "tunePaused"), "PAUSED. Tap to continue.")
+        XCTAssertEqual(label(app, "tuneCount"), held)
+        app.buttons["tuneResume"].tap()
+        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["tuneCoach1"].exists)
         app.buttons["tuneRollback"].tap()
         XCTAssertTrue(app.buttons["tuneToTune"].waitForExistence(timeout: 3))
         XCTAssertTrue(label(app, "tunePress").hasPrefix("Your ROLLBACK: "), label(app, "tunePress"))
-        XCTAssertEqual(label(app, "tunePressNote"), "The record is quiet before your press: the limit is above this point.")
-        keep(XCUIScreen.main.screenshot(), "en-tune-2-early")
+        keep(XCUIScreen.main.screenshot(), "en-tune-2-rollback")
         app.buttons["tuneToTune"].tap()
         XCTAssertEqual(texts(app, "tuneFuel"), ["12.5", "12.5", "12.5"])
 
         app.buttons["tuneFuelPlus2"].press(forDuration: 3)
         XCTAssertEqual(label(app, "tuneFuel2"), "10.4")
+        XCTAssertEqual(label(app, "tuneAfr2"), "RICH")
         app.buttons["tuneReset"].tap()
         XCTAssertEqual(texts(app, "tuneFuel"), ["12.5", "12.5", "12.5"])
         app.buttons["tuneIgnPlus1"].press(forDuration: 7)
         XCTAssertEqual(texts(app, "tuneIgn"), ["0.0", "+8.0", "0.0"])
         app.buttons["tuneFuelMinus0"].press(forDuration: 3)
         XCTAssertEqual(texts(app, "tuneFuel"), ["15.6", "12.5", "12.5"])
+        XCTAssertEqual(texts(app, "tuneAfr"), ["LEAN", "NORMAL", "NORMAL"])
         keep(XCUIScreen.main.screenshot(), "en-tune-3-over")
 
         app.buttons["tuneRun2"].tap()
@@ -163,7 +200,8 @@ final class TuneUITests: XCTestCase {
         app.buttons["tuneResume"].tap()
         XCTAssertFalse(app.staticTexts["tunePaused"].exists)
 
-        XCTAssertTrue(app.staticTexts["tuneResultTitle"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.staticTexts["tuneResultRating"].waitForExistence(timeout: 30))
+        XCTAssertTrue(settles(app, "tuneResultMarks", "1 / 4"), label(app, "tuneResultMarks"))
         XCTAssertEqual(label(app, "tuneCheckKnock0"), "KNOCK")
         XCTAssertEqual(label(app, "tuneCheckKnock1"), "KNOCK")
         XCTAssertFalse(app.staticTexts["tuneCheckKnock2"].exists)

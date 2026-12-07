@@ -2,13 +2,17 @@ import GrandGearSim
 import SwiftUI
 
 struct TuneView: View {
-    private static let stand = Plot(40, 300, 800, 320, left: 70, right: 20, bottom: 40, top: 70)
+    private static let stand = CGRect(x: 40, y: 300, width: 800, height: 320)
+    private static let ground: CGFloat = 372
+    private static let carScale: CGFloat = 1.1
+    private static let carX = stand.minX + (stand.width - CarArt.length * carScale) / 2
     private static let sensor = Plot(40, 150, 800, 130, left: 70, right: 20, bottom: 14, top: 34)
     private static let tuneChart = Plot(40, 480, 1200, 148, left: 70, right: 70, bottom: 34, top: 38)
     private static let checkChart = Plot(40, 150, 1200, 470, left: 70, right: 70, bottom: 40, top: 54)
     private static let curveW: CGFloat = 4
 
     @ObservedObject var game: TuneGame
+    let art: CarArt
     let leave: (EcuMaps?) -> Void
     @Environment(\.scenePhase) private var scenePhase
 
@@ -110,16 +114,98 @@ struct TuneView: View {
         s.label(texts.get("grand_gear_dyno_unit_kw"), plot.panelX + plot.panelW - 16, top, .trailing, Theme.accent2)
     }
 
+    private func cylinder(_ s: Sketch, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, phase: Double, advance: Double, live: Bool = true, knocking: Bool) {
+        let piston = live ? CGFloat(TuneVisuals.pistonPos(phase)) : 0
+        let flame = live ? CGFloat(TuneVisuals.flame(phase, advance)) : 0
+        let spark = live && TuneVisuals.sparkOn(phase, advance)
+        let head = h * 0.14
+        let pistonH = h * 0.16
+        let spaceTop = y + h - head
+        let pistonTop = spaceTop - piston * h * 0.5
+        let cx = x + w / 2
+        s.rect(x - 3, y - 3, w + 6, h + 6, (knocking ? Theme.stateRisk : Theme.shade2).color, radius: 8)
+        s.rect(x, y, w, h, Theme.track.color)
+        if flame > 0 {
+            let space = spaceTop - pistonTop
+            s.circle(cx, spaceTop - space / 2, Swift.min(flame * w * 0.45, space / 2), Theme.accent2.color)
+        }
+        s.rect(cx - 4, y, 8, pistonTop - pistonH - y, Theme.shade2.color)
+        s.rect(x + 4, pistonTop - pistonH, w - 8, pistonH, Theme.muted.color)
+        s.rect(x + 4, pistonTop - pistonH * 0.3, w - 8, pistonH * 0.3, Theme.text.color)
+        s.rect(x, spaceTop, w, head, Theme.panel.color)
+        s.rect(cx - 3, spaceTop, 6, head, Theme.muted.color)
+        s.circle(cx, spaceTop, spark ? 7 : 4, (spark ? Theme.stateEdge : Theme.shade2).color)
+        if knocking {
+            let sx = x + w * 0.78
+            let sy = spaceTop - (spaceTop - pistonTop) / 2
+            for ring in 0..<3 {
+                s.ring(sx, sy, 4 + CGFloat(TuneVisuals.shockRing(game.animT, ring, 3)) * w * 0.36, 3, 0, 360, Theme.stateRisk.color)
+            }
+            s.star(sx, sy, w * 0.14, Theme.stateRisk.color)
+        }
+    }
+
+    private func gauge(_ s: Sketch, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ width: CGFloat, part: CGFloat, redFrom: CGFloat) {
+        let start: CGFloat = 210
+        let sweep: CGFloat = -240
+        let shown = Swift.min(Swift.max(part, 0), 1)
+        s.ring(x, y, r, width, start, sweep, Theme.track.color)
+        s.ring(x, y, r, width, start + sweep * redFrom, sweep * (1 - redFrom), Theme.stateRisk.color)
+        if shown > 0 { s.ring(x, y, r, width, start, sweep * shown, (shown > redFrom ? Theme.stateRisk : Theme.accent).color) }
+        let angle = (start + sweep * shown) * .pi / 180
+        s.line(x, y, x + cos(angle) * (r - width), y + sin(angle) * (r - width), 4, Theme.text.color)
+        s.circle(x, y, 7, Theme.text.color)
+    }
+
+    private func roller(_ s: Sketch, _ x: CGFloat) {
+        let y = TuneView.ground - 30
+        let angle = CGFloat(game.wheelAngle) * 0.7 * .pi / 180
+        s.circle(x, y, 26, Theme.shade2.color)
+        s.line(x, y, x + cos(angle) * 22, y + sin(angle) * 22, 3, Theme.muted.color)
+    }
+
+    private func drawIntro(_ s: Sketch) {
+        panel(s, 140, 100, 1000, 540)
+        let turn = game.animT.truncatingRemainder(dividingBy: 2.4) / 2.4
+        switch game.card {
+        case 0:
+            cylinder(s, 250, 215, 170, 280, phase: turn, advance: 4, knocking: false)
+        case 1:
+            cylinder(s, 250, 215, 170, 280, phase: turn, advance: 4, knocking: turn > 0.1)
+        default:
+            let pulse: CGFloat = game.animT.truncatingRemainder(dividingBy: 1.2) < 0.6 ? 0 : 4
+            s.star(350, 520, 40, Theme.stateRisk.color)
+            s.line(350, 470, 350, 415, 5, Theme.stateRisk.color)
+            s.polygon([(335, 422), (365, 422), (350, 400)], Theme.stateRisk.color)
+            s.rect(220 - pulse, 290 - pulse, 260 + 2 * pulse, 100 + 2 * pulse, Theme.accent.color, radius: 18)
+            s.label(texts.get("grand_gear_tune_rollback"), 350, 352, .center, Theme.bg, size: FontSize.ui)
+            s.rect(220, 240, 260, 14, Theme.track.color)
+            s.rect(220, 240, 260 * CGFloat(turn), 14, Theme.stateRisk.color)
+        }
+    }
+
     private func drawScene(_ s: Sketch) {
         let stand = TuneView.stand
         let sensor = TuneView.sensor
         let probe = game.probe
         let redline = game.scales.redline
-        if game.knocking { s.rect(stand.panelX - 4, stand.panelY - 4, stand.panelW + 8, stand.panelH + 8, Theme.stateRisk.color, radius: 22) }
-        panel(s, stand, edge: game.knocking ? Theme.stateRisk : Theme.shade2)
-        grid(s, stand)
-        pull(s, stand, probe.points, power: false)
-        axes(s, stand, power: false, every: 2)
+        let part = CGFloat(game.visualRpm / redline)
+        let carX = TuneView.carX
+        let ground = TuneView.ground
+        let length = CarArt.length * TuneView.carScale
+        if game.knocking { s.rect(stand.minX - 4, stand.minY - 4, stand.width + 8, stand.height + 8, Theme.stateRisk.color, radius: 22) }
+        panel(s, stand.minX, stand.minY, stand.width, stand.height, edge: game.knocking ? Theme.stateRisk : Theme.shade2)
+        s.rect(stand.minX + 30, ground - 62, stand.width - 60, 62, Theme.track.color)
+        roller(s, carX + length * 0.2)
+        roller(s, carX + length * 0.8)
+        s.circle(carX - 10, ground + 36, 5 + 10 * part, Theme.accent2.color)
+        s.circle(carX - 8, ground + 36, 2 + 4 * part, Theme.stateEdge.color)
+        let origin = s.point(carX, ground)
+        s.ctx.withCGContext { cg in
+            cg.translateBy(x: origin.x, y: origin.y)
+            cg.scaleBy(x: TuneView.carScale * s.u, y: -TuneView.carScale * s.u)
+            art.draw(in: cg, wheelAngleDeg: CGFloat(game.wheelAngle))
+        }
         if game.knocking { s.star(640, 578, 22, Theme.stateRisk.color) }
 
         panel(s, sensor)
@@ -134,8 +220,14 @@ struct TuneView: View {
             s.ctx.stroke(mark, with: .color(Theme.text.color), style: StrokeStyle(lineWidth: 3 * s.u, dash: [8 * s.u, 6 * s.u]))
         }
 
-        panel(s, 870, 200, 370, 420)
-        if game.knocking { s.star(912, 298, 22, Theme.stateRisk.color) }
+        panel(s, 870, 430, 370, 190)
+        gauge(s, 1055, 515, 78, 14, part: part, redFrom: 0.88)
+        panel(s, 870, 200, 370, 215)
+        cylinder(s, 900, 225, 110, 150, phase: game.cycle, advance: game.advanceDeg, live: game.live, knocking: game.knocking)
+        if game.knocking {
+            s.star(1052, 298, 22, Theme.stateRisk.color)
+            if game.onboarding { s.polygon([(1040, 198), (1070, 198), (1055, 183)], Theme.stateRisk.color) }
+        }
     }
 
     private func drawTune(_ s: Sketch) {
@@ -146,9 +238,22 @@ struct TuneView: View {
         factory(s, chart, torque: Theme.accent, power: Theme.accent2)
         units(s, chart, drop: 2)
         axes(s, chart, power: true, every: 2)
+        let cfg = game.cfg
+        func along(_ k: Double) -> CGFloat { 340 * CGFloat(Swift.min(Swift.max((k - cfg.min) / (cfg.max - cfg.min), 0), 1)) }
+        let lean = along(cfg.afrAtFactory / cfg.afrLeanAbove)
+        let rich = along(cfg.afrAtFactory / cfg.afrRichBelow)
         for zone in 0..<3 {
+            let x = columnX(zone)
             s.label(String(zone + 1), chart.sx(game.scales.zoneMid(zone)), chart.y + chart.h - 4, .center, Theme.muted)
-            panel(s, columnX(zone), 124, 380, 346)
+            panel(s, x, 124, 380, 346)
+            s.rect(x + 20, 378, lean, 12, Theme.shade2.color)
+            s.rect(x + 20 + lean, 378, rich - lean, 12, Theme.accent.color)
+            s.rect(x + 20 + rich, 378, 340 - rich, 12, Theme.accent2.color)
+            s.circle(x + 20 + along(game.fuel[zone]), 384, 10, Theme.text.color)
+            cylinder(
+                s, x + 155, 196, 70, 64, phase: game.cycle.truncatingRemainder(dividingBy: 1.0),
+                advance: (game.ignition[zone] - 1.0) * cfg.degPerUnit, knocking: false
+            )
         }
     }
 
@@ -172,8 +277,8 @@ struct TuneView: View {
 
     private func draw(_ s: Sketch) {
         switch game.phase {
-        case .intro: panel(s, 140, 100, 1000, 540)
-        case .probe, .probeDone, .fail: drawScene(s)
+        case .intro: drawIntro(s)
+        case .countdown, .warmup, .probe, .probeDone, .fail: drawScene(s)
         case .tune: drawTune(s)
         case .check: drawCheck(s)
         }
@@ -198,12 +303,12 @@ struct TuneView: View {
     @ViewBuilder private func intro(_ k: CGFloat) -> some View {
         let card = game.cardTexts
         boardText(game.counter, 180, 620, 300, .leading, Theme.muted, id: "tuneCard", k: k)
-        boardText(card.title, 200, 590, 880, .leading, Theme.text, size: FontSize.title, id: "tuneIntroTitle", k: k)
+        boardText(card.title, 520, 590, 580, .leading, Theme.text, size: FontSize.title, id: "tuneIntroTitle", k: k)
         VStack(alignment: .leading, spacing: 24 * k) {
             paragraph(card.first, Theme.text, id: "tuneIntroFirst", k: k)
             paragraph(card.second, Theme.muted, id: "tuneIntroSecond", k: k)
         }
-        .at(200, 200, 880, 310, k: k, alignment: .topLeading)
+        .at(520, 200, 560, 310, k: k, alignment: .topLeading)
         key("grand_gear_tune_intro_skip", 180, 120, 260, 64, id: "tuneSkip", k: k, action: game.start)
         if game.card < TuneGame.cards - 1 {
             key("grand_gear_tune_intro_next", 840, 120, 260, 64, primary: true, id: "tuneNext", k: k, action: game.next)
@@ -216,13 +321,21 @@ struct TuneView: View {
         let knock = texts.get("grand_gear_tune_knock")
         boardText(texts.get("grand_gear_tune_probe_title"), 60, 608, 500, .leading, Theme.muted, size: FontSize.ui, id: "tuneProbeTitle", k: k)
         boardText(texts.get("grand_gear_tune_sensor"), 60, 270, 500, .leading, Theme.muted, id: "tuneSensor", k: k)
-        boardText(texts.get("grand_gear_dyno_read_rpm"), 890, 596, 330, .leading, Theme.muted, id: "tuneRpmLabel", k: k)
-        boardText(game.rpmText, 890, 562, 330, .leading, Theme.text, size: FontSize.ui, id: "tuneRpm", k: k)
-        boardText(texts.get("grand_gear_tune_read_ign"), 890, 480, 330, .leading, Theme.muted, id: "tuneIgnLabel", k: k)
-        boardText(game.liveIgnition, 890, 446, 330, .leading, Theme.accent2, size: FontSize.ui, id: "tuneIgn", k: k)
+        boardText(texts.get("grand_gear_dyno_read_rpm"), 955, 466, 200, .center, Theme.muted, id: "tuneRpmLabel", k: k)
+        boardText(game.rpmText, 955, 500, 200, .center, Theme.text, size: FontSize.ui, id: "tuneRpm", k: k)
+        boardText(texts.get("grand_gear_tune_cylinder"), 890, 408, 330, .leading, Theme.muted, id: "tuneCylinder", k: k)
+        boardText(texts.get("grand_gear_tune_read_ign"), 1030, 380, 200, .leading, Theme.muted, id: "tuneIgnLabel", k: k)
+        boardText(game.liveIgnition, 1030, 350, 200, .leading, Theme.accent2, size: FontSize.ui, id: "tuneIgn", k: k)
+        if game.quiet {
+            boardText(texts.get("grand_gear_tune_sensor_quiet"), 240, 235, 400, .center, Theme.muted, id: "tuneQuiet", k: k)
+        }
         if game.knocking {
             boardText(knock, 674, 596, 160, .leading, Theme.stateRisk, size: FontSize.ui, id: "tuneKnock", k: k)
-            boardText(knock, 946, 310, 280, .leading, Theme.stateRisk, id: "tuneKnockSide", k: k)
+            boardText(knock, 1080, 310, 150, .leading, Theme.stateRisk, id: "tuneKnockSide", k: k)
+        }
+        if game.coached {
+            boardText(texts.get("grand_gear_tune_coach_1"), 1030, 268, 200, .leading, Theme.text, size: FontSize.ui, id: "tuneCoach1", k: k)
+            boardText(texts.get("grand_gear_tune_coach_2"), 1030, 234, 200, .leading, Theme.stateRisk, size: FontSize.ui, id: "tuneCoach2", k: k)
         }
         if game.phase == .probeDone {
             let lines = game.probeLines
@@ -231,8 +344,17 @@ struct TuneView: View {
             boardText(texts.get("grand_gear_tune_probe_note"), 40, 54, 800, .leading, Theme.muted, id: "tuneProbeNote", k: k)
             key("grand_gear_tune_probe_next", 870, 30, 370, 150, primary: true, id: "tuneToTune", k: k, action: game.toTune)
         } else {
-            boardText(texts.get("grand_gear_tune_probe_quiet"), 40, 118, 800, .leading, Theme.muted, id: "tuneHint", k: k)
+            if game.phase == .warmup {
+                boardText(texts.get("grand_gear_tune_warmup"), 40, 118, 800, .leading, Theme.muted, id: "tuneWarmup", k: k)
+            } else if game.phase != .countdown {
+                boardText(texts.get("grand_gear_tune_probe_quiet"), 40, 118, 800, .leading, Theme.muted, id: "tuneHint", k: k)
+            }
             key("grand_gear_tune_rollback", 870, 30, 370, 150, primary: true, size: FontSize.title, id: "tuneRollback", k: k, action: game.rollback)
+        }
+        if game.phase == .countdown {
+            Theme.dim.color.at(0, 0, Board.w, Board.h, k: k).allowsHitTesting(false)
+            boardText(game.countdownText, 240, 470, 800, .center, Theme.text, size: FontSize.title * 3.2, id: "tuneCount", k: k)
+            boardText(texts.get("grand_gear_tune_count_hint"), 40, 120, 800, .leading, Theme.text, size: FontSize.ui, id: "tuneCountHint", k: k)
         }
     }
 
@@ -252,7 +374,8 @@ struct TuneView: View {
         ForEach(0..<3, id: \.self) { zone in
             let x = columnX(zone)
             boardText(game.zoneName(zone), x + 20, 464, 340, .leading, Theme.text, size: FontSize.ui, id: "tuneZone\(zone)", k: k)
-            boardText(texts.get("grand_gear_tune_fuel"), x + 20, 424, 340, .leading, Theme.muted, id: "tuneFuelLabel\(zone)", k: k)
+            boardText(texts.get("grand_gear_tune_fuel"), x + 20, 424, 200, .leading, Theme.muted, id: "tuneFuelLabel\(zone)", k: k)
+            boardText(game.afrText(zone), x + 220, 424, 140, .trailing, Theme.muted, id: "tuneAfr\(zone)", k: k)
             boardText(game.fuelText(zone), x + 100, 349, 180, .center, Theme.accent, size: FontSize.ui, id: "tuneFuel\(zone)", k: k)
             boardText(texts.get("grand_gear_tune_ign"), x + 20, 296, 340, .leading, Theme.muted, id: "tuneIgnLabel\(zone)", k: k)
             boardText(game.ignitionText(zone), x + 100, 173, 180, .center, Theme.accent2, size: FontSize.ui, id: "tuneIgn\(zone)", k: k)
@@ -294,7 +417,7 @@ struct TuneView: View {
         }
         switch game.phase {
         case .intro: intro(k)
-        case .probe, .probeDone, .fail: scene(k)
+        case .countdown, .warmup, .probe, .probeDone, .fail: scene(k)
         case .tune: tune(k)
         case .check: check(k)
         }
@@ -354,10 +477,21 @@ struct TuneView: View {
         boardText(texts.get("grand_gear_tune_result_gain"), 300, 470, 250, .leading, Theme.muted, id: "tuneResultGainLabel", k: k)
         boardText(rows.gain, 550, 470, 430, .trailing, (game.result?.gain ?? 0) > 0 ? Theme.accent : Theme.muted, id: "tuneResultGain", k: k)
         boardText(texts.get("grand_gear_tune_result_rating"), 300, 436, 250, .leading, Theme.muted, id: "tuneResultRatingLabel", k: k)
-        boardText(
-            rows.rating, 550, 440, 430, .trailing, rating >= .good ? Theme.accent : rating == .normal ? Theme.accent2 : Theme.muted,
-            size: FontSize.ui, id: "tuneResultRating", k: k
-        )
+        ForEach(0..<TuneGame.markCount, id: \.self) { mark in
+            Circle().fill((mark < game.marks ? Theme.accent : Theme.shade2).color).at(574 + CGFloat(mark) * 56, 408, 32, 32, k: k)
+        }
+        Color.clear
+            .accessibilityElement()
+            .accessibilityLabel("\(game.marks) / \(TuneGame.markCount)")
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityIdentifier("tuneResultMarks")
+            .at(574, 408, 200, 32, k: k)
+        if let word = rows.rating {
+            boardText(
+                word, 780, 440, 200, .trailing, rating >= .good ? Theme.accent : rating == .normal ? Theme.accent2 : Theme.muted,
+                size: FontSize.ui, id: "tuneResultRating", k: k
+            )
+        }
         ForEach(0..<3, id: \.self) { zone in
             let top = 372 - CGFloat(zone) * 34
             let knock = game.knock(zone)
@@ -386,7 +520,11 @@ struct TuneView: View {
 
     var body: some View {
         TimelineView(.animation(paused: game.paused)) { frame in
-            BoardScreen(covered: game.covered, content: board, cover: cover)
+            BoardScreen(
+                covered: game.covered,
+                content: { k in Group { board(k) }.offset(x: CGFloat(game.shakeOffset.x) * k, y: -CGFloat(game.shakeOffset.y) * k) },
+                cover: cover
+            )
                 .onChange(of: frame.date) { game.frame($0) }
         }
         .onChange(of: scenePhase) { game.setActive($0 == .active) }

@@ -38,7 +38,7 @@ final class TuneEdgeUITests: XCTestCase {
 
     private func probe(_ app: XCUIApplication) {
         app.buttons["tuneSkip"].tap()
-        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 12))
         app.buttons["tuneRollback"].tap()
         XCTAssertTrue(app.buttons["tuneToTune"].waitForExistence(timeout: 3))
         app.buttons["tuneToTune"].tap()
@@ -117,7 +117,7 @@ final class TuneEdgeUITests: XCTestCase {
         XCTAssertEqual(label(app, "tuneRpm"), rpm)
         keep(XCUIScreen.main.screenshot(), "ru-tune-edge-1-leave-probe")
         app.buttons["tuneStay"].tap()
-        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 12))
         app.buttons["tuneRollback"].tap()
         XCTAssertTrue(app.buttons["tuneToTune"].waitForExistence(timeout: 3))
         askAndStay(app, "ru-tune-edge-2-leave-rollback")
@@ -171,7 +171,7 @@ final class TuneEdgeUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "ru-tune-edge-7-probe-paused")
         app.buttons["tuneResume"].tap()
         XCTAssertFalse(app.staticTexts["tunePaused"].exists)
-        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["tuneKnock"].waitForExistence(timeout: 12))
         app.buttons["tuneRollback"].tap()
         XCTAssertTrue(app.buttons["tuneToTune"].waitForExistence(timeout: 3))
         keep(XCUIScreen.main.screenshot(), "ru-tune-edge-8-probe-after-pause")

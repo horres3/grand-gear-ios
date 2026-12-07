@@ -146,9 +146,10 @@ extension XCTestCase {
         return text.label
     }
 
-    func launch(language: String, locale: String, save: String? = "", clockOffsetMs: Int = 0) -> XCUIApplication {
+    func launch(language: String, locale: String, save: String? = "", clockOffsetMs: Int = 0, tuneRuns: Int? = 0) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES", "-clockOffsetMs", String(clockOffsetMs)]
+        if let tuneRuns { app.launchArguments += ["-tuneRuns", String(tuneRuns)] }
         if let save {
             let escaped = save.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
             app.launchArguments += ["-save", "\"\(escaped)\""]
