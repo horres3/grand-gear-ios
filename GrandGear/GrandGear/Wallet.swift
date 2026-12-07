@@ -6,23 +6,33 @@ struct RacePay {
     let box: BoxGrant
 }
 
+struct DuelPay {
+    let outcome: CampaignOutcome
+    let reward: Int
+    let box: BoxGrant?
+}
+
 final class Wallet: ObservableObject {
     static let saveKey = "save"
     static let rejectedKey = "saveRejected"
 
     let economy: Economy
+    let campaign: Campaign
     let time: GameTime
     private let store: UserDefaults
     private var opSeq = 0
 
-    init(config: EconomyConfig, time: GameTime, store: UserDefaults, seed: Int64) {
+    init(config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
+        self.campaign = Campaign(campaign)
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
+                if let progress = saved.campaign { try Campaign(campaign).restore(progress) }
                 try economy.restore(saved.economy)
+                if let progress = saved.campaign { try self.campaign.restore(progress) }
                 opSeq = saved.opSeq
             } catch {
                 NSLog("GameSave: the save is set aside: %@", "\(error)")
@@ -30,6 +40,7 @@ final class Wallet: ObservableObject {
             }
         }
         economy.tick(time.nowMs())
+        self.campaign.heat.tick(time.nowMs())
     }
 
     static func freeRejectedKey(_ store: UserDefaults) -> String {
@@ -59,7 +70,7 @@ final class Wallet: ObservableObject {
 
     func save() {
         do {
-            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot())), forKey: Wallet.saveKey)
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), campaign: campaign.snapshot())), forKey: Wallet.saveKey)
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
@@ -68,6 +79,7 @@ final class Wallet: ObservableObject {
     func tick() {
         objectWillChange.send()
         economy.tick(now)
+        campaign.heat.tick(now)
     }
 
     private func change<T>(_ operation: (Int64) -> T) -> T {
@@ -97,6 +109,26 @@ final class Wallet: ObservableObject {
             let box = economy.grantRaceBox(nextOp("race-box"), today, now)
             return RacePay(reward: economy.rewardRace(nextOp("race"), economy.config.freeRaceReward, today), box: box)
         }
+    }
+
+    func finishDuel(_ race: Int, playerTime: Double, opponentTime: Double, carId: String, startMs: Int64) throws -> DuelPay {
+        objectWillChange.send()
+        let now = self.now
+        economy.tick(now)
+        let today = Days.index(now)
+        let outcome = try campaign.finish(race, playerTime: playerTime, opponentTime: opponentTime, economy: economy, carId: carId, startMs: startMs, nowMs: now)
+        let box = RaceRewards.earned(outcome) ? economy.grantRaceBox(nextOp("race-box"), today, now) : nil
+        let reward = GrandGearSim.RacePay.duel(economy, nextOp("race"), outcome, campaign.config.races[race], today)
+        save()
+        return DuelPay(outcome: outcome, reward: reward, box: box)
+    }
+
+    func acceptHot(_ carId: String) {
+        change { now in campaign.heat.accept(carId, now) }
+    }
+
+    func carArrived() {
+        change { _ in campaign.carArrived() }
     }
 
     func claimDaily() -> DailyResult {

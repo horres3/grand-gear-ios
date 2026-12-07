@@ -102,7 +102,7 @@ struct CarArt {
     let wells: [ArtLayer]
     let wheel: [ArtLayer]
     let spin: [ArtLayer]
-    let body: [ArtLayer]
+    var body: [ArtLayer]
 
     init(json text: String) throws {
         guard let root = try Json.parse(text).object else { throw SimError("car art: the root must be an object") }

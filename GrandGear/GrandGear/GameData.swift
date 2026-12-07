@@ -26,6 +26,10 @@ struct GameData {
     let flashBar: FlashBarConfig
     let rig: SuspensionRigConfig
     let gearbox: GearboxConfig
+    let campaign: CampaignConfig
+    let look: CampaignLook
+    let carTop: [ArtLayer]
+    let rivals: CampaignRivals
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
     var tuned: [String: Suspension] = [:]
@@ -34,8 +38,10 @@ struct GameData {
 
     var factoryCar: CarConfig { cars[carIndex].config }
 
-    var car: CarConfig {
-        var car = factoryCar
+    var car: CarConfig { built(carIndex) }
+
+    func built(_ index: Int) -> CarConfig {
+        var car = cars[index].config
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
         if let transmission = gears[car.id] { car.transmission = transmission }
@@ -78,19 +84,33 @@ struct GameData {
         }
         let economy = try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
         guard economy.daily.count == Days.streak else { throw SimError("the daily table must hold \(Days.streak) days") }
+        let campaignText = try text("campaign/campaign.json")
+        let campaign = try CampaignLoader.fromJson(campaignText).mainMaps()
+        let strangers = (campaign.races.flatMap { [$0.carId, $0.prizeCar].compactMap { $0 } } + [campaign.playerCar]).filter { !carIds.contains($0) }
+        guard strangers.isEmpty else { throw SimError("the campaign names unknown cars: \(strangers)") }
+        guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
+        let look = try CampaignLooks.parse(campaignText).only(campaign)
+        let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))
+        let suspension = try SuspensionLoader.fromJson(try text("tune/suspension.json"))
         return GameData(
             engineSounds: bundle.bundleURL.appendingPathComponent("engine-sounds"),
             texts: Texts(language: language, table: table, fallback: english),
             cars: cars,
-            suspension: try SuspensionLoader.fromJson(try text("tune/suspension.json")),
+            suspension: suspension,
             cluster: try ClusterArt(json: try text("race/cluster.json")),
             cockpit: try CockpitArt(json: try text("race/cockpit.json")),
             shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
             economy: economy,
-            tune: try TuneLoader.fromJson(try text("tune/stage1.json")),
+            tune: tune,
             flashBar: try FlashBarLoader.fromJson(try text("tune/flashbar.json")),
             rig: try SuspensionRigLoader.fromJson(try text("tune/suspensionrig.json")),
-            gearbox: try GearboxLoader.fromJson(try text("tune/gearbox.json"))
+            gearbox: try GearboxLoader.fromJson(try text("tune/gearbox.json")),
+            campaign: campaign,
+            look: look,
+            carTop: try Art.layers(topRoot["layers"], "car top: layers"),
+            rivals: try CampaignRivals(
+                races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension
+            )
         )
     }
 
