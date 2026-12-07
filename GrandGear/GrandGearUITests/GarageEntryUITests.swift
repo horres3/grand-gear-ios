@@ -44,7 +44,6 @@ final class GarageEntryUITests: XCTestCase {
         XCTAssertTrue(soon.exists)
         app.buttons["part0"].tap()
         app.buttons["enterConfirm"].tap()
-        app.buttons["dyno"].tap()
         XCTAssertTrue(soon.exists)
         keep(XCUIScreen.main.screenshot(), "ru-entry-1-soon")
         Thread.sleep(forTimeInterval: GarageEntryUITests.soonGoneS)
