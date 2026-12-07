@@ -2,7 +2,7 @@ import XCTest
 
 final class GearboxRunUITests: XCTestCase {
     private static let raceHoldS = 27.0
-    private static let shiftWaitS = 5.0
+    private static let runWaitS = 15.0
 
     override func setUp() {
         continueAfterFailure = false
@@ -22,20 +22,10 @@ final class GearboxRunUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["gearboxTitle"].waitForExistence(timeout: 5))
     }
 
-    private func shift(_ app: XCUIApplication, _ done: Int, of total: Int) {
+    private func run(_ app: XCUIApplication) {
         app.buttons["gearboxButton"].tap()
-        if done == total {
-            XCTAssertTrue(app.staticTexts["gearboxOutcome"].waitForExistence(timeout: GearboxRunUITests.shiftWaitS))
-            return
-        }
-        let hits = app.staticTexts["gearboxHits"]
-        let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "\(done) / \(total)"), object: hits)
-        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: GearboxRunUITests.shiftWaitS), .completed, "shift \(done)")
-    }
-
-    private func run(_ app: XCUIApplication, shifts: Int) {
         app.buttons["gearboxButton"].tap()
-        for done in 1...shifts { shift(app, done, of: shifts) }
+        XCTAssertTrue(app.staticTexts["gearboxOutcome"].waitForExistence(timeout: GearboxRunUITests.runWaitS))
     }
 
     private func raceTime(_ app: XCUIApplication) -> String {
@@ -76,17 +66,17 @@ final class GearboxRunUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["gearboxLeaveTitle"].exists)
 
         app.buttons["gearboxButton"].tap()
-        XCTAssertEqual(app.buttons["gearboxButton"].label, "ПЕРЕКЛЮЧИТЬ")
-        shift(app, 1, of: 4)
-        XCTAssertEqual(label(app, "gearboxGear"), "ПЕРЕДАЧА 2 > 3")
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.staticTexts["gearboxPaused"].waitForExistence(timeout: 5))
         keep(XCUIScreen.main.screenshot(), "ru-gearbox-2-paused")
         app.buttons["gearboxResume"].tap()
         XCTAssertFalse(app.staticTexts["gearboxPaused"].exists)
+        XCTAssertEqual(app.buttons["gearboxButton"].label, "ПЕРЕКЛЮЧИТЬ")
         keep(XCUIScreen.main.screenshot(), "ru-gearbox-3-running")
-        for done in 2...4 { shift(app, done, of: 4) }
+        app.buttons["gearboxButton"].tap()
+        XCTAssertTrue(app.staticTexts["gearboxOutcome"].waitForExistence(timeout: GearboxRunUITests.runWaitS))
+        XCTAssertEqual(label(app, "gearboxHits"), "4 / 4")
         XCTAssertEqual(label(app, "gearboxOutcome"), "Точная обкатка: коробка на 50 % потенциала.")
         XCTAssertEqual(label(app, "gearboxPotential"), "Потенциал коробки")
         XCTAssertEqual(label(app, "gearboxHalfLabel"), "Полмили")
@@ -103,7 +93,7 @@ final class GearboxRunUITests: XCTestCase {
         XCTAssertEqual(label(app, "stock1"), "В наличии: 2")
 
         enter(app)
-        run(app, shifts: 4)
+        run(app)
         XCTAssertEqual(label(app, "gearboxKept"), "На машине коробка не хуже: она осталась.")
         XCTAssertFalse(app.staticTexts["gearboxHalf"].exists)
         keep(XCUIScreen.main.screenshot(), "ru-gearbox-5-kept")
@@ -131,7 +121,7 @@ final class GearboxRunUITests: XCTestCase {
         XCTAssertEqual(label(app, "gearboxHits"), "0 / 5")
         XCTAssertEqual(label(app, "gearboxTick4"), "8,000")
         keep(XCUIScreen.main.screenshot(), "en-gearbox-0-start")
-        run(app, shifts: 5)
+        run(app)
         XCTAssertEqual(label(app, "gearboxOutcome"), "A good run-in: the gearbox at 30 % of its potential.")
         XCTAssertEqual(label(app, "gearboxAwd"), "All-wheel drive: the gearbox barely changes the time")
         XCTAssertEqual(label(app, "gearboxHalfLabel"), "Half mile")

@@ -170,7 +170,6 @@ struct GarageView: View {
     private static let dialogW: CGFloat = 520
     private static let dialogH: CGFloat = 450
     private static let dialogTop = dialogY + dialogH
-    private static let soonNs: UInt64 = 1_200_000_000
     private static let deltaNs: UInt64 = 2_000_000_000
 
     let data: GameData
@@ -185,8 +184,6 @@ struct GarageView: View {
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
-    @State private var soon = 0
-    @State private var soonShown = false
     @State private var spent = 0
     @State private var spentText = ""
 
@@ -231,16 +228,13 @@ struct GarageView: View {
 
     private func enter(_ part: PartDef, master: Bool = true) {
         entry = nil
-        if part.slot == "ecu" {
-            if !(master ? tune(part) : flash(part)) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
-        } else if part.slot == "suspension" {
-            if !rig(part) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
-        } else if part.slot == "gearbox" {
-            if !gearbox(part) { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
-        } else {
-            soonShown = true
-            soon += 1
+        let opened: Bool
+        switch part.slot {
+        case "ecu": opened = master ? tune(part) : flash(part)
+        case "suspension": opened = rig(part)
+        default: opened = gearbox(part)
         }
+        if !opened { offer = BuyOffer(texts: texts, wallet: wallet, carId: car.id, part: part, hint: true) }
     }
 
     private func arrow(_ glyph: String, x: CGFloat, id: String, k: CGFloat, step: Int) -> some View {
@@ -494,13 +488,6 @@ struct GarageView: View {
             Plate(label: dynoLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "dyno", label: dynoLabel) { if wallet.economy.owns(car.id) { dyno() } }
                 .at(830, 200, 250, 90, k: k)
-            if soonShown {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16 * k).fill(Theme.shade2.color)
-                    text(texts.get("grand_gear_common_soon"), FontName.bold, FontSize.ui, Theme.accent2, k: k)
-                }
-                .at(Board.w / 2 - 110, 340, 220, 64, k: k)
-            }
         }
         .frame(width: Board.w * k, height: Board.h * k)
     }
@@ -529,11 +516,6 @@ struct GarageView: View {
             }
         }
         .background(Theme.bg.color.ignoresSafeArea())
-        .task(id: soon) {
-            guard soonShown else { return }
-            try? await Task.sleep(nanoseconds: GarageView.soonNs)
-            if !Task.isCancelled { soonShown = false }
-        }
         .task(id: spent) {
             guard !spentText.isEmpty else { return }
             try? await Task.sleep(nanoseconds: GarageView.deltaNs)

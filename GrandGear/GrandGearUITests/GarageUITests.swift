@@ -149,7 +149,10 @@ final class GarageUITests: XCTestCase {
         XCTAssertEqual(label(app, "enterStock"), "1 > 0")
         keep(XCUIScreen.main.screenshot(), "en-garage-4-enter")
         app.buttons["enterConfirm"].tap()
-        XCTAssertEqual(label(app, "stock1"), "In stock: 1")
+        XCTAssertTrue(app.staticTexts["gearboxTitle"].waitForExistence(timeout: 5))
+        app.buttons["gearboxBack"].tap()
+        app.buttons["gearboxGo"].tap()
+        XCTAssertEqual(label(app, "stock1"), "In stock: 0")
         XCTAssertEqual(label(app, "balance"), "0")
     }
 }

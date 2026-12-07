@@ -121,7 +121,7 @@ final class GearboxRunGame: ObservableObject {
                 flashT = GearboxRunGame.flashS
                 greyNote = run.attemptsLeft < left
             }
-            if press || script.isEmpty { pressPending = false }
+            if script.isEmpty { pressPending = false }
             acc -= Sim.dt
         }
         if run.finished { build() }

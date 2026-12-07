@@ -165,7 +165,7 @@ struct GearboxRunView: View {
             boardText(texts.get("grand_gear_rig_row_mile"), left, r.minY + 224, 250, .leading, Theme.muted, id: "gearboxMileLabel", k: k)
             boardText(rows.mile, left + 250, r.minY + 224, w - 250, .trailing, Theme.text, id: "gearboxMile", k: k)
             if game.awd {
-                boardText(texts.get("grand_gear_gearbox_result_awd"), left, r.minY + 100, w, .leading, Theme.muted, id: "gearboxAwd", k: k)
+                boardText(texts.get("grand_gear_gearbox_result_awd"), left, r.minY + 140, w, .leading, Theme.muted, id: "gearboxAwd", k: k)
             }
             boardKey(texts.get("grand_gear_tune_fail_button"), 440, 150, 400, 60, primary: true, id: "gearboxExit", k: k, action: leave)
         } else {
