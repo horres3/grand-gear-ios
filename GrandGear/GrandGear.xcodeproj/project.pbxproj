@@ -61,6 +61,12 @@
 			path = GrandGearUITests;
 			sourceTree = "<group>";
 		};
+		A40000000000000000000005 /* DesignPalette */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = DesignPalette;
+			path = "../shared/grand-gear-design/generated/ios";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,6 +103,7 @@
 				A40000000000000000000002 /* GrandGearSimTests */,
 				A40000000000000000000003 /* GrandGearTests */,
 				A40000000000000000000004 /* GrandGearUITests */,
+				A40000000000000000000005 /* DesignPalette */,
 				A20000000000000000000003 /* assets */,
 				A20000000000000000000006 /* races.json */,
 				A20000000000000000000004 /* Base.xcconfig */,
@@ -132,6 +139,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A40000000000000000000001 /* GrandGear */,
+				A40000000000000000000005 /* DesignPalette */,
 			);
 			name = GrandGear;
 			packageProductDependencies = (

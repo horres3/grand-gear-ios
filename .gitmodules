@@ -1,3 +1,6 @@
 [submodule "shared/grand-gear"]
 	path = shared/grand-gear
 	url = https://github.com/horres3/grand-gear
+[submodule "shared/grand-gear-design"]
+	path = shared/grand-gear-design
+	url = https://github.com/horres3/grand-gear-design
