@@ -3,6 +3,45 @@ import GrandGearSim
 import SwiftUI
 import UIKit
 
+struct Duel {
+    let race: Int
+    let opponent: CarConfig
+    let opponentTime: Double
+    let art: CarArt
+    let name: String
+    let manualOnly: Bool
+}
+
+struct DuelResult {
+    let outcome: CampaignOutcome
+    let title: String
+    let opponentLine: String
+    let gapLine: String
+    let bonus: String
+    let prize: String
+    let cooled: Bool
+
+    var won: Bool { outcome.win != nil }
+
+    init(texts: Texts, duel: Duel, time: Double, outcome: CampaignOutcome, carName: (String) -> String, cooled: Bool) {
+        self.outcome = outcome
+        self.cooled = cooled
+        let win = outcome.win
+        title = texts.get(win == nil ? "grand_gear_campaign_result_lost" : "grand_gear_campaign_result_won")
+        opponentLine = texts.format("grand_gear_campaign_result_opponent", duel.name, CampaignTexts.time(texts, duel.opponentTime))
+        let margin = duel.opponentTime - time
+        if margin > 0 {
+            gapLine = texts.format("grand_gear_campaign_result_faster", texts.number(margin))
+        } else if margin < 0 {
+            gapLine = texts.format("grand_gear_campaign_result_slower", texts.number(-margin))
+        } else {
+            gapLine = texts.get("grand_gear_campaign_result_tie")
+        }
+        bonus = win.map { $0.bonus > 0 ? texts.format("grand_gear_campaign_result_bonus", texts.integer($0.bonus)) : "" } ?? ""
+        prize = win.map { RaceRewards.prizeLine(texts, carName: $0.prizeCar.map(carName), box: $0.box) } ?? ""
+    }
+}
+
 final class RaceGame: ObservableObject {
     private static let keysGraceS = 0.35
     private static let cockpitKey = "cockpitView"
@@ -10,6 +49,7 @@ final class RaceGame: ObservableObject {
     let data: GameData
     let wallet: Wallet
     let distanceM: Double
+    let duel: Duel?
     let scene: RaceScene
     private let openedAt = Date()
     private(set) var sound: EngineSound?
@@ -17,7 +57,7 @@ final class RaceGame: ObservableObject {
     var pendingShift = 0
 
     @Published var gasHeld = false
-    @Published var autoShift = true
+    @Published var autoShift: Bool
     @Published var cockpitView: Bool {
         didSet {
             UserDefaults.standard.set(cockpitView, forKey: RaceGame.cockpitKey)
@@ -32,16 +72,23 @@ final class RaceGame: ObservableObject {
     @Published private(set) var frames = ""
     @Published private(set) var problem: String?
     @Published private(set) var paused = false
+    @Published private(set) var duelResult: DuelResult?
+    @Published var asking = false
+    private(set) var startMs: Int64 = 0
 
-    init(data: GameData, wallet: Wallet, distanceM: Double) throws {
+    init(data: GameData, wallet: Wallet, distanceM: Double, duel: Duel? = nil) throws {
         self.data = data
         self.wallet = wallet
         self.distanceM = distanceM
+        self.duel = duel
+        autoShift = !(duel?.manualOnly ?? false)
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
         let cabin = UserDefaults.standard.bool(forKey: RaceGame.cockpitKey)
         cockpitView = cabin
-        scene = try RaceScene(data: data, distanceM: distanceM, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale)
+        scene = try RaceScene(
+            data: data, distanceM: distanceM, duel: duel, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale
+        )
         do {
             sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
         } catch {
@@ -82,14 +129,64 @@ final class RaceGame: ObservableObject {
     var showsFrames: Bool { UserDefaults.standard.bool(forKey: "frameStats") }
 
     func markStarted() {
+        startMs = wallet.now
         started = true
+    }
+
+    var rewardLimitKey: String {
+        if !crossedLine { return "grand_gear_race_result_no_reward" }
+        guard let duelResult else { return "grand_gear_race_result_limit" }
+        if RaceRewards.unpaid(duelResult.outcome) { return "grand_gear_heat_unpaid_result" }
+        return RaceRewards.earned(duelResult.outcome) ? "grand_gear_race_result_limit" : "grand_gear_race_result_no_reward"
+    }
+
+    func coolLeftMs() -> Int64 {
+        guard let duel else { return 0 }
+        return (try? wallet.campaign.unpaidLeftMs(duel.race, carId: data.car.id, nowMs: wallet.now)) ?? 0
+    }
+
+    func hotLeftMs() -> Int64 { wallet.campaign.heat.hotLeftMs(data.car.id, wallet.now) }
+
+    func again() {
+        if let duel, (try? wallet.campaign.needsWarning(duel.race, carId: data.car.id, nowMs: wallet.now)) == true {
+            asking = true
+        } else {
+            retry()
+        }
+    }
+
+    func acceptHeat() {
+        wallet.acceptHot(data.car.id)
+        asking = false
+        retry()
+    }
+
+    var mapFocus: Int? {
+        duelResult?.won == true ? nil : duel?.race
     }
 
     func finish(_ result: RaceResult, frames: String) {
         gasHeld = false
         self.frames = showsFrames ? frames : ""
         crossedLine = result.timeFinish != nil
-        if crossedLine {
+        duelResult = nil
+        if let duel, let time = result.timeFinish {
+            do {
+                let pay = try wallet.finishDuel(duel.race, playerTime: time, opponentTime: duel.opponentTime, carId: data.car.id, startMs: startMs)
+                reward = pay.reward
+                boxLine = pay.box.map { RewardTexts(texts: data.texts, config: data.economy).raceBox($0) } ?? ""
+                let cars = data.cars
+                duelResult = DuelResult(
+                    texts: data.texts, duel: duel, time: time, outcome: pay.outcome,
+                    carName: { id in cars.first { $0.config.id == id }?.config.name ?? id },
+                    cooled: pay.outcome.win != nil && wallet.campaign.heat.coolingLeftMs(data.car.id, wallet.now) > 0
+                )
+            } catch {
+                reward = 0
+                boxLine = ""
+                problem = "\(error)"
+            }
+        } else if crossedLine {
             let pay = wallet.finishRace()
             reward = pay.reward
             boxLine = RewardTexts(texts: data.texts, config: data.economy).raceBox(pay.box)
@@ -107,6 +204,8 @@ final class RaceGame: ObservableObject {
             pendingShift = 0
             started = false
             result = nil
+            duelResult = nil
+            asking = false
         } catch {
             problem = "\(error)"
         }
