@@ -2,6 +2,7 @@ import XCTest
 
 final class BreakdownUITests: XCTestCase {
     private static let halfHoldS = 22.4 + 4
+    private static let mileHoldS = 36.0 + 4
 
     override func setUp() {
         continueAfterFailure = false
@@ -11,20 +12,25 @@ final class BreakdownUITests: XCTestCase {
         app.descendants(matching: .any)[id]
     }
 
-    private func race(_ app: XCUIApplication) {
+    private func race(_ app: XCUIApplication, holdS: Double = BreakdownUITests.halfHoldS, cabin: Bool? = nil) {
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
-        gas.press(forDuration: BreakdownUITests.halfHoldS)
+        if let cabin, app.buttons["view"].isSelected != cabin { app.buttons["view"].tap() }
+        gas.press(forDuration: holdS)
         XCTAssertTrue(app.staticTexts["resultTime"].waitForExistence(timeout: 5))
         XCTAssertTrue(any(app, "breakdownMain").waitForExistence(timeout: 10))
     }
 
-    private func breakdown(language: String, locale: String, verdict: String, reserve: String, sameRow: String) {
+    private func breakdown(language: String, locale: String, verdict: String, reserve: String, sameRow: String, cabin: Bool) {
         let app = launch(language: language, locale: locale)
         app.buttons["start"].tap()
-        race(app)
+        race(app, cabin: cabin)
         XCTAssertTrue(any(app, "breakdownMain").label.contains(reserve), any(app, "breakdownMain").label)
         keep(XCUIScreen.main.screenshot(), "\(language)-1-strip")
+        app.buttons["breakdownOpen"].tap()
+        keep(XCUIScreen.main.screenshot(), "\(language)-1a-open")
+        app.buttons["breakdownBack"].tap()
+        XCTAssertTrue(app.buttons["retry"].waitForExistence(timeout: 5))
         app.buttons["breakdownOpen"].tap()
         XCTAssertTrue(app.buttons["breakdownBack"].waitForExistence(timeout: 5))
         XCTAssertEqual(any(app, "breakdownVerdict").label, verdict)
@@ -38,7 +44,7 @@ final class BreakdownUITests: XCTestCase {
         app.buttons["breakdownBack"].tap()
         XCTAssertTrue(app.buttons["retry"].waitForExistence(timeout: 5))
         app.buttons["retry"].tap()
-        race(app)
+        race(app, cabin: false)
         app.buttons["breakdownOpen"].tap()
         app.buttons["breakdownCompare"].tap()
         XCTAssertTrue(app.buttons["breakdownCompare"].isSelected)
@@ -52,14 +58,24 @@ final class BreakdownUITests: XCTestCase {
         app.buttons["breakdownOpen"].tap()
         app.buttons["breakdownCompare"].tap()
         XCTAssertEqual(any(app, "breakdownDiff3").label, sameRow)
+        app.buttons["breakdownBack"].tap()
+        app.buttons["toMenu"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["distanceMile"].tap()
+        app.buttons["start"].tap()
+        race(app, holdS: BreakdownUITests.mileHoldS)
+        app.buttons["breakdownOpen"].tap()
+        app.buttons["breakdownCompare"].tap()
+        XCTAssertTrue(any(app, "breakdownCompareNote").waitForExistence(timeout: 2))
+        keep(XCUIScreen.main.screenshot(), "\(language)-4-mile-no-compare")
     }
 
     func testRussianFreeRunShowsTheBreakdownAndComparesWithTheLastRun() {
-        breakdown(language: "ru", locale: "ru_RU", verdict: "НАСТРОЙКА", reserve: "Запас", sameRow: "так же")
+        breakdown(language: "ru", locale: "ru_RU", verdict: "НАСТРОЙКА", reserve: "Запас", sameRow: "так же", cabin: false)
     }
 
     func testEnglishFreeRunShowsTheBreakdownAndComparesWithTheLastRun() {
-        breakdown(language: "en", locale: "en_US", verdict: "TUNE", reserve: "Reserve", sameRow: "same")
+        breakdown(language: "en", locale: "en_US", verdict: "TUNE", reserve: "Reserve", sameRow: "same", cabin: true)
     }
 
     func testRussianYardDefeatOnTheAutomaticBlamesTheDriving() {
