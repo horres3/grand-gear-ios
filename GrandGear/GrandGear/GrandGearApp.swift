@@ -361,13 +361,20 @@ struct RootView: View {
         let shop = wallet.workshop
         let now = wallet.now
         guard order.kind != .swap, shop.phase(order.number, nowMs: now) == .ready, shop.retryLeftMs(order.number, nowMs: now) == 0,
-            data.works.works.contains(where: { $0.id == order.workId })
+            let i = data.cars.firstIndex(where: { $0.config.id == order.carId }), data.works.works.contains(where: { $0.id == order.workId })
         else { return false }
-        let was = shop.fitted(order.carId)[order.workId] ?? 0
+        let carId = order.carId
+        let was = shop.fitted(carId)[order.workId] ?? 0
         do {
+            var builds: [WorkGrade: (engine: CarConfig?, ecu: EcuMaps)] = [:]
+            for grade in WorkGrade.allCases {
+                let setup = try EngineOrders.withWork(data.works, try shop.setup(carId), order.workId, try data.works.refined(was, grade))
+                let ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
+                builds[grade] = (setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup), ecu)
+            }
             let game = try BalanceGame(
                 cfg: data.balance, order: order, seed: RootView.balanceSeed, hits: RootView.balanceHits, stock: { [wallet] in wallet.economy.consumables(.extraTry) },
-                spend: { [wallet] in wallet.useExtraTry() }, install: { installWork(order, was, $0) }
+                spend: { [wallet] in wallet.useExtraTry() }, install: { installWork(order, $0, $0.grade.flatMap { builds[$0] }) }
             )
             place = .engineBalance(game, fromShop: fromShop, was: was)
             return true
@@ -377,24 +384,11 @@ struct RootView: View {
         }
     }
 
-    private func installWork(_ order: WorkOrder, _ was: Double, _ outcome: FitOutcome) -> InstallResult {
-        guard let grade = outcome.grade, let i = data.cars.firstIndex(where: { $0.config.id == order.carId }) else { return wallet.installWork(order.number, outcome) }
-        let carId = order.carId
-        let engine: CarConfig?
-        let ecu: EcuMaps
-        do {
-            let quality = try data.works.refined(was, grade)
-            let setup = try EngineOrders.withWork(data.works, try wallet.workshop.setup(carId), order.workId, quality)
-            ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
-            engine = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
-        } catch {
-            NSLog("Engine: the part is not fitted: %@", "\(error)")
-            return .unknownOrder
-        }
+    private func installWork(_ order: WorkOrder, _ outcome: FitOutcome, _ built: (engine: CarConfig?, ecu: EcuMaps)?) -> InstallResult {
         let result = wallet.installWork(order.number, outcome)
-        guard case .fitted = result else { return result }
-        data.engines[carId] = engine
-        data.flashed[carId] = ecu
+        guard case .fitted = result, let built else { return result }
+        data.engines[order.carId] = built.engine
+        data.flashed[order.carId] = built.ecu
         wallet.carsChanged(data.carSaves())
         return result
     }

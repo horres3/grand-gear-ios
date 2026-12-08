@@ -80,10 +80,10 @@ final class BalanceGame: ObservableObject {
     let blueArc: DialArc
     let purpleArcs: [DialArc]
     let blueMarks: [Double]
-    private let seed: Int64
     private let install: (FitOutcome) -> InstallResult
     private var script: [FlashZone]
     private(set) var run: BalanceRun
+    private let spare: BalanceRun
     private(set) var started = false
     private(set) var waiting = true
     private(set) var leaving = false
@@ -106,11 +106,11 @@ final class BalanceGame: ObservableObject {
     ) throws {
         self.cfg = cfg
         self.order = order
-        self.seed = seed
         self.install = install
         script = hits
         let run = try BalanceRun(cfg, seed: seed, tier: order.tier)
         self.run = run
+        spare = try BalanceRun(cfg, seed: seed, tier: order.tier, extraAttempts: 1)
         extraTry = BalanceTry(allowed: true, stock: stock, spend: spend)
         redArc = BalanceDial.red(cfg)
         blueArc = BalanceDial.blue(run)
@@ -171,7 +171,7 @@ final class BalanceGame: ObservableObject {
     }
 
     private func begin() {
-        if extraTry.start() > 0, let spare = try? BalanceRun(cfg, seed: seed, tier: order.tier, extraAttempts: extraTry.extraAttempts) { run = spare }
+        if extraTry.start() > 0 { run = spare }
         waiting = false
         started = true
     }
