@@ -571,6 +571,10 @@ final class EngineUITests: XCTestCase {
         XCTAssertTrue(hint.waitForExistence(timeout: 5))
         XCTAssertEqual(hint.label, t["go"])
         keep(XCUIScreen.main.screenshot(), "\(prefix)-ray-2-go")
+        app.buttons["garageNext"].tap()
+        XCTAssertFalse(hint.waitForExistence(timeout: 1))
+        app.buttons["garagePrev"].tap()
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
         app.buttons["engine"].tap()
         ray(app, t["order"], "\(prefix)-ray-3-order")
         noRay(app)
@@ -592,11 +596,15 @@ final class EngineUITests: XCTestCase {
         pressUntil(app) { app.staticTexts["practiceText"].exists }
         text(app, "practiceText", t["practiceBlue"] ?? "")
         keep(XCUIScreen.main.screenshot(), "\(prefix)-ray-6-practiced")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        text(app, "practiceText", t["practiceBlue"] ?? "")
+        XCTAssertFalse(app.buttons["balanceResume"].exists)
         app.buttons["practiceGo"].tap()
         text(app, "balanceTitle", t["title"] ?? "")
         XCTAssertFalse(app.buttons["skipLesson"].exists)
         app.buttons["balancePress"].tap()
-        pressUntil(app) { app.staticTexts["balanceOutcome"].exists }
+        pressUntil(app) { app.staticTexts["balanceAssembling"].exists || app.staticTexts["balanceOutcome"].exists }
         ray(app, t["fitted"], "\(prefix)-ray-7-fitted")
         app.buttons["balanceDone"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
@@ -638,6 +646,67 @@ final class EngineUITests: XCTestCase {
         ray(app, t["red"], "\(prefix)-ray-9-red")
         noRay(app)
         app.buttons["balanceDone"].tap()
+    }
+
+    private func rayPractice(_ w: Words, _ t: [String: String]) {
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
+            + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
+        let marks = ["engine_scene", "engine_order_line", "engine_strip_line", "engine_fit_line", "engine_red_line"].map { "\"\($0)\"" }.joined(separator: ",")
+        let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).dropLast() + ",\"onboarding\":{\"step\":\"done\",\"marks\":[\(marks)]}}"
+        let app = launch(language: w.language, locale: w.locale, save: String(state))
+        let toBalance = {
+            app.buttons["engineSpot1"].tap()
+            app.buttons["engineAction0"].tap()
+            XCTAssertTrue(app.buttons["stripAuto"].waitForExistence(timeout: 5))
+            app.buttons["stripAuto"].tap()
+            let step = app.staticTexts["stripStep"]
+            XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+            app.buttons["stripToGame"].tap()
+        }
+        app.buttons["garage"].tap()
+        openEngine(app)
+        toBalance()
+        text(app, "balanceTitle", t["practiceTitle"] ?? "")
+        app.buttons["balanceBack"].tap()
+        XCTAssertFalse(app.staticTexts["balanceLeaveTitle"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        toBalance()
+        text(app, "balanceTitle", t["practiceTitle"] ?? "")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertFalse(app.buttons["balanceResume"].waitForExistence(timeout: 1))
+        app.buttons["balancePress"].tap()
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.buttons["balanceResume"].waitForExistence(timeout: 5))
+        app.buttons["balanceResume"].tap()
+        XCTAssertTrue(app.buttons["skipLesson"].waitForExistence(timeout: 5))
+        app.buttons["skipLesson"].tap()
+        text(app, "balanceTitle", t["title"] ?? "")
+        XCTAssertFalse(app.buttons["skipLesson"].exists)
+        app.buttons["balanceBack"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        openEngine(again)
+        again.buttons["engineSpot1"].tap()
+        again.buttons["engineAction0"].tap()
+        XCTAssertTrue(again.buttons["stripAuto"].waitForExistence(timeout: 5))
+        again.buttons["stripAuto"].tap()
+        let step = again.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        again.buttons["stripToGame"].tap()
+        text(again, "balanceTitle", t["title"] ?? "")
+    }
+
+    func testRussianThePracticeShotRepeatsAfterBackPausesAndIsSkippedOnce() {
+        rayPractice(.russian, EngineUITests.rayRu)
+    }
+
+    func testEnglishThePracticeShotRepeatsAfterBackPausesAndIsSkippedOnce() {
+        rayPractice(.english, EngineUITests.rayEn)
     }
 
     func testRussianRayLeadsTheWayIntoTheEngineWithAPracticeShotBeforeTheFirstBalance() {
