@@ -193,6 +193,10 @@ final class DynoScreenTests: XCTestCase {
         XCTAssertEqual(stock.peakTorque, Dyno.peakTorque(kaze).value)
         XCTAssertEqual(stock.peakPower, Dyno.peakPower(kaze).value)
         let scales = DynoScales(built)
+        var unflashed = built
+        unflashed.ecu = .neutral
+        XCTAssertFalse(scales.factory.isEmpty)
+        XCTAssertEqual(scales.factory.first?.torque, Dyno.torqueNm(unflashed, rpm: built.engine.idleRpm))
         XCTAssertEqual(scales.axisRpm, built.engine.redlineRpm)
         XCTAssertEqual(scales.redlineFrom, kaze.engine.redlineRpm)
         XCTAssertEqual(DynoWords(texts: data.texts).redline(built.engine.redlineRpm, moved: stock.redlineMove), "отсечка 7420 (+220)")
