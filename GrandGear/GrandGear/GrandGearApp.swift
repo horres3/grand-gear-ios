@@ -335,23 +335,27 @@ struct RootView: View {
     }
 
     private func swapWork(_ number: Int) -> InstallResult {
-        let carId = wallet.workshop.orderList.first { $0.number == number }?.carId
-        let result = wallet.swapWork(number)
-        if case .fitted = result, let carId { rebuildEngine(carId) }
-        return result
-    }
-
-    private func rebuildEngine(_ carId: String) {
-        guard let i = data.cars.firstIndex(where: { $0.config.id == carId }) else { return }
+        let shop = wallet.workshop
+        guard let order = shop.orderList.first(where: { $0.number == number }), let quality = shop.shelf(order.carId)[order.workId],
+            let i = data.cars.firstIndex(where: { $0.config.id == order.carId })
+        else { return wallet.swapWork(number) }
+        let carId = order.carId
+        let engine: CarConfig?
+        let ecu: EcuMaps
         do {
-            let setup = try wallet.workshop.setup(carId)
-            let built = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0)
-            data.engines[carId] = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
-            data.flashed[carId] = built.ecu
-            wallet.carsChanged(data.carSaves())
+            let setup = try EngineOrders.withWork(data.works, try shop.setup(carId), order.workId, quality)
+            ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
+            engine = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
         } catch {
-            failure = "\(error)"
+            NSLog("Engine: the swap is not made: %@", "\(error)")
+            return .unknownOrder
         }
+        let result = wallet.swapWork(number)
+        guard case .fitted = result else { return result }
+        data.engines[carId] = engine
+        data.flashed[carId] = ecu
+        wallet.carsChanged(data.carSaves())
+        return result
     }
 
     var body: some View {
