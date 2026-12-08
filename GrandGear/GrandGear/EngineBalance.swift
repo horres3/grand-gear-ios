@@ -75,6 +75,7 @@ final class BalanceGame: ObservableObject {
 
     let cfg: BalanceConfig
     let order: WorkOrder
+    let practice: Bool
     let extraTry: BalanceTry
     let redArc: DialArc
     let blueArc: DialArc
@@ -95,23 +96,25 @@ final class BalanceGame: ObservableObject {
     private(set) var greyNote = false
     private(set) var clock = 0.0
     private(set) var result: InstallResult?
+    private(set) var practiced = false
     @Published private(set) var paused = false
     private var pressPending = false
     private var acc = 0.0
     private var last: Date?
 
     init(
-        cfg: BalanceConfig, order: WorkOrder, seed: Int64, hits: [FlashZone] = [], stock: @escaping () -> Int, spend: @escaping () -> Bool,
+        cfg: BalanceConfig, order: WorkOrder, seed: Int64, hits: [FlashZone] = [], practice: Bool = false, stock: @escaping () -> Int, spend: @escaping () -> Bool,
         install: @escaping (FitOutcome) -> InstallResult
     ) throws {
         self.cfg = cfg
         self.order = order
+        self.practice = practice
         self.install = install
         script = hits
         let run = try BalanceRun(cfg, seed: seed, tier: order.tier)
         self.run = run
         spare = try BalanceRun(cfg, seed: seed, tier: order.tier, extraAttempts: 1)
-        extraTry = BalanceTry(allowed: true, stock: stock, spend: spend)
+        extraTry = BalanceTry(allowed: !practice, stock: stock, spend: spend)
         redArc = BalanceDial.red(cfg)
         blueArc = BalanceDial.blue(run)
         purpleArcs = (0..<cfg.weights).map { BalanceDial.purple(run, $0) }
@@ -124,7 +127,12 @@ final class BalanceGame: ObservableObject {
 
     var stopped: Bool { waiting && started && !leaving && !concluded }
 
-    var covered: Bool { leaving || concluded || stopped }
+    var covered: Bool { leaving || concluded || stopped || practiced }
+
+    var point: CoachPoint? {
+        guard practice, !started, !covered else { return nil }
+        return CoachPoint(target: "balancePress", key: "grand_gear_coach_balance_practice", part: 0, mode: .hint, skip: false, left: true)
+    }
 
     var spotDeg: Double { BalanceDial.angle(started ? run.offset : run.start(weightNow)) }
 
@@ -134,7 +142,14 @@ final class BalanceGame: ObservableObject {
         objectWillChange.send()
         if concluded || leaving { return }
         if waiting {
-            if started { waiting = false } else { begin() }
+            if started {
+                waiting = false
+            } else if practice {
+                waiting = false
+                started = true
+            } else {
+                begin()
+            }
             return
         }
         if lockT <= 0 { pressPending = true }
@@ -152,7 +167,7 @@ final class BalanceGame: ObservableObject {
     }
 
     func back() -> Bool {
-        guard started, !concluded else { return false }
+        guard !practice, started, !concluded else { return false }
         objectWillChange.send()
         leaving = true
         waiting = true
@@ -180,7 +195,7 @@ final class BalanceGame: ObservableObject {
         paused = !active
         last = nil
         guard !active else { return }
-        if started && !concluded { waiting = true }
+        if started && !concluded && !practiced { waiting = true }
         pressPending = false
     }
 
@@ -200,7 +215,7 @@ final class BalanceGame: ObservableObject {
             if assembly > 0 { assembly = Swift.max(0, assembly - dt) }
             return
         }
-        if waiting || leaving { return }
+        if waiting || leaving || practiced { return }
         acc += dt
         while acc >= Sim.dt && !run.finished {
             let press = pressPending && (script.first.map { $0 == run.zone } ?? true)
@@ -209,8 +224,12 @@ final class BalanceGame: ObservableObject {
             run.step(press: press)
             if press { pressed() }
             acc -= Sim.dt
+            if practice && press {
+                practiced = true
+                return
+            }
         }
-        if let outcome = run.outcome { conclude(outcome) }
+        if !practice, let outcome = run.outcome { conclude(outcome) }
     }
 
     private func pressed() {

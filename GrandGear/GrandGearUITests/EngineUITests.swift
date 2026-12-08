@@ -522,6 +522,140 @@ final class EngineUITests: XCTestCase {
         balance(.english, "en")
     }
 
+    private static let rayRu = [
+        "iron": "Хозяина ты взял настройкой. Дальше её мало: пора лезть в сам мотор.",
+        "parts": "Маховик, поршни, коленвал. Деталь готовят в цехе, ставишь ты сам.", "go": "Жми МОТОР.",
+        "order": "Заказ в цехе, машина свободна. Каждый заезд снимает с работы 2 мин.",
+        "strip": "Сначала разбираем. Снимай по порядку: жми то, что подсвечено.",
+        "practice": "Это пристрелка: деталь цела. Жми, когда тяжёлое место под меткой. Красная зона напротив.", "practiceTitle": "ПРИСТРЕЛКА",
+        "practiceBlue": "Синее: по-настоящему это была бы прибавка.", "title": "БАЛАНСИРОВКА",
+        "fitted": "Стоит. Качество зависит от рук: доводка поднимет его ещё.",
+        "short": "Короткий комплект без прошивки только отнимает. Сначала ЭБУ, потом он.",
+        "red": "В красную. Деталь цела: подожди и попробуй снова.",
+    ]
+
+    private static let rayEn = [
+        "iron": "You beat the City Boss on tuning. From here it isn't enough: time to open up the engine.",
+        "parts": "Flywheel, pistons, crankshaft. The shop preps the part, you fit it yourself.", "go": "Tap ENGINE.",
+        "order": "The order is in the shop, the car is free. Every race takes 2 min off the job.",
+        "strip": "First we strip it down. Take the parts off in order: tap what is lit.",
+        "practice": "This is a practice shot: the part is safe. Tap when the heavy spot is under the mark. The red zone is opposite.", "practiceTitle": "PRACTICE SHOT",
+        "practiceBlue": "Blue: for real, that would be a gain.", "title": "BALANCING",
+        "fitted": "It's in. Quality is down to your hands: a refit will raise it further.",
+        "short": "A short kit without a flash only costs you power. ECU first, then this.",
+        "red": "Into the red. The part is fine: wait and try again.",
+    ]
+
+    private func ray(_ app: XCUIApplication, _ line: String?, _ shot: String) {
+        let text = app.descendants(matching: .any)["coachText"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5), shot)
+        XCTAssertEqual(text.label, line, shot)
+        Thread.sleep(forTimeInterval: 0.4)
+        keep(XCUIScreen.main.screenshot(), shot)
+        app.buttons["coachNext"].tap()
+    }
+
+    private func noRay(_ app: XCUIApplication) {
+        XCTAssertFalse(app.descendants(matching: .any)["coachText"].waitForExistence(timeout: 1))
+    }
+
+    private func rayScenes(_ w: Words, _ prefix: String, _ t: [String: String]) {
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
+            + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
+        let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).dropLast() + ",\"onboarding\":{\"step\":\"done\",\"marks\":[]}}"
+        let app = launch(language: w.language, locale: w.locale, save: String(state), balanceHits: "BPPP")
+        app.buttons["garage"].tap()
+        ray(app, t["iron"], "\(prefix)-ray-0-iron")
+        ray(app, t["parts"], "\(prefix)-ray-1-parts")
+        let hint = app.descendants(matching: .any)["coachHint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertEqual(hint.label, t["go"])
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-ray-2-go")
+        app.buttons["engine"].tap()
+        ray(app, t["order"], "\(prefix)-ray-3-order")
+        noRay(app)
+        app.buttons["engineSpot1"].tap()
+        app.buttons["engineAction0"].tap()
+        ray(app, t["strip"], "\(prefix)-ray-4-strip")
+        app.buttons["stripAuto"].tap()
+        let step = app.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        app.buttons["stripToGame"].tap()
+
+        text(app, "balanceTitle", t["practiceTitle"] ?? "")
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertEqual(hint.label, t["practice"])
+        XCTAssertTrue(app.buttons["skipLesson"].exists)
+        XCTAssertFalse(app.buttons["balanceTry"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-ray-5-practice")
+        app.buttons["balancePress"].tap()
+        pressUntil(app) { app.staticTexts["practiceText"].exists }
+        text(app, "practiceText", t["practiceBlue"] ?? "")
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-ray-6-practiced")
+        app.buttons["practiceGo"].tap()
+        text(app, "balanceTitle", t["title"] ?? "")
+        XCTAssertFalse(app.buttons["skipLesson"].exists)
+        app.buttons["balancePress"].tap()
+        pressUntil(app) { app.staticTexts["balanceOutcome"].exists }
+        ray(app, t["fitted"], "\(prefix)-ray-7-fitted")
+        app.buttons["balanceDone"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        noRay(app)
+        app.buttons["engineSpot1"].tap()
+        app.buttons["engineAction0"].tap()
+        ray(app, t["short"], "\(prefix)-ray-8-short")
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        noRay(again)
+        XCTAssertFalse(again.descendants(matching: .any)["coachHint"].exists)
+    }
+
+    private func rayRed(_ w: Words, _ prefix: String, _ t: [String: String]) {
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
+            + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
+        let marks = ["engine_scene", "engine_order_line", "engine_strip_line", "engine_lesson", "engine_fit_line"].map { "\"\($0)\"" }.joined(separator: ",")
+        let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).dropLast() + ",\"onboarding\":{\"step\":\"done\",\"marks\":[\(marks)]}}"
+        let app = launch(language: w.language, locale: w.locale, save: String(state))
+        app.buttons["garage"].tap()
+        noRay(app)
+        openEngine(app)
+        noRay(app)
+        app.buttons["engineSpot1"].tap()
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripAuto"].waitForExistence(timeout: 5))
+        noRay(app)
+        app.buttons["stripAuto"].tap()
+        let step = app.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        app.buttons["stripToGame"].tap()
+        text(app, "balanceTitle", t["title"] ?? "")
+        app.buttons["balancePress"].tap()
+        app.buttons["balanceBack"].tap()
+        app.buttons["balanceGo"].tap()
+        text(app, "balanceOutcome", w.redFit)
+        ray(app, t["red"], "\(prefix)-ray-9-red")
+        noRay(app)
+        app.buttons["balanceDone"].tap()
+    }
+
+    func testRussianRayLeadsTheWayIntoTheEngineWithAPracticeShotBeforeTheFirstBalance() {
+        rayScenes(.russian, "ru", EngineUITests.rayRu)
+    }
+
+    func testEnglishRayLeadsTheWayIntoTheEngineWithAPracticeShotBeforeTheFirstBalance() {
+        rayScenes(.english, "en", EngineUITests.rayEn)
+    }
+
+    func testRussianRaySpeaksOnceAfterARedBalance() {
+        rayRed(.russian, "ru", EngineUITests.rayRu)
+    }
+
+    func testEnglishRaySpeaksOnceAfterARedBalance() {
+        rayRed(.english, "en", EngineUITests.rayEn)
+    }
+
     func testRussianAPartIsFittedThroughAStripByHandThenByItselfAndTheStripIsRemembered() {
         stripByHand(.russian, "ru")
     }

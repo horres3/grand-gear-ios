@@ -428,6 +428,8 @@ struct RayOnce: ViewModifier {
     @ObservedObject var wallet: Wallet
     let texts: Texts
     let active: Bool
+    let arg: String
+    let done: () -> Void
     @State private var show: CoachShow?
 
     func body(content: Content) -> some View {
@@ -437,17 +439,19 @@ struct RayOnce: ViewModifier {
                     CoachLayer(show: show, texts: texts) { next(show) }
                 }
             }
-            .onAppear { show = CoachShow(scene) }
+            .onAppear { show = CoachShow(scene, arg: arg) }
     }
 
     private func next(_ now: CoachShow) {
         var after = now
-        if after.next() { wallet.onboardingSeen { $0.mark(mark) } } else { show = after }
+        guard after.next() else { return show = after }
+        wallet.onboardingSeen { $0.mark(mark) }
+        done()
     }
 }
 
 extension View {
-    func rayOnce(_ scene: CoachScene, _ mark: OnboardingMark, wallet: Wallet, texts: Texts, active: Bool = true) -> some View {
-        modifier(RayOnce(scene: scene, mark: mark, wallet: wallet, texts: texts, active: active))
+    func rayOnce(_ scene: CoachScene, _ mark: OnboardingMark, wallet: Wallet, texts: Texts, active: Bool = true, arg: String = "", done: @escaping () -> Void = {}) -> some View {
+        modifier(RayOnce(scene: scene, mark: mark, wallet: wallet, texts: texts, active: active, arg: arg, done: done))
     }
 }

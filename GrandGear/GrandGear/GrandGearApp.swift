@@ -357,7 +357,7 @@ struct RootView: View {
         return true
     }
 
-    private func openBalance(_ order: WorkOrder, fromShop: Bool) -> Bool {
+    private func openBalance(_ order: WorkOrder, fromShop: Bool, practice: Bool? = nil) -> Bool {
         let shop = wallet.workshop
         let now = wallet.now
         guard order.kind != .swap, shop.phase(order.number, nowMs: now) == .ready, shop.retryLeftMs(order.number, nowMs: now) == 0,
@@ -373,7 +373,8 @@ struct RootView: View {
                 builds[grade] = (setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup), ecu)
             }
             let game = try BalanceGame(
-                cfg: data.balance, order: order, seed: RootView.balanceSeed, hits: RootView.balanceHits, stock: { [wallet] in wallet.economy.consumables(.extraTry) },
+                cfg: data.balance, order: order, seed: RootView.balanceSeed, hits: RootView.balanceHits,
+                practice: practice ?? ChapterGuide.lessonDue(wallet.onboarding, .engineLesson), stock: { [wallet] in wallet.economy.consumables(.extraTry) },
                 spend: { [wallet] in wallet.useExtraTry() }, install: { installWork(order, $0, $0.grade.flatMap { builds[$0] }) }
             )
             place = .engineBalance(game, fromShop: fromShop, was: was)
@@ -486,8 +487,11 @@ struct RootView: View {
                 case let .engineStrip(setup, fromShop):
                     EngineStripView(data: data, wallet: wallet, setup: setup, balance: { openBalance(setup.order, fromShop: fromShop) }) { place = fromShop ? .engineShop : .engine }
                 case let .engineBalance(game, fromShop, was):
-                    BalanceView(game: game, data: data, wallet: wallet, was: was) { place = fromShop ? .engineShop : .engine }
-                        .id(ObjectIdentifier(game))
+                    BalanceView(game: game, data: data, wallet: wallet, was: was, leave: { place = fromShop ? .engineShop : .engine }) {
+                        wallet.onboardingSeen { $0.mark(.engineLesson) }
+                        if !openBalance(game.order, fromShop: fromShop, practice: false) { place = fromShop ? .engineShop : .engine }
+                    }
+                    .id(ObjectIdentifier(game))
                 case .campaign:
                     if let campaign {
                         CampaignView(game: campaign, back: {

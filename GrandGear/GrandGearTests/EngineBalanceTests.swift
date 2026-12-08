@@ -28,9 +28,9 @@ final class EngineBalanceTests: XCTestCase {
 
     private let order = WorkOrder(number: 1, carId: "kaze_sx2", workId: "crank_balance", kind: .new, tier: .common, kits: 1, fee: 0, notBeforeMs: 0, durationMs: 1)
 
-    private func game(hits: String, stock: Stock, outcomes: @escaping (FitOutcome) -> Void) throws -> BalanceGame {
+    private func game(hits: String, stock: Stock, practice: Bool = false, outcomes: @escaping (FitOutcome) -> Void) throws -> BalanceGame {
         try BalanceGame(
-            cfg: try cfg, order: order, seed: 7, hits: hits.compactMap { FlashBarGame.letters[$0] }, stock: { stock.left }, spend: stock.spend,
+            cfg: try cfg, order: order, seed: 7, hits: hits.compactMap { FlashBarGame.letters[$0] }, practice: practice, stock: { stock.left }, spend: stock.spend,
             install: { outcome in
                 outcomes(outcome)
                 return outcome == .red ? .failed(retryAtMs: 1) : .fitted(Fit(workId: "crank_balance", quality: 0.5), removed: nil)
@@ -245,6 +245,31 @@ final class EngineBalanceTests: XCTestCase {
         game.press()
         game.advance(0.01)
         XCTAssertTrue(game.run.hits.count == 2 || game.run.attemptsLeft == 1 || game.run.outcome == .red)
+    }
+
+    func testThePracticeShotEndsAfterOnePressFitsNothingAndSpendsNoTry() throws {
+        var outcomes: [FitOutcome] = []
+        let stock = Stock(2)
+        let game = try game(hits: "R", stock: stock, practice: true) { outcomes.append($0) }
+        XCTAssertFalse(game.extraTry.offered)
+        game.toggleTry()
+        XCTAssertNotNil(game.point)
+        XCTAssertFalse(game.back())
+        game.press()
+        XCTAssertTrue(game.started)
+        XCTAssertNil(game.point)
+        for _ in 0..<200 where !game.practiced {
+            game.press()
+            game.advance(0.05)
+        }
+        XCTAssertTrue(game.practiced)
+        XCTAssertTrue(game.covered)
+        XCTAssertEqual(game.run.lastPress, .red)
+        XCTAssertFalse(game.concluded)
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertEqual(stock.spends, 0)
+        game.setActive(false)
+        XCTAssertFalse(game.stopped)
     }
 
     func testThePauseStopsTheSpotAndAPressOnlyResumes() throws {
