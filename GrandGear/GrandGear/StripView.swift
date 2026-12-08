@@ -152,14 +152,16 @@ struct EngineStripView: View {
     let data: GameData
     @ObservedObject var wallet: Wallet
     let order: WorkOrder
+    let balance: () -> Bool
     let back: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var game: StripGame
 
-    init(data: GameData, wallet: Wallet, setup: StripSetup, back: @escaping () -> Void) {
+    init(data: GameData, wallet: Wallet, setup: StripSetup, balance: @escaping () -> Bool, back: @escaping () -> Void) {
         self.data = data
         self.wallet = wallet
         order = setup.order
+        self.balance = balance
         self.back = back
         _game = StateObject(wrappedValue: StripGame(board: setup.board, geo: setup.geo, spot: setup.spot, guided: !wallet.workshop.stripped(setup.spot.nodeId)))
     }
@@ -198,6 +200,7 @@ struct EngineStripView: View {
     }
 
     private func toGame() {
+        if balance() { return }
         let wait = wallet.workshop.retryLeftMs(order.number, nowMs: wallet.now)
         game.say(wait > 0 ? words.retry(wait) : texts.get("grand_gear_common_soon"))
     }

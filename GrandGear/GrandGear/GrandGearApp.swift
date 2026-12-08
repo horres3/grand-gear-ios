@@ -79,6 +79,7 @@ struct RootView: View {
         case engineOrder(String, String?)
         case engineShop
         case engineStrip(StripSetup, fromShop: Bool)
+        case engineBalance(BalanceGame, fromShop: Bool, was: Double)
     }
 
     static var clockOffsetMs: Int64 {
@@ -115,6 +116,21 @@ struct RootView: View {
     private static var gearboxSeed: Int64 {
         #if DEBUG
         if let seed = UserDefaults.standard.string(forKey: "gearboxSeed").flatMap(Int64.init) { return seed }
+        #endif
+        return .random(in: .min ... .max)
+    }
+
+    private static var balanceHits: [FlashZone] {
+        #if DEBUG
+        return (UserDefaults.standard.string(forKey: "balanceHits") ?? "").compactMap { FlashBarGame.letters[$0] }
+        #else
+        return []
+        #endif
+    }
+
+    private static var balanceSeed: Int64 {
+        #if DEBUG
+        if let seed = UserDefaults.standard.string(forKey: "balanceSeed").flatMap(Int64.init) { return seed }
         #endif
         return .random(in: .min ... .max)
     }
@@ -341,6 +357,48 @@ struct RootView: View {
         return true
     }
 
+    private func openBalance(_ order: WorkOrder, fromShop: Bool) -> Bool {
+        let shop = wallet.workshop
+        let now = wallet.now
+        guard order.kind != .swap, shop.phase(order.number, nowMs: now) == .ready, shop.retryLeftMs(order.number, nowMs: now) == 0,
+            data.works.works.contains(where: { $0.id == order.workId })
+        else { return false }
+        let was = shop.fitted(order.carId)[order.workId] ?? 0
+        do {
+            let game = try BalanceGame(
+                cfg: data.balance, order: order, seed: RootView.balanceSeed, hits: RootView.balanceHits, stock: { [wallet] in wallet.economy.consumables(.extraTry) },
+                spend: { [wallet] in wallet.useExtraTry() }, install: { installWork(order, was, $0) }
+            )
+            place = .engineBalance(game, fromShop: fromShop, was: was)
+            return true
+        } catch {
+            NSLog("Engine: the balance does not open: %@", "\(error)")
+            return false
+        }
+    }
+
+    private func installWork(_ order: WorkOrder, _ was: Double, _ outcome: FitOutcome) -> InstallResult {
+        guard let grade = outcome.grade, let i = data.cars.firstIndex(where: { $0.config.id == order.carId }) else { return wallet.installWork(order.number, outcome) }
+        let carId = order.carId
+        let engine: CarConfig?
+        let ecu: EcuMaps
+        do {
+            let quality = try data.works.refined(was, grade)
+            let setup = try EngineOrders.withWork(data.works, try wallet.workshop.setup(carId), order.workId, quality)
+            ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
+            engine = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
+        } catch {
+            NSLog("Engine: the part is not fitted: %@", "\(error)")
+            return .unknownOrder
+        }
+        let result = wallet.installWork(order.number, outcome)
+        guard case .fitted = result else { return result }
+        data.engines[carId] = engine
+        data.flashed[carId] = ecu
+        wallet.carsChanged(data.carSaves())
+        return result
+    }
+
     private func swapWork(_ number: Int) -> InstallResult {
         let shop = wallet.workshop
         guard let order = shop.orderList.first(where: { $0.number == number }), let quality = shop.shelf(order.carId)[order.workId],
@@ -432,7 +490,10 @@ struct RootView: View {
                 case .engineShop:
                     EngineShopView(data: data, wallet: wallet, back: { place = .engine }, swap: swapWork, strip: { openStrip($0, fromShop: true) })
                 case let .engineStrip(setup, fromShop):
-                    EngineStripView(data: data, wallet: wallet, setup: setup) { place = fromShop ? .engineShop : .engine }
+                    EngineStripView(data: data, wallet: wallet, setup: setup, balance: { openBalance(setup.order, fromShop: fromShop) }) { place = fromShop ? .engineShop : .engine }
+                case let .engineBalance(game, fromShop, was):
+                    BalanceView(game: game, data: data, wallet: wallet, was: was) { place = fromShop ? .engineShop : .engine }
+                        .id(ObjectIdentifier(game))
                 case .campaign:
                     if let campaign {
                         CampaignView(game: campaign, back: {
