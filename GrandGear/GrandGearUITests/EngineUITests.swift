@@ -224,8 +224,8 @@ final class EngineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["stripPress"].exists)
         keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-3-done")
         app.buttons["stripToGame"].tap()
-        text(app, "stripBand", w.soon)
-        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["balanceBack"].waitForExistence(timeout: 5))
+        app.buttons["balanceBack"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
         text(app, "engineStatus1", w.lightReady)
 
