@@ -18,14 +18,20 @@ struct BalanceView: View {
     private static let shortPanel = CGRect(x: 260, y: 240, width: 760, height: 240)
     private static let resultPanel = CGRect(x: 260, y: 220, width: 760, height: 280)
     private static let legendZones: [FlashZone] = [.purple, .blue, .grey, .red]
+    private static let resultHead: CGFloat = 124
+    private static let resultRow: CGFloat = 38
+    private static let resultFoot: CGFloat = 104
 
     @ObservedObject var game: BalanceGame
     let data: GameData
     @ObservedObject var wallet: Wallet
     let was: Double
+    let before: CarConfig
+    let after: CarConfig?
     let leave: () -> Void
     var practiceGo: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
+    @State private var lines: [CompareLine] = []
 
     private var texts: Texts { data.texts }
     private var words: EngineTexts { EngineTexts(texts: texts) }
@@ -294,7 +300,7 @@ struct BalanceView: View {
                 s.rect(r.minX + 60, r.minY + 80, Swift.max(16, w * CGFloat(share)), 22, Theme.accent.color, radius: 8)
             }
         } else {
-            let r = game.fitted ? BalanceView.resultPanel : BalanceView.shortPanel
+            let r = game.fitted ? fittedPanel : BalanceView.shortPanel
             let top = r.maxY
             let left = r.minX + 40
             let right = r.maxX - 40
@@ -307,8 +313,26 @@ struct BalanceView: View {
                 boardText(texts.get("grand_gear_balance_result_quality"), left, top - 124, 300, .leading, Theme.muted, id: "balanceQualityLabel", k: k)
                 let change = texts.format("grand_gear_balance_quality_change", texts.number(was * 100, digits: 0), texts.number(fit.quality * 100, digits: 0))
                 boardText(change, right - 300, top - 124, 300, .trailing, Theme.text, id: "balanceQuality", k: k)
+                compare(lines, top: top, left: left, right: right, k: k)
             }
             boardKey(texts.get("grand_gear_balance_result_button"), 440, r.minY + 24, 400, 60, primary: true, id: "balanceDone", k: k, action: leave)
+        }
+    }
+
+    private var fittedPanel: CGRect {
+        guard !lines.isEmpty else { return BalanceView.resultPanel }
+        let height = BalanceView.resultHead + CGFloat(lines.count + 1) * BalanceView.resultRow + BalanceView.resultFoot
+        return CGRect(x: 260, y: (Board.h - height) / 2, width: 760, height: height)
+    }
+
+    @ViewBuilder private func compare(_ lines: [CompareLine], top: CGFloat, left: CGFloat, right: CGFloat, k: CGFloat) -> some View {
+        let rowTop = { (i: Int) in top - BalanceView.resultHead - CGFloat(i + 1) * BalanceView.resultRow }
+        canvas(k) { s in
+            for (i, line) in lines.enumerated() { s.trendMark(line.trend, right - Measure.width(line.value) - 18, rowTop(i) - 9, 7) }
+        }
+        ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
+            boardText(line.label, left, rowTop(i), 380, .leading, Theme.muted, id: "balanceCompareLabel\(i)", k: k)
+            boardText(line.value, right - 300, rowTop(i), 300, .trailing, line.trend.color, id: "balanceCompare\(i)", k: k)
         }
     }
 
@@ -335,7 +359,40 @@ struct BalanceView: View {
         .coachPoint(game.point, texts: texts) {}
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
+        .task(id: game.fitted ? after : nil) {
+            guard game.fitted, let after else { return }
+            let before = before
+            let suspension = data.suspension
+            let rows = await Task.detached(priority: .userInitiated) { () -> [CompareRow]? in
+                do {
+                    return try EngineCompare.rows(before, after, suspension: suspension)
+                } catch {
+                    NSLog("Engine: the balance compare is not made: %@", "\(error)")
+                    return nil
+                }
+            }.value
+            lines = CompareLines.of(rows ?? [], texts)
+        }
         .rayOnce(.engineFitted, .engineFitLine, wallet: wallet, texts: texts, active: game.resultShown && game.fitted)
         .rayOnce(.engineRed, .engineRedLine, wallet: wallet, texts: texts, active: game.resultShown && !game.fitted)
+    }
+}
+
+extension CompareTrend {
+    var color: UIColor {
+        switch self {
+        case .better: return Theme.accent
+        case .worse: return Theme.stateRisk
+        case .same: return Theme.text
+        }
+    }
+}
+
+extension Sketch {
+    func trendMark(_ trend: CompareTrend, _ cx: CGFloat, _ cy: CGFloat, _ half: CGFloat) {
+        guard trend != .same else { return }
+        let tip = trend == .better ? cy + half : cy - half
+        let base = trend == .better ? cy - half : cy + half
+        polygon([(cx - half, base), (cx + half, base), (cx, tip)], trend.color.color)
     }
 }

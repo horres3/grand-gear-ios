@@ -268,4 +268,49 @@ final class EngineScreenTests: XCTestCase {
             XCTAssertFalse(ru.about(work.id).isEmpty)
         }
     }
+
+    func testACompareRowReadsBetterWorseOrSame() {
+        XCTAssertEqual(CompareLines.trend(CompareRow(kind: .redline, was: 7200, now: 7420)), .better)
+        XCTAssertEqual(CompareLines.trend(CompareRow(kind: .sixtyFeet, was: 2.401, now: 2.412)), .worse)
+        XCTAssertEqual(CompareLines.trend(CompareRow(kind: .mile, was: 33.97, now: 33.85)), .better)
+        XCTAssertEqual(CompareLines.trend(CompareRow(kind: .mile, was: 33.971, now: 33.973)), .same)
+        XCTAssertEqual(CompareLines.trend(CompareRow(kind: .knockMargin, was: 0.02, now: 0.015)), .worse)
+    }
+
+    func testEveryCompareRowHasALabelInBothLanguagesAndTheTextsFit() throws {
+        for texts in [try data.texts, try GameData.load(preferredLanguages: ["ru"]).texts] {
+            for kind in CompareKind.allCases where kind != .sixtyFeet { XCTAssertLessThanOrEqual(CompareLines.label(kind, texts).count, 24, "\(kind)") }
+            XCTAssertLessThanOrEqual(texts.get("grand_gear_compare_to_dyno").count, 12)
+            XCTAssertLessThanOrEqual(texts.get("grand_gear_compare_plain_view").count, 12)
+            XCTAssertLessThanOrEqual(texts.get("grand_gear_compare_title").count, 20)
+            XCTAssertLessThanOrEqual(texts.get("grand_gear_compare_same_curve").count, 52)
+            XCTAssertLessThanOrEqual(texts.get("grand_gear_compare_legend_before").count, 28)
+        }
+    }
+
+    func testTheCompareLinesReadLikeAndroidInBothLanguages() throws {
+        let rows = [
+            CompareRow(kind: .redline, was: 7200, now: 7420), CompareRow(kind: .topPower, was: 200, now: 203),
+            CompareRow(kind: .spinUp, was: 1.234, now: 1.2), CompareRow(kind: .knockMargin, was: 0.02, now: 0.015),
+            CompareRow(kind: .sixtyFeet, was: 2.401, now: 2.412), CompareRow(kind: .mile, was: 33.971, now: 33.973),
+        ]
+        let en = CompareLines.of(rows, try data.texts)
+        XCTAssertEqual(en.map(\.label), ["Rev limit, rpm", "Top-end power", "Spin-up, 2nd gear", "Knock margin", "60 feet", "Mile, on the lights"])
+        XCTAssertEqual(en.map(\.value), ["7200 > 7420 (+220)", "+1.5 %", "1.23 > 1.20 s", "-0.5 %", "2.401 > 2.412 s", "33.97 > 33.97 s"])
+        XCTAssertEqual(en.map(\.trend), [.better, .better, .better, .worse, .worse, .same])
+        let ru = CompareLines.of(rows, try GameData.load(preferredLanguages: ["ru"]).texts)
+        XCTAssertEqual(ru.map(\.value), ["7200 > 7420 (+220)", "+1,5 %", "1,23 > 1,20 с", "-0,5 %", "2,401 > 2,412 с", "33,97 > 33,97 с"])
+        XCTAssertEqual(ru.last?.label, "Миля, по лампам")
+    }
+
+    func testAPistonFitComparesTheEngineBeforeAndAfterWithTheMileAlwaysLast() throws {
+        let d = try data
+        let kaze = try kaze()
+        let after = try EngineFit.built(kaze, d.works, try EngineOrders.withWork(d.works, .factorySetup, "pistons_light", 1.0), d.tune, 0)
+        let lines = CompareLines.of(try EngineCompare.rows(kaze, after, suspension: d.suspension), try d.texts)
+        XCTAssertEqual(lines.first?.label, "Rev limit, rpm")
+        XCTAssertEqual(lines.first?.trend, .better)
+        XCTAssertEqual(lines.last?.label, "Mile, on the lights")
+        XCTAssertEqual(CompareLines.of(try EngineCompare.rows(kaze, kaze, suspension: d.suspension), try d.texts).map(\.trend), [.same])
+    }
 }

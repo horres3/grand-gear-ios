@@ -79,7 +79,7 @@ struct RootView: View {
         case engineOrder(String, String?)
         case engineShop
         case engineStrip(StripSetup, fromShop: Bool)
-        case engineBalance(BalanceGame, fromShop: Bool, was: Double)
+        case engineBalance(BalanceGame, fromShop: Bool, was: Double, before: CarConfig)
     }
 
     static var clockOffsetMs: Int64 {
@@ -377,7 +377,7 @@ struct RootView: View {
                 practice: practice ?? ChapterGuide.lessonDue(wallet.onboarding, .engineLesson), stock: { [wallet] in wallet.economy.consumables(.extraTry) },
                 spend: { [wallet] in wallet.useExtraTry() }, install: { installWork(order, $0, $0.grade.flatMap { builds[$0] }) }
             )
-            place = .engineBalance(game, fromShop: fromShop, was: was)
+            place = .engineBalance(game, fromShop: fromShop, was: was, before: data.built(i))
             return true
         } catch {
             NSLog("Engine: the balance does not open: %@", "\(error)")
@@ -486,8 +486,8 @@ struct RootView: View {
                     EngineShopView(data: data, wallet: wallet, back: { place = .engine }, swap: swapWork, strip: { openStrip($0, fromShop: true) })
                 case let .engineStrip(setup, fromShop):
                     EngineStripView(data: data, wallet: wallet, setup: setup, balance: { openBalance(setup.order, fromShop: fromShop) }) { place = fromShop ? .engineShop : .engine }
-                case let .engineBalance(game, fromShop, was):
-                    BalanceView(game: game, data: data, wallet: wallet, was: was, leave: { place = fromShop ? .engineShop : .engine }) {
+                case let .engineBalance(game, fromShop, was, before):
+                    BalanceView(game: game, data: data, wallet: wallet, was: was, before: before, after: data.cars.firstIndex { $0.config.id == game.order.carId }.map(data.built), leave: { place = fromShop ? .engineShop : .engine }) {
                         wallet.onboardingSeen { $0.mark(.engineLesson) }
                         if !openBalance(game.order, fromShop: fromShop, practice: false) { place = fromShop ? .engineShop : .engine }
                     }
