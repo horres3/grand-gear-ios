@@ -31,6 +31,9 @@ final class GearboxRunGame: ObservableObject {
     private(set) var outcomeText = ""
     private(set) var rows: GearboxRows?
     private(set) var problem: String?
+    let practice: Bool
+    private(set) var practiced = false
+    private(set) var practiceText = ""
     @Published private(set) var paused = false
     private var pressPending = false
     private var built = false
@@ -38,9 +41,11 @@ final class GearboxRunGame: ObservableObject {
     private var last: Date?
 
     init(
-        car: CarConfig, cfg: GearboxConfig, suspension: SuspensionConfig, texts: Texts, tier: PartTier, current: Double, seed: Int64, hits: [FlashZone] = []
+        car: CarConfig, cfg: GearboxConfig, suspension: SuspensionConfig, texts: Texts, tier: PartTier, current: Double, seed: Int64, hits: [FlashZone] = [],
+        practice: Bool = false
     ) throws {
         self.car = car
+        self.practice = practice
         self.cfg = cfg
         self.suspension = suspension
         self.texts = texts
@@ -55,7 +60,21 @@ final class GearboxRunGame: ObservableObject {
         }
     }
 
-    var covered: Bool { frozen || leaving || run.finished }
+    var covered: Bool { frozen || leaving || run.finished || practiced }
+
+    var point: CoachPoint? {
+        guard practice, !covered else { return nil }
+        return CoachPoint(target: "gearboxButton", key: "grand_gear_coach_gearbox_practice", part: 0, mode: .hint, skip: false, left: true)
+    }
+
+    static func practiceLine(_ texts: Texts, _ zone: FlashZone?) -> String {
+        switch zone {
+        case .blue: return texts.get("grand_gear_coach_practice_blue")
+        case .purple: return texts.get("grand_gear_coach_practice_purple")
+        case .grey: return texts.get("grand_gear_coach_practice_grey")
+        default: return texts.get("grand_gear_coach_practice_red")
+        }
+    }
 
     var bluePercent: String { texts.number(cfg.blueShare * 100, digits: 0) }
 
@@ -123,8 +142,13 @@ final class GearboxRunGame: ObservableObject {
             }
             if script.isEmpty { pressPending = false }
             acc -= Sim.dt
+            if practice && (press || run.finished) {
+                practiced = true
+                practiceText = GearboxRunGame.practiceLine(texts, run.lastPress)
+                return
+            }
         }
-        if run.finished { build() }
+        if run.finished && !practice { build() }
     }
 
     func setActive(_ active: Bool) {

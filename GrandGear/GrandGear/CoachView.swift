@@ -421,3 +421,33 @@ struct CoachLayer: View {
         .onChange(of: show) { _ in shownAt = Date() }
     }
 }
+
+struct RayOnce: ViewModifier {
+    let scene: CoachScene
+    let mark: OnboardingMark
+    @ObservedObject var wallet: Wallet
+    let texts: Texts
+    let active: Bool
+    @State private var show: CoachShow?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if active, ChapterGuide.lessonDue(wallet.onboarding, mark), let show {
+                    CoachLayer(show: show, texts: texts) { next(show) }
+                }
+            }
+            .onAppear { show = CoachShow(scene) }
+    }
+
+    private func next(_ now: CoachShow) {
+        var after = now
+        if after.next() { wallet.onboardingSeen { $0.mark(mark) } } else { show = after }
+    }
+}
+
+extension View {
+    func rayOnce(_ scene: CoachScene, _ mark: OnboardingMark, wallet: Wallet, texts: Texts, active: Bool = true) -> some View {
+        modifier(RayOnce(scene: scene, mark: mark, wallet: wallet, texts: texts, active: active))
+    }
+}

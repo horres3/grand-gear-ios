@@ -299,6 +299,7 @@ struct RewardsView: View {
             if let reveal { revealed(reveal, k: k) } else { odds(k: k) }
         }
         .onReceive(second) { _ in wallet.tick() }
+        .rayOnce(.box, .boxLine, wallet: wallet, texts: texts)
         .task(id: rewarded) {
             guard !rewardToast.isEmpty else { return }
             try? await Task.sleep(nanoseconds: RewardsView.rewardToastNs)

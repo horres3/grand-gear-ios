@@ -231,9 +231,11 @@ struct StockView: View {
     var body: some View {
         if let merging {
             MergeView(texts: texts, wallet: wallet, part: merging.part, tier: merging.tier) { self.merging = nil }
+                .rayOnce(.merge, .mergeLine, wallet: wallet, texts: texts)
         } else {
             BoardScreen(covered: false, content: board, cover: { _ in EmptyView() })
                 .onReceive(second) { _ in wallet.tick() }
+                .rayOnce(.stock, .stockLine, wallet: wallet, texts: texts)
                 .task(id: noted) {
                     guard !note.isEmpty else { return }
                     try? await Task.sleep(nanoseconds: StockView.noteNs)

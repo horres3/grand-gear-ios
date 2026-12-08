@@ -41,6 +41,7 @@ struct RootView: View {
     @State private var tune: TuneGame?
     @State private var flash: FlashBarGame?
     @State private var flashPart: PartDef?
+    @State private var lessonPart: PartDef?
     @State private var rig: SuspensionRigGame?
     @State private var gearbox: GearboxRunGame?
     @State private var campaign: CampaignGame?
@@ -247,8 +248,13 @@ struct RootView: View {
         var chosen = data
         chosen.carIndex = carIndex
         guard let tier = wallet.lowestTier(part.id) else { return false }
-        let game = SuspensionRigGame(car: chosen.car, cfg: data.suspension, rig: data.rig, texts: data.texts, tier: tier, seed: RootView.rigSeed)
-        guard case .spent = wallet.spend(carId: game.car.id, partId: part.id, tier: tier) else { return false }
+        let practice = ChapterGuide.lessonDue(wallet.onboarding, .rigLesson)
+        let game = SuspensionRigGame(car: chosen.car, cfg: data.suspension, rig: data.rig, texts: data.texts, tier: tier, seed: RootView.rigSeed, practice: practice)
+        if practice {
+            lessonPart = part
+        } else {
+            guard case .spent = wallet.spend(carId: game.car.id, partId: part.id, tier: tier) else { return false }
+        }
         rig = game
         return true
     }
@@ -258,7 +264,16 @@ struct RootView: View {
         rig = nil
     }
 
+    private func rigForReal() {
+        wallet.onboardingSeen { $0.mark(.rigLesson) }
+        rig = nil
+        guard let part = lessonPart else { return }
+        lessonPart = nil
+        _ = openRig(part)
+    }
+
     private func openGearbox(_ part: PartDef) -> Bool {
+        let practice = ChapterGuide.lessonDue(wallet.onboarding, .gearboxLesson)
         var chosen = data
         chosen.carIndex = carIndex
         let car = chosen.car
@@ -267,13 +282,17 @@ struct RootView: View {
         do {
             game = try GearboxRunGame(
                 car: car, cfg: data.gearbox, suspension: data.suspension, texts: data.texts, tier: tier, current: data.gearShare[car.id] ?? 0.0,
-                seed: RootView.gearboxSeed, hits: RootView.gearboxHits
+                seed: RootView.gearboxSeed, hits: RootView.gearboxHits, practice: practice
             )
         } catch {
             failure = "\(error)"
             return true
         }
-        guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        if practice {
+            lessonPart = part
+        } else {
+            guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        }
         gearbox = game
         return true
     }
@@ -284,6 +303,14 @@ struct RootView: View {
             data.gearShare[game.car.id] = share
         }
         gearbox = nil
+    }
+
+    private func gearboxForReal() {
+        wallet.onboardingSeen { $0.mark(.gearboxLesson) }
+        gearbox = nil
+        guard let part = lessonPart else { return }
+        lessonPart = nil
+        _ = openGearbox(part)
     }
 
     var body: some View {
@@ -324,9 +351,9 @@ struct RootView: View {
                     place = .menu
                 })
             } else if let rig {
-                SuspensionRigView(game: rig, art: data.cars[carIndex].art) { closeRig(rig) }
+                SuspensionRigView(game: rig, art: data.cars[carIndex].art, leave: { closeRig(rig) }, practiceGo: rigForReal)
             } else if let gearbox {
-                GearboxRunView(game: gearbox) { closeGearbox(gearbox) }
+                GearboxRunView(game: gearbox, leave: { closeGearbox(gearbox) }, practiceGo: gearboxForReal)
             } else {
                 switch place {
                 case .menu:
