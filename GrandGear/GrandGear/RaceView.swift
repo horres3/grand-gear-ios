@@ -18,6 +18,12 @@ struct RaceView: View {
                 if let result = game.result {
                     Theme.dim.color.ignoresSafeArea()
                     ResultPanel(game: game, result: result, k: k, leave: leave, toGarage: toGarage)
+                        .opacity(game.breakdownOpen ? 0 : 1)
+                        .allowsHitTesting(!game.breakdownOpen)
+                        .accessibilityHidden(game.breakdownOpen)
+                    if game.breakdownOpen, let copy = game.breakdown {
+                        BreakdownPanelView(copy: copy, texts: game.data.texts, k: k) { game.breakdownOpen = false }
+                    }
                     if game.asking {
                         Theme.dim.color.ignoresSafeArea()
                         HeatDialog(
@@ -401,6 +407,11 @@ struct ResultPanel: View {
         }
         .frame(width: 820 * k, height: 680 * k)
         .overlay(alignment: .topLeading) { rewardBlock }
+        .overlay {
+            if let copy = game.breakdown, game.hintLine.isEmpty {
+                BreakdownStrip(copy: copy, texts: texts, k: k) { if armed { game.breakdownOpen = true } }
+            }
+        }
         .background(Theme.panel.color)
         .clipShape(RoundedRectangle(cornerRadius: 14 * k))
         .overlay(RoundedRectangle(cornerRadius: 14 * k).stroke(Theme.shade2.color, lineWidth: 2 * k))
