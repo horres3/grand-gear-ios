@@ -28,6 +28,32 @@ struct DynoChart {
     func sy(_ part: Double) -> CGFloat { y + CGFloat(part) * h }
 }
 
+struct DynoStock {
+    let worked: Bool
+    let redlineMove: Double
+    let axisRpm: Double
+    let curve: [(rpm: Double, torque: Double, power: Double)]
+    let peakTorque: Double
+    let peakPower: Double
+
+    init(_ car: CarConfig, stepRpm: Double) {
+        let stock = car.stockCar
+        worked = car.engine != car.factoryEngine
+        redlineMove = car.engine.redlineRpm - car.factoryEngine.redlineRpm
+        axisRpm = Swift.max(car.engine.redlineRpm, car.factoryEngine.redlineRpm)
+        curve = DynoStock.samples(stock, stepRpm).map { ($0, Dyno.torqueNm(stock, rpm: $0), Dyno.powerKw(stock, rpm: $0)) }
+        peakTorque = Dyno.peakTorque(stock).value
+        peakPower = Dyno.peakPower(stock).value
+    }
+
+    static func samples(_ car: CarConfig, _ stepRpm: Double) -> [Double] {
+        let idle = car.engine.idleRpm
+        let redline = car.engine.redlineRpm
+        let rpm = (0...Int((redline - idle) / stepRpm)).map { Swift.min(idle + Double($0) * stepRpm, redline) }
+        return (rpm.last ?? idle) < redline ? rpm + [redline] : rpm
+    }
+}
+
 struct DynoScales {
     static let stepRpm = 200.0
     static let gridLines = 4
@@ -39,6 +65,7 @@ struct DynoScales {
     let forceMax: Double
     let gearCurves: [[(speed: Double, force: Double)]]
     let factory: [(rpm: Double, torque: Double, power: Double)]
+    let stock: DynoStock
 
     init(_ car: CarConfig) {
         var stock = car
@@ -50,9 +77,15 @@ struct DynoScales {
         let torque = Dyno.peakTorque(car)
         let speedTop = DynoScales.niceCeil(Dyno.speedKmh(car, gear: gears - 1, rpm: redline), 50)
         let forceTop = DynoScales.niceCeil(Dyno.forceN(car, gear: 0, rpm: torque.rpm) / 1000 * 1.05, 1)
-        axisRpm = redline
-        torqueMax = DynoScales.niceCeil(Swift.max(torque.value, flashed ? Dyno.peakTorque(stock).value : 0) * 1.1, 50)
-        powerMax = DynoScales.niceCeil(Swift.max(Dyno.peakPower(car).value, flashed ? Dyno.peakPower(stock).value : 0) * 1.1, 50)
+        let factoryEngine = DynoStock(car, stepRpm: DynoScales.stepRpm)
+        self.stock = factoryEngine
+        axisRpm = factoryEngine.axisRpm
+        torqueMax = DynoScales.niceCeil(
+            Swift.max(torque.value, flashed ? Dyno.peakTorque(stock).value : 0, factoryEngine.worked ? factoryEngine.peakTorque : 0) * 1.1, 50
+        )
+        powerMax = DynoScales.niceCeil(
+            Swift.max(Dyno.peakPower(car).value, flashed ? Dyno.peakPower(stock).value : 0, factoryEngine.worked ? factoryEngine.peakPower : 0) * 1.1, 50
+        )
         speedMax = speedTop
         forceMax = forceTop
         let samples = Int((redline - idle) / DynoScales.stepRpm) + 1
@@ -75,6 +108,8 @@ struct DynoScales {
     }
 
     var rpmTicks: Int { Int(axisRpm / 1000) }
+
+    var redlineFrom: Double { stock.curve.last?.rpm ?? axisRpm }
 }
 
 struct DynoShiftRow: Equatable {
@@ -94,6 +129,10 @@ struct DynoWords {
     func whole(_ value: Double) -> String { texts.number(value.rounded(.toNearestOrAwayFromZero), digits: 0) }
 
     func power(_ kw: Double) -> String { whole(kw) + " / " + whole(kw * Dyno.kwToHp) }
+
+    func redline(_ rpm: Double, moved: Double) -> String {
+        moved == 0 ? "" : texts.format("grand_gear_dyno_redline", whole(rpm), (moved > 0 ? "+" : "") + whole(moved))
+    }
 
     func chartTorque(_ peak: DynoPeak) -> String {
         texts.format("grand_gear_dyno_peak_torque_chart", whole(peak.value), whole(peak.rpm))

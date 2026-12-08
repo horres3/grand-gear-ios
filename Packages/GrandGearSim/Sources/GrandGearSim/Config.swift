@@ -228,6 +228,15 @@ public struct CarConfig: Equatable {
         shiftRpm ?? (engine.redlineRpm * 0.97)
     }
 
+    public var stockCar: CarConfig {
+        var stock = self
+        stock.engine = factoryEngine
+        stock.ecu = .neutral
+        stock.shiftLightRpm = factoryShiftLightRpm
+        stock.shiftRpm = factoryShiftRpm
+        return stock
+    }
+
     public func withEngine(_ engine: EngineSpec, shiftLightRpm: Double, shiftRpm: Double?) throws -> CarConfig {
         try require(shiftLightRpm > engine.idleRpm && shiftLightRpm <= engine.redlineRpm, "car \(id): shiftLightRpm must be between idle and the redline")
         var built = self

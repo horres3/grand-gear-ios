@@ -77,6 +77,19 @@ final class EngineWorksTests: XCTestCase {
         }
     }
 
+    func testTheStockCarIsTheFactoryEngineWithTheFactoryMapAndLights() throws {
+        var built = try fitted(kaze, ["pistons_light": 0.55])
+        built.ecu = try TuneCheck.withTune(kaze, tune, try TuneCheck.shareTune(kaze, tune, share: 0.5)).ecu
+        XCTAssertNotEqual(built.engine, kaze.engine)
+        let stock = built.stockCar
+        XCTAssertEqual(stock.engine, kaze.engine)
+        XCTAssertEqual(stock.ecu, .neutral)
+        XCTAssertEqual(stock.shiftLightRpm, kaze.shiftLightRpm)
+        XCTAssertEqual(stock.shiftRpm, kaze.shiftRpm)
+        XCTAssertEqual(stock.transmission, built.transmission)
+        XCTAssertEqual(kaze.stockCar, kaze)
+    }
+
     func testCatalogueHoldsTheCrankTrainAndSixSystemsToCome() throws {
         XCTAssertEqual(works.systems.map(\.id), ["crank_train", "valvetrain", "fuel", "air", "oil", "cooling", "exhaust"])
         XCTAssertEqual(works.systems[0].nodes.map(\.id), ["flywheel", "pistons", "crank"])
