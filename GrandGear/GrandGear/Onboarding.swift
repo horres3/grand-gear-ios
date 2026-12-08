@@ -4,6 +4,10 @@ enum PrologueStep: String, CaseIterable {
     case keys, race, plan, buy, flash, dyno, rematch, done
 }
 
+enum PrologueEvent: CaseIterable {
+    case sceneDone, raceLost, raceWon, connectorReady, flashDone, dynoDone, skip
+}
+
 enum OnboardingMark: String, CaseIterable {
     case docksScene = "docks_scene"
     case gearGift = "gear_gift"
@@ -52,6 +56,26 @@ struct Onboarding: Equatable {
     func mark(_ mark: OnboardingMark) -> Onboarding {
         var out = self
         out.marks.insert(mark)
+        return out
+    }
+
+    func on(_ event: PrologueEvent) -> Onboarding {
+        var out = self
+        if event == .skip {
+            out.step = .done
+            return out
+        }
+        switch (step, event) {
+        case (.keys, .sceneDone): out.step = .race
+        case (.race, .raceLost): out.step = .plan
+        case (.race, .raceWon): out.step = .done
+        case (.plan, .sceneDone): out.step = .buy
+        case (.buy, .connectorReady): out.step = .flash
+        case (.flash, .flashDone): out.step = .dyno
+        case (.dyno, .dynoDone): out.step = .rematch
+        case (.rematch, .raceWon): out.step = .done
+        default: break
+        }
         return out
     }
 }
@@ -103,11 +127,15 @@ struct CoachSay: Equatable {
 }
 
 enum CoachScene: CaseIterable {
+    case keys, plan, win
     case chapter1, docksWin, chapter2, ringWin, chapter3, finale, heat, club, clubLostDyno, clubLostKing
     case port, portWin, airfield, airfieldWin, salt, saltWin
 
     var lines: [CoachSay] {
         switch self {
+        case .keys: return [CoachSay(.ray, "keys_given"), CoachSay(.ray, "keys_stock"), CoachSay(.yardKing, "challenge")]
+        case .plan: return [CoachSay(.ray, "plan")]
+        case .win: return [CoachSay(.ray, "win"), CoachSay(.ray, "map")]
         case .chapter1: return [CoachSay(.docksKing, "chapter1_king"), CoachSay(.ray, "chapter1_ray")]
         case .docksWin: return [CoachSay(.ray, "docks_won")]
         case .chapter2: return [CoachSay(.ringKing, "chapter2_king"), CoachSay(.ray, "chapter2_ray")]
@@ -137,6 +165,78 @@ enum CoachScene: CaseIterable {
     }
 
     var giftCard: Bool { self == .chapter1 }
+
+    var planCard: Bool { self == .plan }
+}
+
+enum CoachTarget {
+    case track, garage, connector, dialog, novice, dyno, back
+}
+
+struct CoachCue: Equatable {
+    let target: CoachTarget
+    let line: String
+
+    var key: String { "grand_gear_coach_\(line)" }
+}
+
+enum GarageSpot {
+    case street, buyDialog, ecuDialog, otherDialog
+}
+
+enum PrologueGuide {
+    static let parts = 5
+
+    static func part(_ step: PrologueStep) -> Int {
+        switch step {
+        case .keys: return 1
+        case .race: return 2
+        case .plan, .buy: return 3
+        case .flash, .dyno: return 4
+        case .rematch, .done: return parts
+        }
+    }
+
+    static func hub(_ step: PrologueStep) -> CoachCue? {
+        switch step {
+        case .keys, .done: return nil
+        case .race: return CoachCue(target: .track, line: "hub_track")
+        case .plan: return CoachCue(target: .garage, line: "hub_garage")
+        case .buy, .flash, .dyno: return CoachCue(target: .garage, line: "hub_back")
+        case .rematch: return CoachCue(target: .track, line: "hub_rematch")
+        }
+    }
+
+    static func garage(_ step: PrologueStep, _ spot: GarageSpot, haveConnector: Bool) -> CoachCue? {
+        let buyCard = CoachCue(target: .connector, line: "buy")
+        let buyDialog = CoachCue(target: .dialog, line: "buy")
+        switch (step, spot) {
+        case (.buy, .street): return buyCard
+        case (.buy, .buyDialog): return buyDialog
+        case (.flash, .ecuDialog): return CoachCue(target: .novice, line: "flash_novice")
+        case (.flash, .buyDialog): return buyDialog
+        case (.flash, .street): return haveConnector ? CoachCue(target: .connector, line: "flash_card") : buyCard
+        case (.dyno, .street): return CoachCue(target: .dyno, line: "garage_dyno")
+        case (.rematch, .street): return CoachCue(target: .back, line: "garage_rematch")
+        default: return nil
+        }
+    }
+
+    static func garageScene(_ step: PrologueStep) -> CoachScene? { step == .plan ? .plan : nil }
+
+    static func connectorLost(_ step: PrologueStep, haveConnector: Bool, canAfford: Bool) -> Bool {
+        step == .flash && !haveConnector && !canAfford
+    }
+
+    static func lessonRace(_ step: PrologueStep) -> Bool { step == .race || step == .rematch }
+
+    static func pauseForShift(_ lesson: PrologueStep?, alreadyPaused: Bool, gear: Int, rpm: Double, shiftLightRpm: Double) -> Bool {
+        lesson == .rematch && !alreadyPaused && gear == 0 && rpm >= shiftLightRpm
+    }
+
+    static func gapMeters(playerTime: Double, opponentTime: Double, finishSpeedMs: Double) -> Double {
+        abs(opponentTime - playerTime) * finishSpeedMs
+    }
 }
 
 struct MapStory {
@@ -237,12 +337,18 @@ struct CoachShow: Equatable {
     let scene: CoachScene
     let arg: String
     let note: String
+    let prologuePart: Int
+    let top: Bool
+    let skip: Bool
     private(set) var index = 0
 
-    init(_ scene: CoachScene, arg: String = "", note: String = "") {
+    init(_ scene: CoachScene, arg: String = "", note: String = "", prologuePart: Int = 0, top: Bool = false, skip: Bool = false) {
         self.scene = scene
         self.arg = arg
         self.note = note
+        self.prologuePart = prologuePart
+        self.top = top
+        self.skip = skip
     }
 
     var say: CoachSay { scene.lines[index] }
@@ -260,8 +366,27 @@ struct CoachShow: Equatable {
     func text(_ texts: Texts) -> String { texts.format(say.key, arg) }
 
     func part(_ texts: Texts) -> String {
-        scene.chapter > 0 ? texts.format("grand_gear_coach_chapter", String(scene.chapter), String(ChapterGuide.chapters)) : ""
+        if scene.chapter > 0 { return texts.format("grand_gear_coach_chapter", String(scene.chapter), String(ChapterGuide.chapters)) }
+        return prologuePart > 0 ? texts.format("grand_gear_coach_prologue", String(prologuePart), String(PrologueGuide.parts)) : ""
     }
 
     var gift: Bool { scene.giftCard && say.speaker == .ray && !note.isEmpty }
+}
+
+struct CoachPoint: Equatable {
+    enum Mode {
+        case frame, hint
+    }
+
+    let target: String
+    let key: String
+    var arg = ""
+    let part: Int
+    var mode = Mode.frame
+    var skip = true
+    var left = false
+
+    func text(_ texts: Texts) -> String { texts.format(key, arg) }
+
+    func partText(_ texts: Texts) -> String { part > 0 ? texts.format("grand_gear_coach_prologue", String(part), String(PrologueGuide.parts)) : "" }
 }

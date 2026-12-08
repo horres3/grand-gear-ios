@@ -146,9 +146,9 @@ extension XCTestCase {
         return text.label
     }
 
-    func launch(language: String, locale: String, save: String? = "", clockOffsetMs: Int = 0, tuneRuns: Int? = 0, flashHits: String = "", rigSeed: Int64 = 1, gearboxHits: String = "", gearboxSeed: Int64 = 1) -> XCUIApplication {
+    func launch(language: String, locale: String, save: String? = "", clockOffsetMs: Int = 0, tuneRuns: Int? = 0, flashHits: String = "", rigSeed: Int64 = 1, gearboxHits: String = "", gearboxSeed: Int64 = 1, prologue: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES", "-clockOffsetMs", String(clockOffsetMs), "-flashHits", flashHits, "-rigSeed", String(rigSeed), "-gearboxHits", gearboxHits, "-gearboxSeed", String(gearboxSeed)]
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-frameStats", "YES", "-clockOffsetMs", String(clockOffsetMs), "-flashHits", flashHits, "-rigSeed", String(rigSeed), "-gearboxHits", gearboxHits, "-gearboxSeed", String(gearboxSeed), "-skipPrologue", prologue ? "NO" : "YES"]
         if let tuneRuns { app.launchArguments += ["-tuneRuns", String(tuneRuns)] }
         if let save {
             let escaped = save.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")

@@ -13,6 +13,7 @@ struct DynoView: View {
 
     @ObservedObject var game: DynoGame
     let leave: () -> Void
+    var skip: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
 
     private struct Trace {
@@ -212,6 +213,7 @@ struct DynoView: View {
         .accessibilityLabel(gas)
         .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("dynoGas")
+        .coachTarget("dynoGas")
         .at(820, 30, 420, 150, k: k)
 
         let status = game.status
@@ -271,7 +273,8 @@ struct DynoView: View {
             put(row.best, 610, top, 250, .trailing, Theme.stateEdge, id: "dynoBest\(index)", k: k)
             put(row.diff, 868, top, 82, .trailing, row.close ? Theme.accent : Theme.muted, id: "dynoDiff\(index)", k: k)
         }
-        put(texts.get("grand_gear_dyno_result_note"), 310, 224, 660, .center, Theme.muted, id: "dynoNote", k: k)
+        let ray = game.rayText
+        put(ray.isEmpty ? texts.get("grand_gear_dyno_result_note") : ray, 310, 224, 660, .center, ray.isEmpty ? Theme.muted : Theme.accent, id: "dynoNote", k: k)
         let again = texts.get("grand_gear_dyno_button_again")
         Plate(label: again, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
             .pressable(id: "dynoAgain", label: again, action: game.again)
@@ -287,6 +290,7 @@ struct DynoView: View {
             BoardScreen(covered: game.run.finished, content: board, cover: result)
                 .onChange(of: frame.date) { game.frame($0) }
         }
+        .coachPoint(game.point, texts: texts, skip: skip)
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
     }

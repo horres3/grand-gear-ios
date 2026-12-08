@@ -23,12 +23,12 @@ final class Wallet: ObservableObject {
     private var opSeq = 0
     private(set) var onboarding: Onboarding?
 
-    init(config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64) {
+    init(config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64, newGame: Onboarding = .start) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
         self.campaign = Campaign(campaign)
-        onboarding = .told
+        onboarding = newGame
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
@@ -78,6 +78,17 @@ final class Wallet: ObservableObject {
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
+    }
+
+    var prologueStep: PrologueStep? { onboarding.flatMap { $0.inPrologue ? $0.step : nil } }
+
+    func onboardingEvent(_ event: PrologueEvent) {
+        guard let now = onboarding else { return }
+        let next = now.on(event)
+        guard next != now else { return }
+        objectWillChange.send()
+        onboarding = next
+        save()
     }
 
     func onboardingSeen(_ change: (Onboarding) -> Onboarding) {
@@ -154,6 +165,7 @@ final class Wallet: ObservableObject {
         let outcome = try campaign.finish(race, playerTime: playerTime, opponentTime: opponentTime, economy: economy, carId: carId, startMs: startMs, nowMs: now)
         let box = RaceRewards.earned(outcome) ? economy.grantRaceBox(nextOp("race-box"), today, now) : nil
         let reward = GrandGearSim.RacePay.duel(economy, nextOp("race"), outcome, campaign.config.races[race], today)
+        if race == 0, let now = onboarding { onboarding = now.on(outcome.win == nil ? .raceLost : .raceWon) }
         save()
         return DuelPay(outcome: outcome, reward: reward, box: box)
     }

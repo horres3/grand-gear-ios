@@ -40,6 +40,7 @@ struct RootView: View {
     @State private var dyno: DynoGame?
     @State private var tune: TuneGame?
     @State private var flash: FlashBarGame?
+    @State private var flashPart: PartDef?
     @State private var rig: SuspensionRigGame?
     @State private var gearbox: GearboxRunGame?
     @State private var campaign: CampaignGame?
@@ -49,7 +50,8 @@ struct RootView: View {
         _data = State(initialValue: data)
         _wallet = StateObject(
             wrappedValue: Wallet(
-                config: data.economy, campaign: data.campaign, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max)
+                config: data.economy, campaign: data.campaign, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max),
+                newGame: RootView.newGame
             )
         )
     }
@@ -68,6 +70,13 @@ struct RootView: View {
         #else
         return 0
         #endif
+    }
+
+    private static var newGame: Onboarding {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "skipPrologue") { return .told }
+        #endif
+        return .start
     }
 
     private static var flashHits: [FlashZone] {
@@ -137,10 +146,32 @@ struct RootView: View {
         }
     }
 
+    private func openTrack() {
+        guard let step = wallet.prologueStep, PrologueGuide.lessonRace(step) else { return openCampaign() }
+        startLesson(step)
+    }
+
+    private func startLesson(_ step: PrologueStep) {
+        let config = wallet.campaign.config
+        var chosen = data
+        chosen.carIndex = GameData.carIds.firstIndex(of: config.playerCar) ?? carIndex
+        do {
+            let duel = Duel(
+                race: 0, opponent: try data.rivals.opponent(0), opponentTime: try data.rivals.time(0), art: data.rivals.arts[0],
+                name: CampaignTexts.king(data.texts, config.races[0].id), manualOnly: false
+            )
+            race = try RaceGame(data: chosen, wallet: wallet, distanceM: config.races[0].distance.meters, duel: duel, lesson: step)
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
     private func openDyno() {
         var chosen = data
         chosen.carIndex = carIndex
-        dyno = DynoGame(data: chosen)
+        let game = DynoGame(data: chosen, lesson: wallet.prologueStep == .dyno)
+        game.done = { wallet.onboardingEvent(.dynoDone) }
+        dyno = game
     }
 
     private func openTune(_ part: PartDef) -> Bool {
@@ -168,6 +199,10 @@ struct RootView: View {
     }
 
     private func openFlash(_ part: PartDef) -> Bool {
+        openFlash(part, practice: wallet.prologueStep == .flash)
+    }
+
+    private func openFlash(_ part: PartDef, practice: Bool) -> Bool {
         var chosen = data
         chosen.carIndex = carIndex
         let car = chosen.car
@@ -176,13 +211,18 @@ struct RootView: View {
         do {
             game = try FlashBarGame(
                 car: car, bar: data.flashBar, tune: data.tune, suspension: data.suspension, texts: data.texts, tier: tier,
-                current: data.flashShare[car.id] ?? 0.0, seed: .random(in: .min ... .max), hits: RootView.flashHits
+                current: data.flashShare[car.id] ?? 0.0, seed: .random(in: .min ... .max), hits: RootView.flashHits, practice: practice,
+                lesson: wallet.prologueStep == .flash
             )
         } catch {
             failure = "\(error)"
             return true
         }
-        guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        if practice {
+            flashPart = part
+        } else {
+            guard case .spent = wallet.spend(carId: car.id, partId: part.id, tier: tier) else { return false }
+        }
         flash = game
         return true
     }
@@ -192,7 +232,15 @@ struct RootView: View {
             data.flashed[game.car.id] = gain.maps
             data.flashShare[game.car.id] = gain.share
         }
+        if game.lesson, !game.practice, game.run.finished { wallet.onboardingEvent(.flashDone) }
         flash = nil
+    }
+
+    private func flashForReal() {
+        flash = nil
+        guard let part = flashPart else { return }
+        flashPart = nil
+        if !openFlash(part, practice: false) { place = .garage }
     }
 
     private func openRig(_ part: PartDef) -> Bool {
@@ -246,18 +294,35 @@ struct RootView: View {
                 RaceView(game: race) {
                     race.close()
                     self.race = nil
-                    if race.duel != nil { openCampaign(focus: race.mapFocus) }
+                    if race.lesson != nil {
+                        if race.duelResult?.won == true { openCampaign() } else { place = .menu }
+                    } else if race.duel != nil {
+                        openCampaign(focus: race.mapFocus)
+                    }
+                } toGarage: {
+                    race.close()
+                    self.race = nil
+                    place = .garage
                 }
                 .id(ObjectIdentifier(race))
             } else if let dyno {
-                DynoView(game: dyno) {
+                DynoView(game: dyno, leave: {
                     dyno.close()
                     self.dyno = nil
-                }
+                }, skip: {
+                    wallet.onboardingEvent(.skip)
+                    dyno.close()
+                    self.dyno = nil
+                    place = .menu
+                })
             } else if let tune {
                 TuneView(game: tune, art: data.cars[carIndex].art) { closeTune(tune, $0) }
             } else if let flash {
-                FlashBarView(game: flash) { closeFlash(flash) }
+                FlashBarView(game: flash, leave: { closeFlash(flash) }, practiceGo: flashForReal, skip: {
+                    wallet.onboardingEvent(.skip)
+                    closeFlash(flash)
+                    place = .menu
+                })
             } else if let rig {
                 SuspensionRigView(game: rig, art: data.cars[carIndex].art) { closeRig(rig) }
             } else if let gearbox {
@@ -267,7 +332,7 @@ struct RootView: View {
                 case .menu:
                     MenuView(
                         data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards },
-                        track: { openCampaign() }, start: start
+                        track: openTrack, start: start
                     )
                 case .garage:
                     GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox) { place = .menu }

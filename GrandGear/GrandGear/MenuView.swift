@@ -150,8 +150,19 @@ struct MenuView: View {
     let rewards: () -> Void
     let track: () -> Void
     let start: () -> Void
+    @State private var keys = CoachShow(.keys, prologuePart: PrologueGuide.part(.keys), top: true, skip: true)
 
     private var texts: Texts { data.texts }
+
+    private var cue: CoachPoint? {
+        guard let step = wallet.prologueStep, let hub = PrologueGuide.hub(step) else { return nil }
+        return CoachPoint(target: hub.target == .track ? "track" : "garage", key: hub.key, part: PrologueGuide.part(step))
+    }
+
+    private func nextKeys() {
+        var show = keys
+        if show.next() { wallet.onboardingEvent(.sceneDone) } else { keys = show }
+    }
 
     private func text(_ string: String, _ font: String, _ size: CGFloat, _ color: UIColor, k: CGFloat) -> some View {
         Text(string)
@@ -235,9 +246,11 @@ struct MenuView: View {
 
             Plate(label: trackLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "track", label: trackLabel, action: track)
+                .coachTarget("track")
                 .at(MenuView.stageX, 636, 150, 60, k: k)
             Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garage", label: garageLabel, action: garage)
+                .coachTarget("garage")
                 .at(MenuView.stageX + 162, 636, 150, 60, k: k)
             Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "rewards", label: rewardsLabel, action: rewards)
@@ -293,7 +306,16 @@ struct MenuView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(edges: .vertical)
         }
+        .coachPoint(cue, texts: texts) { wallet.onboardingEvent(.skip) }
+        .overlay {
+            if wallet.prologueStep == .keys {
+                CoachLayer(show: keys, texts: texts, skip: { wallet.onboardingEvent(.skip) }, next: nextKeys)
+            }
+        }
         .background(Theme.bg.color.ignoresSafeArea())
-        .onAppear { wallet.tick() }
+        .onAppear {
+            wallet.tick()
+            if wallet.prologueStep != nil, let i = GameData.carIds.firstIndex(of: wallet.campaign.config.playerCar) { carIndex = i }
+        }
     }
 }

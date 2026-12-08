@@ -142,6 +142,8 @@ final class DynoGame: ObservableObject {
     private(set) var peakPower = DynoPeak(value: 0, rpm: 0)
     private(set) var rows: [DynoShiftRow] = []
     private(set) var problem: String?
+    let lesson: Bool
+    var done: () -> Void = {}
     @Published private(set) var paused = false
     private var pendingShift = 0
     private var acc = 0.0
@@ -149,13 +151,14 @@ final class DynoGame: ObservableObject {
     private var soundRpm: Double
     private var last: Date?
 
-    init(car: CarConfig, texts: Texts, sound: EngineSound? = nil, problem: String? = nil) {
+    init(car: CarConfig, texts: Texts, sound: EngineSound? = nil, problem: String? = nil, lesson: Bool = false) {
         self.car = car
+        self.lesson = lesson
         words = DynoWords(texts: texts)
         scales = DynoScales(car)
         self.sound = sound
         self.problem = problem
-        run = DynoRun(car)
+        run = DynoRun(car, auto: lesson)
         soundRpm = run.rpm
         audioWatch = [AVAudioSession.interruptionNotification, .AVAudioEngineConfigurationChange].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -164,13 +167,24 @@ final class DynoGame: ObservableObject {
         }
     }
 
-    convenience init(data: GameData) {
+    convenience init(data: GameData, lesson: Bool = false) {
         do {
             let sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
-            self.init(car: data.car, texts: data.texts, sound: sound)
+            self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson)
         } catch {
-            self.init(car: data.car, texts: data.texts, problem: "\(error)")
+            self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson)
         }
+    }
+
+    var point: CoachPoint? {
+        guard lesson, !started else { return nil }
+        return CoachPoint(target: "dynoGas", key: "grand_gear_coach_dyno_run", part: PrologueGuide.part(.dyno), left: true)
+    }
+
+    var rayText: String {
+        guard lesson, !run.aborted else { return "" }
+        let line = car.ecu != .neutral ? "dyno_gain" : "dyno_flat"
+        return texts.format("grand_gear_coach_says", texts.get("grand_gear_coach_ray"), texts.get("grand_gear_coach_\(line)"))
     }
 
     deinit {
@@ -271,6 +285,7 @@ final class DynoGame: ObservableObject {
 
     private func finish() {
         gasHeld = false
+        if lesson && !run.aborted { done() }
         do {
             rows = try words.rows(car, run.shifts)
         } catch {

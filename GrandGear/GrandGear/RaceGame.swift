@@ -77,22 +77,28 @@ final class RaceGame: ObservableObject {
         didSet { refreshCoach() }
     }
     @Published private(set) var coach: CoachShow?
+    @Published var shiftHold = false
+    @Published private(set) var hintLine = ""
+    private(set) var lesson: PrologueStep?
     private var resultScene: CoachScene?
     private var resultArg = ""
     private(set) var startMs: Int64 = 0
 
-    init(data: GameData, wallet: Wallet, distanceM: Double, duel: Duel? = nil) throws {
+    static func autoShift(duel: Duel?, lesson: PrologueStep?) -> Bool { lesson != .rematch && !(duel?.manualOnly ?? false) }
+
+    init(data: GameData, wallet: Wallet, distanceM: Double, duel: Duel? = nil, lesson: PrologueStep? = nil) throws {
         self.data = data
         self.wallet = wallet
         self.distanceM = distanceM
         self.duel = duel
-        autoShift = !(duel?.manualOnly ?? false)
+        self.lesson = lesson
+        autoShift = RaceGame.autoShift(duel: duel, lesson: lesson)
         let screen = UIScreen.main
         let landscape = CGSize(width: Swift.max(screen.bounds.width, screen.bounds.height), height: Swift.min(screen.bounds.width, screen.bounds.height))
         let cabin = UserDefaults.standard.bool(forKey: RaceGame.cockpitKey)
         cockpitView = cabin
         scene = try RaceScene(
-            data: data, distanceM: distanceM, duel: duel, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale
+            data: data, distanceM: distanceM, duel: duel, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale, lesson: lesson
         )
         do {
             sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
@@ -114,6 +120,21 @@ final class RaceGame: ObservableObject {
     var keysArmed: Bool { Date().timeIntervalSince(openedAt) >= RaceGame.keysGraceS }
 
     var raceInProgress: Bool { started && result == nil }
+
+    var gearsShown: Bool { lesson != .race }
+
+    var autoShown: Bool { lesson == nil }
+
+    var garageNext: Bool { lesson == .race && duelResult?.won != true }
+
+    var point: CoachPoint? {
+        guard let lesson, result == nil else { return nil }
+        let part = PrologueGuide.part(lesson)
+        if shiftHold { return CoachPoint(target: "shiftUp", key: "grand_gear_coach_rematch_pause", part: part, mode: .hint, skip: false) }
+        if started { return nil }
+        if lesson == .race { return CoachPoint(target: "gas", key: "grand_gear_coach_race_start", part: part, mode: .hint, skip: false) }
+        return CoachPoint(target: "shiftUp", key: "grand_gear_coach_rematch_start", part: part, mode: .hint, skip: false)
+    }
 
     func close() {
         gasHeld = false
@@ -227,7 +248,18 @@ final class RaceGame: ObservableObject {
                     carName: { id in cars.first { $0.config.id == id }?.config.name ?? id },
                     cooled: pay.outcome.win != nil && wallet.campaign.heat.coolingLeftMs(data.car.id, wallet.now) > 0
                 )
-                do { try showResultScene(duel, pay.outcome) } catch { problem = "\(error)" }
+                if let lesson {
+                    let gap = data.texts.number(PrologueGuide.gapMeters(playerTime: time, opponentTime: duel.opponentTime, finishSpeedMs: result.finishSpeedMs), digits: 1)
+                    let ray = data.texts.get("grand_gear_coach_ray")
+                    if pay.outcome.win != nil {
+                        coach = CoachShow(.win, arg: gap, prologuePart: PrologueGuide.parts)
+                    } else {
+                        let line = lesson == .race ? data.texts.format("grand_gear_coach_race_lost", gap) : data.texts.get("grand_gear_coach_rematch_lost")
+                        hintLine = data.texts.format("grand_gear_coach_says", ray, line)
+                    }
+                } else {
+                    do { try showResultScene(duel, pay.outcome) } catch { problem = "\(error)" }
+                }
             } catch {
                 reward = 0
                 boxLine = ""
@@ -245,6 +277,12 @@ final class RaceGame: ObservableObject {
     }
 
     func retry() {
+        if let lesson, wallet.prologueStep != lesson {
+            self.lesson = nil
+            autoShift = true
+        }
+        hintLine = ""
+        shiftHold = false
         do {
             try scene.restart()
             gasHeld = false

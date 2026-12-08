@@ -36,6 +36,10 @@ final class FlashBarGame: ObservableObject {
     let texts: Texts
     let run: FlashBarRun
     let attempts: Int
+    let practice: Bool
+    let lesson: Bool
+    private(set) var practiced = false
+    private(set) var practiceText = ""
     private let tune: TuneConfig
     private let suspension: SuspensionConfig
     private let current: Double
@@ -59,8 +63,10 @@ final class FlashBarGame: ObservableObject {
 
     init(
         car: CarConfig, bar: FlashBarConfig, tune: TuneConfig, suspension: SuspensionConfig, texts: Texts, tier: PartTier, current: Double, seed: Int64,
-        hits: [FlashZone] = []
+        hits: [FlashZone] = [], practice: Bool = false, lesson: Bool = false
     ) throws {
+        self.practice = practice
+        self.lesson = lesson
         var factory = car
         factory.ecu = .neutral
         self.car = factory
@@ -75,7 +81,33 @@ final class FlashBarGame: ObservableObject {
         attempts = run.attemptsLeft
     }
 
-    var covered: Bool { frozen || leaving || run.finished }
+    var covered: Bool { frozen || leaving || run.finished || practiced }
+
+    var point: CoachPoint? {
+        guard practice, !practiced else { return nil }
+        return CoachPoint(target: "flashButton", key: "grand_gear_coach_practice", part: PrologueGuide.part(.flash), left: true)
+    }
+
+    var rayText: String {
+        guard lesson, run.finished else { return "" }
+        let line: String
+        switch run.outcome {
+        case .blue, .purple: line = kept ? "flash_nothing" : "flash_gain"
+        case .burned: line = "flash_burned"
+        default: line = "flash_nothing"
+        }
+        return texts.format("grand_gear_coach_says", texts.get("grand_gear_coach_ray"), texts.get("grand_gear_coach_\(line)"))
+    }
+
+    static func practiceLine(_ texts: Texts, _ zone: FlashZone?) -> String {
+        switch zone {
+        case .blue: return texts.get("grand_gear_coach_practice_blue")
+        case .purple: return texts.get("grand_gear_coach_practice_purple")
+        case .red: return texts.get("grand_gear_coach_practice_red")
+        case .grey: return texts.get("grand_gear_coach_practice_grey")
+        case nil: return texts.get("grand_gear_coach_practice_none")
+        }
+    }
 
     var bluePercent: String { words.whole(bar.blueShare * 100) }
 
@@ -138,6 +170,16 @@ final class FlashBarGame: ObservableObject {
             run.step(press: press)
             if press || script.isEmpty { pressPending = false }
             acc -= Sim.dt
+            if practice, press {
+                practiced = true
+                practiceText = FlashBarGame.practiceLine(texts, run.lastPress)
+                return
+            }
+        }
+        if practice, run.finished {
+            practiced = true
+            practiceText = FlashBarGame.practiceLine(texts, run.lastPress)
+            return
         }
         if run.finished { build() }
     }
