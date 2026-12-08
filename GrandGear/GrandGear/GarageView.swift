@@ -188,6 +188,7 @@ struct GarageView: View {
     @State private var spent = 0
     @State private var spentText = ""
     @State private var plan: CoachShow?
+    @State private var ironCue = false
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var texts: Texts { data.texts }
@@ -240,7 +241,13 @@ struct GarageView: View {
         return .street
     }
 
+    private var ironDue: Bool { EngineGate.open(wallet.campaign) && wallet.prologueStep == nil && spot == .street }
+
     private var cue: CoachPoint? {
+        if wallet.prologueStep == nil {
+            guard ironCue, spot == .street, wallet.economy.owns(car.id) else { return nil }
+            return CoachPoint(target: "engine", key: "grand_gear_coach_engine_iron_go", part: 0, mode: .hint, skip: false)
+        }
         guard let step = wallet.prologueStep, step != .plan, let cue = PrologueGuide.garage(step, spot, haveConnector: haveConnector) else { return nil }
         let target: String
         switch cue.target {
@@ -511,6 +518,7 @@ struct GarageView: View {
         Plate(label: note.isEmpty ? title : "", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: enabled)
             .pressable(id: "engine", label: title) { if enabled { engine() } }
             .at(1090, 200, 160, 90, k: k)
+        coachSpot("engine", 1090, 200, 160, 90, k: k)
         if !note.isEmpty {
             text(title, FontName.bold, FontSize.ui, enabled ? Theme.text : Theme.muted, k: k).allowsHitTesting(false).at(1098, 238, 144, 41, k: k)
             small(note, open ? Theme.accent2 : Theme.muted, k: k).accessibilityIdentifier("engineNote").allowsHitTesting(false).at(1098, 209, 144, 31, k: k)
@@ -588,6 +596,7 @@ struct GarageView: View {
             }
         }
         .coachPoint(cue, texts: texts) { wallet.onboardingEvent(.skip) }
+        .rayOnce(.engineIron, .engineScene, wallet: wallet, texts: texts, active: ironDue) { ironCue = true }
         .overlay {
             if wallet.prologueStep == .plan, let plan {
                 CoachLayer(show: plan, texts: texts, skip: { wallet.onboardingEvent(.skip) }, next: nextPlan)

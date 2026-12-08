@@ -290,6 +290,7 @@ struct EngineView: View {
     var body: some View {
         BoardScreen(covered: false, content: board, cover: { _ in EmptyView() })
             .onReceive(second) { _ in wallet.tick() }
+            .rayOnce(.engineOrder, .engineOrderLine, wallet: wallet, texts: texts, active: !wallet.workshop.orderList.isEmpty, arg: String(data.works.shop.raceCutMs / 60_000))
             .task(id: noted) {
                 guard !note.isEmpty else { return }
                 try? await Task.sleep(nanoseconds: noteNs)
@@ -318,6 +319,7 @@ struct EngineView: View {
 }
 
 struct EngineOrderView: View {
+    static let shortKit = "pistons_short"
     private static let cardsX: CGFloat = 30
     private static let cardsW: CGFloat = 1220
     private static let cardsTop: CGFloat = 610
@@ -508,6 +510,7 @@ struct EngineOrderView: View {
     var body: some View {
         BoardScreen(covered: false, content: board, cover: { _ in EmptyView() })
             .onReceive(second) { _ in wallet.tick() }
+            .rayOnce(.engineShort, .engineShortLine, wallet: wallet, texts: texts, active: variants.contains { $0.id == EngineOrderView.shortKit })
             .task {
                 let car = data.built(carIndex)
                 let works = data.works

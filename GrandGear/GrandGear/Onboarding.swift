@@ -131,6 +131,7 @@ enum CoachScene: CaseIterable {
     case chapter1, docksWin, chapter2, ringWin, chapter3, finale, heat, club, clubLostDyno, clubLostKing
     case port, portWin, airfield, airfieldWin, salt, saltWin
     case box, stock, merge
+    case engineIron, engineOrder, engineShort, engineStrip, engineFitted, engineRed
 
     var lines: [CoachSay] {
         switch self {
@@ -156,6 +157,12 @@ enum CoachScene: CaseIterable {
         case .box: return [CoachSay(.ray, "box_first")]
         case .stock: return [CoachSay(.ray, "stock_first")]
         case .merge: return [CoachSay(.ray, "merge_first")]
+        case .engineIron: return [CoachSay(.ray, "engine_iron"), CoachSay(.ray, "engine_iron_parts")]
+        case .engineOrder: return [CoachSay(.ray, "engine_order")]
+        case .engineShort: return [CoachSay(.ray, "engine_short")]
+        case .engineStrip: return [CoachSay(.ray, "engine_strip")]
+        case .engineFitted: return [CoachSay(.ray, "engine_fitted")]
+        case .engineRed: return [CoachSay(.ray, "engine_red")]
         }
     }
 

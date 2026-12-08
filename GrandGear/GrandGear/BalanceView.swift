@@ -24,6 +24,7 @@ struct BalanceView: View {
     @ObservedObject var wallet: Wallet
     let was: Double
     let leave: () -> Void
+    var practiceGo: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
 
     private var texts: Texts { data.texts }
@@ -160,7 +161,11 @@ struct BalanceView: View {
         let sw = BalanceView.sideW
         let top = BalanceView.sideTop
         boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "balanceBack", k: k) { if !game.back() { leave() } }
-        engineLine(texts.get("grand_gear_balance_title"), 250, 702, 980, .leading, Theme.text, size: FontSize.title, k: k)
+        engineLine(texts.get(game.practice ? "grand_gear_coach_practice_title" : "grand_gear_balance_title"), 250, 702, 680, .leading, Theme.text, size: FontSize.title, k: k)
+            .accessibilityIdentifier("balanceTitle")
+        if game.practice && !game.covered {
+            boardKey(texts.get("grand_gear_coach_skip_lesson"), 930, 640, 320, 56, size: FontSize.small, id: "skipLesson", k: k, action: practiceGo)
+        }
         engineLine(subtitle, 250, 644, 980, .leading, Theme.muted, k: k).accessibilityIdentifier("balanceSubtitle")
         enginePlate(Theme.shade2, 30, 24, 820, 582, k: k)
         enginePlate(Theme.shade2, sx, top - BalanceView.headH, sw, BalanceView.headH, k: k)
@@ -234,6 +239,7 @@ struct BalanceView: View {
         Plate(label: key, primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
             .pressable(id: "balancePress", label: key, selected: true, action: game.press)
             .at(sx, 24, sw, 104, k: k)
+        coachSpot("balancePress", sx, 24, sw, 104, k: k)
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -247,6 +253,15 @@ struct BalanceView: View {
             .at(340, 330, 600, 70, k: k, alignment: .topLeading)
         boardKey(texts.get("grand_gear_tune_leave_stay"), 340, 260, 290, 64, primary: true, id: "balanceStay", k: k, action: game.stay)
         boardKey(texts.get("grand_gear_tune_leave_go"), 650, 260, 290, 64, id: "balanceGo", k: k, action: game.leave)
+    }
+
+    private var practiceLine: String {
+        switch game.run.lastPress {
+        case .blue: return texts.get("grand_gear_coach_practice_blue")
+        case .purple: return texts.get("grand_gear_coach_practice_purple")
+        case .grey: return texts.get("grand_gear_coach_practice_grey")
+        default: return texts.format("grand_gear_coach_balance_practice_red", retryMinutes)
+        }
     }
 
     private var outcomeText: String {
@@ -300,6 +315,11 @@ struct BalanceView: View {
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.leaving {
             leaving(k)
+        } else if game.practiced {
+            practiceCover(
+                texts, zone: game.run.lastPress, badge: true, line: practiceLine, done: "grand_gear_coach_balance_done", go: "grand_gear_coach_balance_go", k: k,
+                action: practiceGo
+            )
         } else if game.concluded {
             result(k)
         } else {
@@ -312,7 +332,10 @@ struct BalanceView: View {
             BoardScreen(covered: game.covered, content: board, cover: cover)
                 .onChange(of: frame.date) { game.frame($0) }
         }
+        .coachPoint(game.point, texts: texts) {}
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
+        .rayOnce(.engineFitted, .engineFitLine, wallet: wallet, texts: texts, active: game.resultShown && game.fitted)
+        .rayOnce(.engineRed, .engineRedLine, wallet: wallet, texts: texts, active: game.resultShown && !game.fitted)
     }
 }

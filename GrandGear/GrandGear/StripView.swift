@@ -352,6 +352,7 @@ struct EngineStripView: View {
                 finishIfDone()
             }
             .onChange(of: scenePhase) { if $0 == .background && !game.board.finished { game.startOver() } }
+            .rayOnce(.engineStrip, .engineStripLine, wallet: wallet, texts: texts)
     }
 }
 
