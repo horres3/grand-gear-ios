@@ -403,6 +403,39 @@ final class EngineUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-3-race")
     }
 
+    private func stockDyno(_ w: Words, _ prefix: String) {
+        let fitted = "\"workshop\":{\"cars\":{\"kaze_sx2\":{\"fitted\":{\"pistons_light\":0.55},\"shelf\":{}}},\"orders\":[],\"placed\":0,\"stripped\":[]}"
+        let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: fitted))
+        app.buttons["garage"].tap()
+        app.buttons["dyno"].tap()
+        XCTAssertTrue(app.staticTexts["dynoTitle"].waitForExistence(timeout: 5))
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-stock-0-open")
+        text(app, "dynoStock", w.stockLegend)
+        text(app, "dynoRedline", w.stockRedline)
+        XCTAssertFalse(app.staticTexts["dynoFactory"].exists)
+        app.buttons["dynoAuto"].tap()
+        app.buttons["dynoGas"].press(forDuration: 8)
+        text(app, "dynoStock", w.stockLegend)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-stock-1-pull")
+        app.buttons["dynoGas"].press(forDuration: 30)
+        XCTAssertTrue(app.staticTexts["dynoResultTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["dynoBest0"].label, w.stockBest)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-stock-2-result")
+        app.buttons["dynoAgain"].tap()
+        text(app, "dynoStock", w.stockLegend)
+        text(app, "dynoRedline", w.stockRedline)
+        app.buttons["dynoBack"].tap()
+        XCTAssertTrue(app.buttons["dyno"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        let plain = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: "\"workshop\":{\"cars\":{},\"orders\":[],\"placed\":0,\"stripped\":[]}"))
+        plain.buttons["garage"].tap()
+        plain.buttons["dyno"].tap()
+        XCTAssertTrue(plain.staticTexts["dynoTitle"].waitForExistence(timeout: 5))
+        XCTAssertFalse(plain.staticTexts["dynoStock"].exists)
+        XCTAssertFalse(plain.staticTexts["dynoRedline"].exists)
+    }
+
     private func factoryHalfMile() -> Double {
         guard let url = Bundle(for: EngineUITests.self).url(forResource: "races", withExtension: "json"), let data = try? Data(contentsOf: url),
             let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let races = root["races"] as? [[String: Any]],
@@ -516,6 +549,14 @@ final class EngineUITests: XCTestCase {
 
     func testRussianAStrippedPartIsBalancedWithASecondTryAndFittedPurple() {
         balance(.russian, "ru")
+    }
+
+    func testRussianTheDynoShowsTheFactoryEngineAsDotsAndTheNewLimiter() {
+        stockDyno(.russian, "ru")
+    }
+
+    func testEnglishTheDynoShowsTheFactoryEngineAsDotsAndTheNewLimiter() {
+        stockDyno(.english, "en")
     }
 
     func testEnglishAStrippedPartIsBalancedWithASecondTryAndFittedPurple() {
@@ -807,6 +848,9 @@ private struct Words {
     let greyFit: String
     let greyChange: String
     let flywheelGrey: String
+    let stockLegend: String
+    let stockRedline: String
+    let stockBest: String
 
     func tries(_ n: Int) -> String { "\(triesWord): \(n)" }
 
@@ -823,7 +867,8 @@ private struct Words {
         firstClutch: "First: clutch cover", of: "of", done: "done",
         balanceKaze: "Kaze SX-2 · fitting: Light set · part: grey", weightOne: "WEIGHT 1 of 3", triesWord: "tries", tryTake: "x1 · take", tryTaken: "x1 · taken",
         purpleFit: "A purple fit: right in the diamond", qualityChange: "0 > 70 %", lightPurple: "Light set · purple, 70%",
-        leaveTitle: "Drop the fit?", redFit: "Red zone. The part is fine, try again in 15 min", retryWait: "Fit again in 15 min", greyFit: "Out of tries: a grey fit", greyChange: "0 > 40 %", flywheelGrey: "Light flywheel · grey, 40%"
+        leaveTitle: "Drop the fit?", redFit: "Red zone. The part is fine, try again in 15 min", retryWait: "Fit again in 15 min", greyFit: "Out of tries: a grey fit", greyChange: "0 > 40 %", flywheelGrey: "Light flywheel · grey, 40%",
+        stockLegend: "factory engine (dots)", stockRedline: "limiter 7420 (+220)", stockBest: "7420 (limiter)"
     )
 
     static let russian = Words(
@@ -840,7 +885,8 @@ private struct Words {
         balanceKaze: "Kaze SX-2 · ставим: Лёгкий комплект · деталь: серая", weightOne: "ГРУЗ 1 из 3", triesWord: "попыток", tryTake: "x1 · взять", tryTaken: "x1 · взята",
         purpleFit: "Сиреневая установка: точно в ромб", qualityChange: "0 > 70 %", lightPurple: "Лёгкий комплект · сиреневая, 70 %",
         leaveTitle: "Бросить установку?", redFit: "Красная зона. Деталь цела, повтор через 15 мин", retryWait: "Повтор установки через 15 мин",
-        greyFit: "Попытки кончились: серая установка", greyChange: "0 > 40 %", flywheelGrey: "Лёгкий маховик · серая, 40 %"
+        greyFit: "Попытки кончились: серая установка", greyChange: "0 > 40 %", flywheelGrey: "Лёгкий маховик · серая, 40 %",
+        stockLegend: "заводской мотор (точки)", stockRedline: "отсечка 7420 (+220)", stockBest: "7420 (отсечка)"
     )
 }
 

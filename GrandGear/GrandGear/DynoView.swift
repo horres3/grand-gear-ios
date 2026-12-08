@@ -81,6 +81,12 @@ struct DynoView: View {
             stock.addLine(to: s.point(a.sx(p1.rpm / scales.axisRpm), a.sy(p1.power / scales.powerMax)))
         }
         stroke(s, stock, Theme.muted, 3)
+        if scales.stock.worked {
+            for p in scales.stock.curve {
+                s.circle(a.sx(p.rpm / scales.axisRpm), a.sy(p.torque / scales.torqueMax), 2.5, Theme.text.color)
+                s.circle(a.sx(p.rpm / scales.axisRpm), a.sy(p.power / scales.powerMax), 2.5, Theme.text.color)
+            }
+        }
 
         var torque = Trace()
         var power = Trace()
@@ -242,10 +248,24 @@ struct DynoView: View {
             let a = DynoChart.engine
             put(texts.get("grand_gear_dyno_legend_factory"), a.x + a.w - 380, a.y - 34, 380, .trailing, Theme.muted, id: "dynoFactory", k: k)
         }
+        stockNotes(k)
         readouts(k)
         keys(k)
         if let problem = game.problem {
             put(problem, 950, 680, 310, .trailing, Theme.text, id: "problem", k: k)
+        }
+    }
+
+    @ViewBuilder private func stockNotes(_ k: CGFloat) -> some View {
+        let a = DynoChart.engine
+        let scales = game.scales
+        if scales.stock.worked {
+            put(texts.get("grand_gear_dyno_legend_stock"), a.panelX + DynoChart.panelW - 320, DynoChart.panelY + DynoChart.panelH - 14, 300, .trailing, Theme.text, id: "dynoStock", k: k)
+        }
+        let redline = game.car.engine.redlineRpm
+        let note = game.words.redline(redline, moved: scales.stock.redlineMove)
+        if !note.isEmpty {
+            put(note, a.sx(Swift.min(redline, scales.redlineFrom) / scales.axisRpm) - 312, a.y + 30, 300, .trailing, Theme.muted, id: "dynoRedline", k: k)
         }
     }
 

@@ -162,4 +162,63 @@ final class DynoScreenTests: XCTestCase {
         XCTAssertEqual(DynoScales.ticks(450).map(words.whole), ["0", "113", "225", "338", "450"])
         XCTAssertEqual(words.power(179.4), "179 / 241")
     }
+
+    func testAFactoryEngineHasNoStockLine() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let kaze = data.cars[0].config
+        let plain = DynoStock(kaze, stepRpm: 200)
+        XCTAssertFalse(plain.worked)
+        XCTAssertEqual(plain.redlineMove, 0)
+        XCTAssertEqual(plain.axisRpm, kaze.engine.redlineRpm)
+        let flashed = try TuneCheck.withTune(kaze, data.tune, try TuneCheck.shareTune(kaze, data.tune, share: 0.5))
+        XCTAssertFalse(DynoStock(flashed, stepRpm: 200).worked)
+        XCTAssertEqual(DynoWords(texts: data.texts).redline(kaze.engine.redlineRpm, moved: 0), "")
+    }
+
+    func testTheStockLineIsTheFactoryEngineWithTheFactoryMap() throws {
+        let data = try GameData.load(preferredLanguages: ["ru"])
+        let kaze = data.cars[0].config
+        let flashed = try TuneCheck.withTune(kaze, data.tune, try TuneCheck.shareTune(kaze, data.tune, share: 0.5))
+        let built = try EngineFit.built(flashed, data.works, try EngineSetup(quality: ["pistons_light": 0.55]), data.tune, 0.5)
+        let stock = DynoStock(built, stepRpm: 200)
+        XCTAssertTrue(stock.worked)
+        XCTAssertEqual(stock.redlineMove, 220, accuracy: 1e-9)
+        XCTAssertEqual(stock.axisRpm, built.engine.redlineRpm)
+        XCTAssertEqual(stock.curve.first?.rpm, kaze.engine.idleRpm)
+        XCTAssertEqual(stock.curve.last?.rpm, kaze.engine.redlineRpm)
+        for p in stock.curve {
+            XCTAssertEqual(p.torque, Dyno.torqueNm(kaze, rpm: p.rpm))
+            XCTAssertEqual(p.power, Dyno.powerKw(kaze, rpm: p.rpm))
+        }
+        XCTAssertEqual(stock.peakTorque, Dyno.peakTorque(kaze).value)
+        XCTAssertEqual(stock.peakPower, Dyno.peakPower(kaze).value)
+        let scales = DynoScales(built)
+        XCTAssertEqual(scales.axisRpm, built.engine.redlineRpm)
+        XCTAssertEqual(scales.redlineFrom, kaze.engine.redlineRpm)
+        XCTAssertEqual(DynoWords(texts: data.texts).redline(built.engine.redlineRpm, moved: stock.redlineMove), "отсечка 7420 (+220)")
+    }
+
+    func testAWorkThatKeepsTheRedlineStillShowsTheStockLine() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let kaze = data.cars[0].config
+        let built = try EngineFit.built(kaze, data.works, try EngineSetup(quality: ["flywheel_light": 1.0]), data.tune, 0)
+        let stock = DynoStock(built, stepRpm: 200)
+        XCTAssertTrue(stock.worked)
+        XCTAssertEqual(stock.redlineMove, 0)
+        XCTAssertEqual(stock.axisRpm, kaze.engine.redlineRpm)
+    }
+
+    func testTheAxisCoversTheHigherOfTheTwoRedlines() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let kaze = data.cars[0].config
+        let built = try EngineFit.built(kaze, data.works, try EngineSetup(quality: ["crank_balance": 1.0]), data.tune, 0)
+        let lowered = try CarConfig(
+            id: kaze.id, name: kaze.name, body: kaze.body, engine: built.engine, transmission: kaze.transmission, shiftLightRpm: built.shiftLightRpm
+        ).withEngine(kaze.engine, shiftLightRpm: kaze.shiftLightRpm, shiftRpm: kaze.shiftRpm)
+        let stock = DynoStock(lowered, stepRpm: 200)
+        XCTAssertEqual(stock.redlineMove, -200, accuracy: 1e-9)
+        XCTAssertEqual(stock.axisRpm, built.engine.redlineRpm)
+        XCTAssertEqual(DynoWords(texts: data.texts).redline(kaze.engine.redlineRpm, moved: stock.redlineMove), "limiter 7200 (-200)")
+        XCTAssertEqual(DynoScales(lowered).rpmTicks, Int(built.engine.redlineRpm / 1000))
+    }
 }
