@@ -8,6 +8,8 @@ final class CoachLessonsUITests: XCTestCase {
         "title": "ПРИСТРЕЛКА",
         "gearbox": "Это пристрелка: шестерня цела. Жми, когда стрелка в синей зоне. Красная значит отсечка.",
         "blue": "Синее: по-настоящему это была бы прибавка.",
+        "zones": "Синее: по-настоящему это была бы прибавка.|Сиреневое: лучше не бывает.|Красное: по-настоящему деталь бы сгорела.|Серое: мимо, но была бы ещё попытка.",
+        "readingStart": "Стенд подсказал: пружина ",
         "gearboxDone": "Это была пристрелка: шестерня цела. Теперь обкатка по-настоящему.",
         "gearboxGo": "ОБКАТЫВАТЬ",
         "gearboxTitle": "ОБКАТКА КОРОБКИ: Kaze SX-2",
@@ -27,6 +29,8 @@ final class CoachLessonsUITests: XCTestCase {
         "title": "PRACTICE SHOT",
         "gearbox": "This is a practice shot: the gear is safe. Press when the needle is in the blue zone. Red means the limiter.",
         "blue": "Blue: for real, that would be a gain.",
+        "zones": "Blue: for real, that would be a gain.|Purple: it doesn't get better than that.|Red: for real, the part would have burned.|Grey: a miss, but you'd get another try.",
+        "readingStart": "The rig says: spring ",
         "gearboxDone": "That was a practice shot: the gear is safe. Now the run-in for real.",
         "gearboxGo": "RUN IT IN",
         "gearboxTitle": "GEARBOX RUN-IN: Kaze SX-2",
@@ -40,13 +44,15 @@ final class CoachLessonsUITests: XCTestCase {
         "stock1": "In stock: ",
     ]
 
+    private let release = ProcessInfo.processInfo.environment["GG_RELEASE_APP"] == "1"
+
     override func setUp() {
         continueAfterFailure = false
     }
 
-    private func save(marks: [String] = []) -> String {
+    private func save(marks: [String] = [], gears: Int = 5) -> String {
         let seen = marks.map { "\"\($0)\"" }.joined(separator: ",")
-        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"final_drive_gear\":[5,0,0],\"suspension_spring\":[2,0,0]},"
+        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"final_drive_gear\":[\(gears),0,0],\"suspension_spring\":[2,0,0]},"
             + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":5,"
             + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
             + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{},\"onboarding\":{\"step\":\"done\",\"marks\":[\(seen)]}}"
@@ -86,9 +92,10 @@ final class CoachLessonsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
     }
 
-    private func practiced(_ app: XCUIApplication, _ text: String?, _ done: String?, _ go: String?, _ shot: String) {
+    private func practiced(_ app: XCUIApplication, _ text: String?, _ done: String?, _ go: String?, _ shot: String, release allowed: (String) -> Bool) {
         XCTAssertTrue(app.buttons["practiceGo"].waitForExistence(timeout: 10))
-        XCTAssertEqual(label(app, "practiceText"), text)
+        let said = label(app, "practiceText")
+        if release { XCTAssertTrue(allowed(said), said) } else { XCTAssertEqual(said, text) }
         XCTAssertEqual(label(app, "practiceDone"), done)
         XCTAssertEqual(app.buttons["practiceGo"].label, go)
         XCTAssertFalse(app.buttons["skipLesson"].exists)
@@ -105,7 +112,9 @@ final class CoachLessonsUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "\(language)-lesson-3-gearbox-practice")
         app.buttons["gearboxButton"].tap()
         app.buttons["gearboxButton"].tap()
-        practiced(app, t["blue"], (t["ray"] ?? "") + (t["gearboxDone"] ?? ""), t["gearboxGo"], "\(language)-lesson-4-gearbox-practiced")
+        practiced(app, t["blue"], (t["ray"] ?? "") + (t["gearboxDone"] ?? ""), t["gearboxGo"], "\(language)-lesson-4-gearbox-practiced") {
+            (t["zones"] ?? "").components(separatedBy: "|").contains($0)
+        }
     }
 
     private func rigPractice(_ app: XCUIApplication, _ t: [String: String], _ language: String) {
@@ -116,7 +125,9 @@ final class CoachLessonsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["rigLaunches"].exists)
         keep(XCUIScreen.main.screenshot(), "\(language)-lesson-6-rig-practice")
         app.buttons["rigLaunch"].tap()
-        practiced(app, t["reading"], (t["ray"] ?? "") + (t["rigDone"] ?? ""), t["rigGo"], "\(language)-lesson-7-rig-practiced")
+        practiced(app, t["reading"], (t["ray"] ?? "") + (t["rigDone"] ?? ""), t["rigGo"], "\(language)-lesson-7-rig-practiced") {
+            $0.hasPrefix(t["readingStart"] ?? "-")
+        }
     }
 
     private func realGearbox(_ app: XCUIApplication, _ t: [String: String], left: Int, _ shot: String) {
@@ -199,5 +210,48 @@ final class CoachLessonsUITests: XCTestCase {
         realGearbox(app, t, left: 4, "en-lesson-11-veteran-gearbox")
         enter(app, 2, "rigTitle")
         realRig(app, t, left: 1, "en-lesson-12-veteran-rig")
+    }
+
+    func testRussianMergeWorksAfterTheLineAndARelaunchMidPracticeKeepsThePartAndTheLesson() {
+        let t = CoachLessonsUITests.ru
+        var app = launch(language: "ru", locale: "ru_RU", save: save(marks: ["box_line", "stock_line"], gears: 10))
+        app.buttons["garage"].tap()
+        app.buttons["stock"].tap()
+        XCTAssertFalse(any(app, "coachText").waitForExistence(timeout: 1))
+        app.buttons["chip10"].tap()
+        ray(app, t["merge"], "ru-lesson-13-merge-line")
+        app.buttons["mergeAction"].tap()
+        Thread.sleep(forTimeInterval: 0.3)
+        app.buttons["mergeAction"].tap()
+        XCTAssertTrue(app.staticTexts["mergeResult"].waitForExistence(timeout: 5))
+        keep(XCUIScreen.main.screenshot(), "ru-lesson-14-merged")
+        app.buttons["mergeAction"].tap()
+        app.buttons["stockBack"].tap()
+        let stock = label(app, "stock1")
+
+        enter(app, 1, "gearboxTitle")
+        XCTAssertEqual(label(app, "gearboxTitle"), t["title"])
+        app.buttons["gearboxBack"].tap()
+        XCTAssertEqual(label(app, "stock1"), stock)
+        enter(app, 1, "gearboxTitle")
+        XCTAssertEqual(label(app, "gearboxTitle"), t["title"])
+        app.buttons["gearboxButton"].tap()
+        keep(XCUIScreen.main.screenshot(), "ru-lesson-15-practice-running")
+        app.terminate()
+
+        app = launch(language: "ru", locale: "ru_RU", save: nil)
+        app.buttons["garage"].tap()
+        XCTAssertEqual(label(app, "stock1"), stock)
+        enter(app, 1, "gearboxTitle")
+        XCTAssertEqual(label(app, "gearboxTitle"), t["title"])
+        app.buttons["skipLesson"].tap()
+        let left = (Int(stock.components(separatedBy: " ").last ?? "") ?? 0) - 1
+        realGearbox(app, t, left: left, "ru-lesson-16-gearbox-skipped")
+        app.terminate()
+
+        app = launch(language: "ru", locale: "ru_RU", save: nil)
+        app.buttons["garage"].tap()
+        enter(app, 1, "gearboxTitle")
+        realGearbox(app, t, left: left - 1, "ru-lesson-17-gearbox-after-skip")
     }
 }

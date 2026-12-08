@@ -73,4 +73,21 @@ final class LessonTests: XCTestCase {
         XCTAssertEqual(changes, 1)
         watch.cancel()
     }
+
+    func testABottomedPracticeLaunchStillEndsThePractice() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let game = SuspensionRigGame(car: data.car, cfg: data.suspension, rig: data.rig, texts: data.texts, tier: .common, seed: 1, practice: true)
+        game.set(2, -3)
+        game.launch()
+        var left = 100
+        while game.animating && left > 0 {
+            game.advance(0.1)
+            left -= 1
+        }
+        XCTAssertTrue(game.bottomed)
+        XCTAssertTrue(game.practiced)
+        XCTAssertNil(game.rows)
+        XCTAssertFalse(game.canLaunch)
+        XCTAssertEqual(game.practiceText, data.texts.format("grand_gear_coach_rig_reading", game.springWord, game.damperWord))
+    }
 }
