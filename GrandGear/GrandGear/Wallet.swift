@@ -183,6 +183,14 @@ final class Wallet: ObservableObject {
         change { _ in _ = workshop.markStripped(nodeId) }
     }
 
+    func installWork(_ number: Int, _ outcome: FitOutcome) -> InstallResult {
+        change { now in (try? workshop.install(nextOp("shop-install"), number: number, outcome: outcome, nowMs: now)) ?? .unknownOrder }
+    }
+
+    func useExtraTry() -> Bool {
+        change { _ in economy.useConsumable(nextOp("extra-try"), .extraTry) }
+    }
+
     func swapWork(_ number: Int) -> InstallResult {
         change { now in (try? workshop.swap(nextOp("shop-swap"), number: number, nowMs: now)) ?? .unknownOrder }
     }

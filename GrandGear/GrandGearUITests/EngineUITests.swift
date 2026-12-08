@@ -224,8 +224,8 @@ final class EngineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["stripPress"].exists)
         keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-3-done")
         app.buttons["stripToGame"].tap()
-        text(app, "stripBand", w.soon)
-        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["balanceBack"].waitForExistence(timeout: 5))
+        app.buttons["balanceBack"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
         text(app, "engineStatus1", w.lightReady)
 
@@ -334,6 +334,194 @@ final class EngineUITests: XCTestCase {
         stripSix(.english, "en")
     }
 
+    private func pressUntil(_ app: XCUIApplication, _ done: () -> Bool) {
+        let press = app.buttons["balancePress"]
+        let end = Date().addingTimeInterval(60)
+        while !done() && Date() < end {
+            if press.exists && press.isHittable { press.tap() } else { Thread.sleep(forTimeInterval: 0.2) }
+        }
+        XCTAssertTrue(done())
+    }
+
+    private func balance(_ w: Words, _ prefix: String) {
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
+            + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
+        let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).replacingOccurrences(of: "\"consumables\":{}", with: "\"consumables\":{\"EXTRA_TRY\":1}")
+        let app = launch(language: w.language, locale: w.locale, save: state, balanceHits: "GPPP")
+        app.buttons["garage"].tap()
+        openEngine(app)
+        app.buttons["engineSpot1"].tap()
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripAuto"].waitForExistence(timeout: 5))
+        app.buttons["stripAuto"].tap()
+        let step = app.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        app.buttons["stripToGame"].tap()
+
+        XCTAssertTrue(app.buttons["balanceBack"].waitForExistence(timeout: 5))
+        text(app, "balanceSubtitle", w.balanceKaze)
+        text(app, "balanceWeight", w.weightOne)
+        text(app, "balanceAttempts", w.tries(2))
+        text(app, "balanceTryState", w.tryTake)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-0-start")
+        app.buttons["balanceTry"].tap()
+        text(app, "balanceAttempts", w.tries(3))
+        text(app, "balanceTryState", w.tryTaken)
+
+        app.buttons["balancePress"].tap()
+        XCTAssertFalse(app.buttons["balanceTry"].waitForExistence(timeout: 1))
+        pressUntil(app) { app.staticTexts["balanceGrey"].exists }
+        text(app, "balanceAttempts", w.tries(2))
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-1-grey")
+        pressUntil(app) { app.staticTexts["balanceAssembling"].exists || app.staticTexts["balanceOutcome"].exists }
+        XCTAssertTrue(app.staticTexts["balanceOutcome"].waitForExistence(timeout: 5))
+        text(app, "balanceOutcome", w.purpleFit)
+        text(app, "balanceQuality", w.qualityChange)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-2-result")
+        app.buttons["balanceDone"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        text(app, "engineStatus1", w.lightPurple)
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        openEngine(again)
+        again.buttons["engineSpot1"].tap()
+        text(again, "engineStatus1", w.lightPurple)
+        again.buttons["engineBack"].tap()
+        again.buttons["garageBack"].tap()
+        XCTAssertTrue(again.buttons["start"].waitForExistence(timeout: 5))
+        again.buttons["start"].tap()
+        let gas = again.buttons["gas"]
+        XCTAssertTrue(gas.waitForExistence(timeout: 10))
+        gas.press(forDuration: 20)
+        let time = again.staticTexts["resultTime"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        XCTAssertFalse(again.staticTexts["problem"].exists)
+        let factory = String(format: "%.2f", locale: Locale(identifier: w.language), factoryHalfMile())
+        XCTAssertFalse(time.label.contains(factory), time.label)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-3-race")
+    }
+
+    private func factoryHalfMile() -> Double {
+        guard let url = Bundle(for: EngineUITests.self).url(forResource: "races", withExtension: "json"), let data = try? Data(contentsOf: url),
+            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let races = root["races"] as? [[String: Any]],
+            let race = races.first(where: { $0["id"] as? String == "kaze_sx2.half.auto_suspension" }),
+            let hex = (race["result"] as? [String: Any])?["timeFinish"] as? String, let bits = UInt64(hex, radix: 16)
+        else { return 0 }
+        return Double(bitPattern: bits)
+    }
+
+    private func balanceEdges(_ w: Words, _ prefix: String) {
+        let order = { (n: Int, work: String) in
+            "{\"n\":\(n),\"car\":\"kaze_sx2\",\"work\":\"\(work)\",\"kind\":\"NEW\",\"tier\":\"COMMON\",\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}"
+        }
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[\(order(1, "pistons_light")),\(order(2, "flywheel_light"))],\"placed\":2,\"stripped\":[\"pistons\",\"flywheel\"]}"
+        let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).replacingOccurrences(of: "\"consumables\":{}", with: "\"consumables\":{\"EXTRA_TRY\":1}")
+        let app = launch(language: w.language, locale: w.locale, save: state, balanceHits: "GG")
+        let toBalance = { (install: String) in
+            app.buttons[install].tap()
+            XCTAssertTrue(app.buttons["stripAuto"].waitForExistence(timeout: 5))
+            app.buttons["stripAuto"].tap()
+            let step = app.staticTexts["stripStep"]
+            XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+            app.buttons["stripToGame"].tap()
+        }
+        app.buttons["garage"].tap()
+        openEngine(app)
+        app.buttons["engineShop"].tap()
+        toBalance("shopInstall0")
+        XCTAssertTrue(app.buttons["balanceTry"].waitForExistence(timeout: 5))
+        app.buttons["balanceTry"].tap()
+        text(app, "balanceTryState", w.tryTaken)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertFalse(app.buttons["balanceResume"].waitForExistence(timeout: 1))
+        text(app, "balanceTryState", w.tryTaken)
+        app.buttons["balanceBack"].tap()
+        XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
+
+        toBalance("shopInstall0")
+        text(app, "balanceTryState", w.tryTake)
+        text(app, "balanceAttempts", w.tries(2))
+        app.buttons["balancePress"].tap()
+        XCTAssertFalse(app.buttons["balanceTry"].waitForExistence(timeout: 1))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.buttons["balanceResume"].waitForExistence(timeout: 5))
+        let dial = app.descendants(matching: .any)["balanceDial"].firstMatch
+        let spot = dial.value as? String
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(dial.value as? String, spot)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-0-paused")
+        app.buttons["balanceResume"].tap()
+        XCTAssertFalse(app.buttons["balanceResume"].waitForExistence(timeout: 1))
+        text(app, "balanceAttempts", w.tries(2))
+        app.buttons["balanceBack"].tap()
+        text(app, "balanceLeaveTitle", w.leaveTitle)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        text(app, "balanceLeaveTitle", w.leaveTitle)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-1-leave")
+        app.buttons["balanceStay"].tap()
+        XCTAssertFalse(app.staticTexts["balanceLeaveTitle"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["balanceResume"].waitForExistence(timeout: 5))
+        app.buttons["balanceResume"].tap()
+        app.buttons["balanceBack"].tap()
+        app.buttons["balanceGo"].tap()
+        text(app, "balanceOutcome", w.redFit)
+        XCTAssertFalse(app.staticTexts["balanceQuality"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-2-red")
+        app.buttons["balanceDone"].tap()
+        XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
+
+        app.buttons["shopInstall0"].tap()
+        text(app, "shopNote", w.retryWait)
+        XCTAssertFalse(app.buttons["stripBack"].exists)
+
+        toBalance("shopInstall1")
+        XCTAssertTrue(app.buttons["balancePress"].waitForExistence(timeout: 5))
+        app.buttons["balancePress"].tap()
+        pressUntil(app) { app.staticTexts["balanceAssembling"].exists || app.staticTexts["balanceOutcome"].exists }
+        XCTAssertTrue(app.staticTexts["balanceOutcome"].waitForExistence(timeout: 5))
+        text(app, "balanceOutcome", w.greyFit)
+        text(app, "balanceQuality", w.greyChange)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        text(app, "balanceQuality", w.greyChange)
+        app.buttons["balanceDone"].tap()
+        XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
+        app.buttons["shopBack"].tap()
+        app.buttons["engineSpot0"].tap()
+        text(app, "engineStatus0", w.flywheelGrey)
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        openEngine(again)
+        again.buttons["engineSpot0"].tap()
+        text(again, "engineStatus0", w.flywheelGrey)
+        again.buttons["engineShop"].tap()
+        again.buttons["shopInstall0"].tap()
+        text(again, "shopNote", w.retryWait)
+    }
+
+    func testRussianABalanceKeepsThePickOnPauseLeavesRedWithARetryAndFitsGrey() {
+        balanceEdges(.russian, "ru")
+    }
+
+    func testEnglishABalanceKeepsThePickOnPauseLeavesRedWithARetryAndFitsGrey() {
+        balanceEdges(.english, "en")
+    }
+
+    func testRussianAStrippedPartIsBalancedWithASecondTryAndFittedPurple() {
+        balance(.russian, "ru")
+    }
+
+    func testEnglishAStrippedPartIsBalancedWithASecondTryAndFittedPurple() {
+        balance(.english, "en")
+    }
+
     func testRussianAPartIsFittedThroughAStripByHandThenByItselfAndTheStripIsRemembered() {
         stripByHand(.russian, "ru")
     }
@@ -402,6 +590,22 @@ private struct Words {
     let firstClutch: String
     let of: String
     let done: String
+    let balanceKaze: String
+    let weightOne: String
+    let triesWord: String
+    let tryTake: String
+    let tryTaken: String
+    let purpleFit: String
+    let qualityChange: String
+    let lightPurple: String
+    let leaveTitle: String
+    let redFit: String
+    let retryWait: String
+    let greyFit: String
+    let greyChange: String
+    let flywheelGrey: String
+
+    func tries(_ n: Int) -> String { "\(triesWord): \(n)" }
 
     static let english = Words(
         language: "en", locale: "en_US", locked: "after the boss", ready: "ready", subtitle: "Kaze SX-2 · KX20T · 2.0 L, inline four, turbo",
@@ -413,7 +617,10 @@ private struct Words {
         noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY",
         stripKaze: "Kaze SX-2 · fitting: Light set", stepOne: "STEP 1 of 5", guide: "Tap the fasteners and the parts", zeroOfFour: "0 of 4", twoOfFour: "2 of 4", waits: "waits",
         firstPan: "First: oil pan", stripped: "STRIPPED", finished: "The engine is stripped, the new part is in", gameReady: "Engine stripped. Fitting is next",
-        firstClutch: "First: clutch cover", of: "of", done: "done"
+        firstClutch: "First: clutch cover", of: "of", done: "done",
+        balanceKaze: "Kaze SX-2 · fitting: Light set · part: grey", weightOne: "WEIGHT 1 of 3", triesWord: "tries", tryTake: "x1 · take", tryTaken: "x1 · taken",
+        purpleFit: "A purple fit: right in the diamond", qualityChange: "0 > 70 %", lightPurple: "Light set · purple, 70%",
+        leaveTitle: "Drop the fit?", redFit: "Red zone. The part is fine, try again in 15 min", retryWait: "Fit again in 15 min", greyFit: "Out of tries: a grey fit", greyChange: "0 > 40 %", flywheelGrey: "Light flywheel · grey, 40%"
     )
 
     static let russian = Words(
@@ -426,7 +633,11 @@ private struct Words {
         noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО",
         stripKaze: "Kaze SX-2 · ставим: Лёгкий комплект", stepOne: "ШАГ 1 из 5", guide: "Нажимайте на крепёж и детали", zeroOfFour: "0 из 4", twoOfFour: "2 из 4", waits: "ждёт",
         firstPan: "Сначала: поддон", stripped: "РАЗОБРАНО", finished: "Мотор разобран, новая деталь на месте", gameReady: "Мотор разобран. Дальше установка",
-        firstClutch: "Сначала: корзина сцепления", of: "из", done: "готово"
+        firstClutch: "Сначала: корзина сцепления", of: "из", done: "готово",
+        balanceKaze: "Kaze SX-2 · ставим: Лёгкий комплект · деталь: серая", weightOne: "ГРУЗ 1 из 3", triesWord: "попыток", tryTake: "x1 · взять", tryTaken: "x1 · взята",
+        purpleFit: "Сиреневая установка: точно в ромб", qualityChange: "0 > 70 %", lightPurple: "Лёгкий комплект · сиреневая, 70 %",
+        leaveTitle: "Бросить установку?", redFit: "Красная зона. Деталь цела, повтор через 15 мин", retryWait: "Повтор установки через 15 мин",
+        greyFit: "Попытки кончились: серая установка", greyChange: "0 > 40 %", flywheelGrey: "Лёгкий маховик · серая, 40 %"
     )
 }
 
