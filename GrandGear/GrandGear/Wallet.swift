@@ -22,8 +22,12 @@ final class Wallet: ObservableObject {
     private let store: UserDefaults
     private var opSeq = 0
     private(set) var onboarding: Onboarding?
+    private(set) var cars: [String: CarSave] = [:]
 
-    init(config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64, newGame: Onboarding = .start) {
+    init(
+        config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64, newGame: Onboarding = .start,
+        cars check: ([String: CarSave]) throws -> Void = { _ in }
+    ) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
@@ -32,11 +36,13 @@ final class Wallet: ObservableObject {
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
+                try check(saved.cars)
                 if let progress = saved.campaign { try Campaign(campaign).restore(progress) }
                 try economy.restore(saved.economy)
                 if let progress = saved.campaign { try self.campaign.restore(progress) }
                 opSeq = saved.opSeq
                 onboarding = saved.onboarding
+                cars = saved.cars
             } catch {
                 NSLog("GameSave: the save is set aside: %@", "\(error)")
                 onboarding = nil
@@ -74,7 +80,7 @@ final class Wallet: ObservableObject {
 
     func save() {
         do {
-            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), campaign: campaign.snapshot(), onboarding: onboarding)), forKey: Wallet.saveKey)
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), cars: cars, campaign: campaign.snapshot(), onboarding: onboarding)), forKey: Wallet.saveKey)
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
@@ -89,6 +95,11 @@ final class Wallet: ObservableObject {
         objectWillChange.send()
         onboarding = next
         save()
+    }
+
+    func carsChanged(_ next: [String: CarSave], save write: Bool = true) {
+        cars = next
+        if write { save() }
     }
 
     func onboardingSeen(_ change: (Onboarding) -> Onboarding) {

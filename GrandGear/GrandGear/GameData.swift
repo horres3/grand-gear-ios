@@ -50,6 +50,36 @@ struct GameData {
 
     var carArt: CarArt { cars[carIndex].art }
 
+    func carSaves() -> [String: CarSave] {
+        Dictionary(uniqueKeysWithValues: cars.indices.map { i in
+            let car = built(i)
+            let s = car.suspension
+            return (
+                car.id,
+                CarSave(
+                    flashShare: flashShare[car.id] ?? 0, fuel: car.ecu.fuel.cells, ignition: car.ecu.ignition.cells,
+                    suspension: [s.stiffnessNPerM, s.dampingNsPerM, s.clearanceM], gearShare: gearShare[car.id] ?? 0
+                )
+            )
+        })
+    }
+
+    mutating func restore(_ saves: [String: CarSave]) throws {
+        var next = self
+        for entry in cars {
+            let car = entry.config
+            guard let save = saves[car.id] else { continue }
+            let suspension = try Suspension(stiffnessNPerM: save.suspension[0], dampingNsPerM: save.suspension[1], clearanceM: save.suspension[2])
+            try self.suspension.check(suspension)
+            next.gears[car.id] = try GearboxCheck.shareGears(car, share: save.gearShare)
+            next.flashed[car.id] = EcuMaps(fuel: try EcuMap(cells: save.fuel), ignition: try EcuMap(cells: save.ignition))
+            next.tuned[car.id] = suspension
+            next.flashShare[car.id] = save.flashShare
+            next.gearShare[car.id] = save.gearShare
+        }
+        self = next
+    }
+
     var engineProfile: String { cars[carIndex].engineProfile }
 
     static func load(bundle: Bundle = .main, preferredLanguages: [String] = Locale.preferredLanguages) throws -> GameData {
