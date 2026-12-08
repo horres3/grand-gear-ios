@@ -265,10 +265,6 @@ struct GarageView: View {
         if show.next() { wallet.onboardingEvent(.sceneDone) } else { plan = show }
     }
 
-    private func spotlight(_ id: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, k: CGFloat) -> some View {
-        Color.clear.allowsHitTesting(false).coachTarget(id).at(x, y, w, h, k: k)
-    }
-
     private var noviceUseful: Bool { FlashBarGame.noviceUseful(current: data.flashShare[car.id] ?? 0, purple: data.flashBar.purpleShare) }
 
     private func enter(_ part: PartDef, master: Bool = true) {
@@ -387,7 +383,7 @@ struct GarageView: View {
                 entry = nil
             }
             .at(x + (levels ? 150 : 30), y + (levels ? 16 : 26), levels ? 220 : 210, levels ? 48 : 56, k: k)
-        spotlight("garageDialog", x - 2, y - 2, GarageView.dialogW + 4, GarageView.dialogH + 4, k: k)
+        coachSpot("garageDialog", x - 2, y - 2, GarageView.dialogW + 4, GarageView.dialogH + 4, k: k)
     }
 
     @ViewBuilder
@@ -425,7 +421,7 @@ struct GarageView: View {
         Plate(label: master, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
             .pressable(id: "enterMaster", label: master) { enter(part) }
             .at(x + 270, y + 76, 220, 60, k: k)
-        spotlight("enterNovice", x + 30, y + 76, 220, 60, k: k)
+        coachSpot("enterNovice", x + 30, y + 76, 220, 60, k: k)
     }
 
     @ViewBuilder
@@ -510,7 +506,7 @@ struct GarageView: View {
             Plate(label: backLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garageBack", label: backLabel, action: back)
                 .at(30, 636, 200, 60, k: k)
-            spotlight("garageBack", 30, 636, 200, 60, k: k)
+            coachSpot("garageBack", 30, 636, 200, 60, k: k)
             text(car.name, FontName.bold, FontSize.title, Theme.text, k: k)
                 .accessibilityIdentifier("garageCar")
                 .at(middle - 190, 634, 380, 64, k: k)
@@ -529,7 +525,7 @@ struct GarageView: View {
             }
             ForEach(parts.indices, id: \.self) { i in
                 card(i, parts[i], k: k)
-                spotlight("part\(i)", GarageView.cardX + CGFloat(i) * (GarageView.cardW + GarageView.cardGap), GarageView.cardY, GarageView.cardW, GarageView.cardH, k: k)
+                coachSpot("part\(i)", GarageView.cardX + CGFloat(i) * (GarageView.cardW + GarageView.cardGap), GarageView.cardY, GarageView.cardW, GarageView.cardH, k: k)
             }
             Plate(label: texts.get("grand_gear_garage_button_stock"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "stock", label: texts.get("grand_gear_garage_button_stock"), action: stock)
@@ -539,7 +535,7 @@ struct GarageView: View {
             Plate(label: dynoLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "dyno", label: dynoLabel) { if wallet.economy.owns(car.id) { dyno() } }
                 .at(830, 200, 250, 90, k: k)
-            spotlight("dyno", 830, 200, 250, 90, k: k)
+            coachSpot("dyno", 830, 200, 250, 90, k: k)
         }
         .frame(width: Board.w * k, height: Board.h * k)
     }

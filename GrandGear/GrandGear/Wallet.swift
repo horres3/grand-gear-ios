@@ -95,6 +95,7 @@ final class Wallet: ObservableObject {
         guard let now = onboarding else { return }
         let next = change(now)
         guard next != now else { return }
+        objectWillChange.send()
         onboarding = next
         save()
     }

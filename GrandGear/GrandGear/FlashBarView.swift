@@ -125,19 +125,10 @@ struct FlashBarView: View {
     }
 
     @ViewBuilder private func practiced(_ k: CGFloat) -> some View {
-        let r = FlashBarView.short
-        let top = r.maxY
-        boardSheet(r.minX, r.minY, r.width, r.height, k: k)
-        canvas(k) { s in
-            if let zone = game.run.lastPress { s.flashBadge(zone, r.minX + 40, top - 86) }
-        }
-        boardText(texts.get("grand_gear_coach_practice_title"), r.minX, top - 16, r.width, .center, Theme.text, size: FontSize.ui, id: "practiceTitle", k: k)
-        boardText(game.practiceText, r.minX + 100, top - 54, r.width - 140, .leading, Theme.text, id: "practiceText", k: k)
-        boardText(
-            texts.format("grand_gear_coach_says", texts.get("grand_gear_coach_ray"), texts.get("grand_gear_coach_practice_done")), r.minX + 40, top - 110, r.width - 80, .leading,
-            Theme.accent, id: "practiceDone", k: k
+        practiceCover(
+            texts, zone: game.run.lastPress, badge: true, line: game.practiceText, done: "grand_gear_coach_practice_done", go: "grand_gear_coach_practice_go", k: k,
+            action: practiceGo
         )
-        boardKey(texts.get("grand_gear_coach_practice_go"), 440, 270, 400, 60, primary: true, id: "practiceGo", k: k, action: practiceGo)
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {

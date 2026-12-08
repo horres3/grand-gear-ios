@@ -24,6 +24,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertEqual(label(app, "balance"), "1 000")
         XCTAssertEqual(label(app, "menuBox"), "первый заезд")
         app.buttons["rewards"].tap()
+        passRay(app)
         XCTAssertEqual(label(app, "streak"), "Серия: 0 из 7")
         XCTAssertEqual((0..<7).map { label(app, "day\($0)") }, ["Фрагмент", "Фрагмент", "Фрагмент", "Фрагмент", "Деталь", "Бокс", "Деталей: 2"])
         XCTAssertEqual(app.buttons["claim"].label, "ЗАБРАТЬ")
@@ -85,6 +86,7 @@ final class RewardsUITests: XCTestCase {
 
         app.buttons["garage"].tap()
         app.buttons["stock"].tap()
+        passRay(app)
         let shards = (0..<3).map { label(app, "shards\($0)") }
         XCTAssertEqual(shards.compactMap { Int($0.prefix(1)) }.reduce(0, +), 2, "\(shards)")
         XCTAssertEqual((0..<3).map { label(app, "count\($0)0") }, ["x0", "x0", "x0"])

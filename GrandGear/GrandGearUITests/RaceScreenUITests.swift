@@ -140,6 +140,12 @@ extension XCTestCase {
         add(attachment)
     }
 
+    func passRay(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["coachNext"].waitForExistence(timeout: 5))
+        app.buttons["coachNext"].tap()
+        XCTAssertFalse(app.buttons["coachNext"].waitForExistence(timeout: 1))
+    }
+
     func label(_ app: XCUIApplication, _ id: String) -> String {
         let text = app.staticTexts[id]
         XCTAssertTrue(text.waitForExistence(timeout: 5), id)
