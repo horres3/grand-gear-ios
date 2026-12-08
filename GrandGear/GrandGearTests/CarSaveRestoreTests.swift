@@ -105,6 +105,13 @@ final class CarSaveRestoreTests: XCTestCase {
         wallet.save()
         XCTAssertFalse(try XCTUnwrap(fresh.store.string(forKey: Wallet.saveKey)).contains("workshop"))
 
+        let empty = TestWorld()
+        empty.store.set(String(CarSaveRestoreTests.android.dropLast()) + ",\"workshop\":null}", forKey: Wallet.saveKey)
+        let (emptyData, emptyWallet) = try boot(empty)
+        emptyWallet.carsChanged(emptyData.carSaves())
+        XCTAssertNil(empty.store.string(forKey: Wallet.rejectedKey))
+        XCTAssertFalse(try XCTUnwrap(empty.store.string(forKey: Wallet.saveKey)).contains("workshop"))
+
         let world = TestWorld()
         let bad = CarSaveRestoreTests.withWorks.replacingOccurrences(of: "\"crank_balance\":0.4", with: "\"crank_balance\":1.5")
         XCTAssertNotEqual(bad, CarSaveRestoreTests.withWorks)
