@@ -228,6 +228,25 @@ final class EngineBalanceTests: XCTestCase {
         XCTAssertTrue(game.resultShown)
     }
 
+    func testAPressRightAfterAHitIsIgnoredForAQuarterSecond() throws {
+        let game = try game(hits: "B", stock: Stock(0)) { _ in }
+        game.press()
+        for _ in 0..<400 where game.run.hits.isEmpty {
+            game.press()
+            game.advance(0.01)
+        }
+        XCTAssertEqual(game.run.hits, [.blue])
+        XCTAssertGreaterThan(game.lockT, 0)
+        game.press()
+        while game.lockT > 0 { game.advance(0.01) }
+        XCTAssertEqual(game.run.hits, [.blue])
+        XCTAssertEqual(game.run.attemptsLeft, 2)
+        XCTAssertNil(game.run.outcome)
+        game.press()
+        game.advance(0.01)
+        XCTAssertTrue(game.run.hits.count == 2 || game.run.attemptsLeft == 1 || game.run.outcome == .red)
+    }
+
     func testThePauseStopsTheSpotAndAPressOnlyResumes() throws {
         let game = try game(hits: "", stock: Stock(0)) { _ in }
         game.press()
