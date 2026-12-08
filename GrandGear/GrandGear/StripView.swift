@@ -348,7 +348,7 @@ struct EngineStripView: View {
                 game.step()
                 finishIfDone()
             }
-            .onChange(of: scenePhase) { if $0 != .active && !game.board.finished { game.startOver() } }
+            .onChange(of: scenePhase) { if $0 == .background && !game.board.finished { game.startOver() } }
     }
 }
 
