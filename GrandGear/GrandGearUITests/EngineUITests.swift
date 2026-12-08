@@ -378,7 +378,7 @@ final class EngineUITests: XCTestCase {
         text(app, "balanceOutcome", w.purpleFit)
         text(app, "balanceQuality", w.qualityChange)
         XCTAssertEqual(compareLines(app, w).first, w.compareRedline)
-        XCTAssertTrue(app.staticTexts["balanceCompare0"].label.hasSuffix("(+400)"), app.staticTexts["balanceCompare0"].label)
+        XCTAssertEqual(app.staticTexts["balanceCompare0"].label, "7200 > 7480 (+280)")
         keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-2-result")
         app.buttons["balanceDone"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
