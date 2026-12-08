@@ -252,6 +252,88 @@ final class EngineUITests: XCTestCase {
         text(again, "stripStep", w.stepOne)
     }
 
+    private func count(_ w: Words, _ done: Int, _ total: Int) -> String {
+        done == total ? w.done : "\(done) \(w.of) \(total)"
+    }
+
+    private func stripSix(_ w: Words, _ prefix: String) {
+        let order = { (n: Int, work: String) in
+            "{\"n\":\(n),\"car\":\"apex_ultra\",\"work\":\"\(work)\",\"kind\":\"NEW\",\"tier\":\"COMMON\",\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}"
+        }
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[\(order(1, "pistons_light")),\(order(2, "flywheel_light"))],\"placed\":2,\"stripped\":[]}"
+        let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], owned: "\"kaze_sx2\",\"apex_ultra\"", workshop: ready))
+        app.buttons["garage"].tap()
+        app.buttons["garageNext"].tap()
+        openEngine(app)
+        app.buttons["engineSpot1"].tap()
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripBack"].waitForExistence(timeout: 5))
+        text(app, "stripState0", count(w, 0, 4))
+        app.descendants(matching: .any)["stripArt"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        text(app, "stripState0", count(w, 0, 4))
+        text(app, "stripState2", w.waits)
+        text(app, "stripBand", w.guide)
+        tapTarget(app, 0, 0)
+        text(app, "stripState0", count(w, 1, 4))
+        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripBack"].waitForExistence(timeout: 5))
+        text(app, "stripState0", count(w, 0, 4))
+
+        let taps = [4, 6, 4, 6, 6]
+        for (step, total) in taps.enumerated() {
+            for index in 0..<total {
+                tapTarget(app, step, index)
+                text(app, "stripState\(step)", count(w, index + 1, total))
+            }
+            if step == 1 { keep(XCUIScreen.main.screenshot(), "\(prefix)-six-0-rods") }
+        }
+        text(app, "stripStep", w.stripped)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-six-1-done")
+        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+
+        app.buttons["engineSpot0"].tap()
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripBack"].waitForExistence(timeout: 5))
+        tapTarget(app, 2, 0)
+        text(app, "stripBand", w.firstClutch)
+        text(app, "stripState2", w.waits)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-six-2-flywheel-held")
+        tapTarget(app, 0, 0)
+        text(app, "stripState0", count(w, 1, 4))
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        again.buttons["garageNext"].tap()
+        openEngine(again)
+        again.buttons["engineSpot0"].tap()
+        again.buttons["engineAction0"].tap()
+        XCTAssertTrue(again.buttons["stripBack"].waitForExistence(timeout: 5))
+        XCTAssertFalse(again.buttons["stripAuto"].exists)
+        text(again, "stripState0", count(w, 0, 4))
+        again.buttons["stripBack"].tap()
+        again.buttons["engineSpot1"].tap()
+        again.buttons["engineAction0"].tap()
+        XCTAssertTrue(again.buttons["stripAuto"].waitForExistence(timeout: 5))
+        again.buttons["stripAuto"].tap()
+        let art = again.descendants(matching: .any)["stripArt"].firstMatch
+        for _ in 0..<4 { art.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        let step = again.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        for (i, total) in taps.enumerated() { text(again, "stripState\(i)", count(w, total, total)) }
+    }
+
+    func testRussianASixCylinderStripTakesEachCapAndPistonWithOneTapStartsOverAfterBackAndKillAndIgnoresTapsWhileStrippingByItself() {
+        stripSix(.russian, "ru")
+    }
+
+    func testEnglishASixCylinderStripTakesEachCapAndPistonWithOneTapStartsOverAfterBackAndKillAndIgnoresTapsWhileStrippingByItself() {
+        stripSix(.english, "en")
+    }
+
     func testRussianAPartIsFittedThroughAStripByHandThenByItselfAndTheStripIsRemembered() {
         stripByHand(.russian, "ru")
     }
@@ -317,6 +399,9 @@ private struct Words {
     let stripped: String
     let finished: String
     let gameReady: String
+    let firstClutch: String
+    let of: String
+    let done: String
 
     static let english = Words(
         language: "en", locale: "en_US", locked: "after the boss", ready: "ready", subtitle: "Kaze SX-2 · KX20T · 2.0 L, inline four, turbo",
@@ -327,7 +412,8 @@ private struct Words {
         shelfNone: "SHELF · READY: 0", apexSubtitle: "Apex Ultra · J30TT · 3.0 L, inline six, twin turbo", soon: "SOON", halfGain: "half mile -0.09 s", mileGain: "mile -0.16 s",
         noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY",
         stripKaze: "Kaze SX-2 · fitting: Light set", stepOne: "STEP 1 of 5", guide: "Tap the fasteners and the parts", zeroOfFour: "0 of 4", twoOfFour: "2 of 4", waits: "waits",
-        firstPan: "First: oil pan", stripped: "STRIPPED", finished: "The engine is stripped, the new part is in", gameReady: "Engine stripped. Fitting is next"
+        firstPan: "First: oil pan", stripped: "STRIPPED", finished: "The engine is stripped, the new part is in", gameReady: "Engine stripped. Fitting is next",
+        firstClutch: "First: clutch cover", of: "of", done: "done"
     )
 
     static let russian = Words(
@@ -339,7 +425,8 @@ private struct Words {
         shelfNone: "ПОЛКА · ГОТОВО: 0", apexSubtitle: "Apex Ultra · J30TT · 3,0 л, рядная шестёрка, две турбины", soon: "СКОРО", halfGain: "полмили -0,09 с", mileGain: "миля -0,16 с",
         noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО",
         stripKaze: "Kaze SX-2 · ставим: Лёгкий комплект", stepOne: "ШАГ 1 из 5", guide: "Нажимайте на крепёж и детали", zeroOfFour: "0 из 4", twoOfFour: "2 из 4", waits: "ждёт",
-        firstPan: "Сначала: поддон", stripped: "РАЗОБРАНО", finished: "Мотор разобран, новая деталь на месте", gameReady: "Мотор разобран. Дальше установка"
+        firstPan: "Сначала: поддон", stripped: "РАЗОБРАНО", finished: "Мотор разобран, новая деталь на месте", gameReady: "Мотор разобран. Дальше установка",
+        firstClutch: "Сначала: корзина сцепления", of: "из", done: "готово"
     )
 }
 
