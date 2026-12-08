@@ -242,3 +242,47 @@ enum EngineGate {
         )
     }
 }
+
+enum CompareTrend { case better, worse, same }
+
+struct CompareLine: Equatable {
+    let label: String
+    let value: String
+    let trend: CompareTrend
+}
+
+enum CompareLines {
+    static func trend(_ row: CompareRow) -> CompareTrend {
+        guard row.changed else { return .same }
+        return row.better ? .better : .worse
+    }
+
+    static func signed(_ value: Double, _ digits: Int, _ texts: Texts) -> String { (value > 0 ? "+" : "") + texts.number(value, digits: digits) }
+
+    static func of(_ rows: [CompareRow], _ texts: Texts) -> [CompareLine] {
+        rows.map { row in
+            let digits = row.kind.digits
+            let value: String
+            switch row.kind {
+            case .redline:
+                value = texts.format("grand_gear_compare_redline_value", texts.number(row.was, digits: 0), texts.number(row.now, digits: 0), signed(row.delta, 0, texts))
+            case .topPower, .knockMargin:
+                value = texts.format("grand_gear_compare_percent", signed(row.delta, digits, texts))
+            default:
+                value = texts.format("grand_gear_rig_value_change", texts.number(row.was, digits: digits), texts.number(row.now, digits: digits))
+            }
+            return CompareLine(label: label(row.kind, texts), value: value, trend: trend(row))
+        }
+    }
+
+    static func label(_ kind: CompareKind, _ texts: Texts) -> String {
+        switch kind {
+        case .redline: return texts.get("grand_gear_compare_redline")
+        case .topPower: return texts.get("grand_gear_compare_power")
+        case .spinUp: return texts.get("grand_gear_compare_spin")
+        case .knockMargin: return texts.get("grand_gear_compare_knock")
+        case .sixtyFeet: return texts.get("grand_gear_rig_row_60ft")
+        case .mile: return texts.get("grand_gear_compare_mile")
+        }
+    }
+}

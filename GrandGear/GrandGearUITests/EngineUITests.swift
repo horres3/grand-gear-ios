@@ -377,6 +377,8 @@ final class EngineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["balanceOutcome"].waitForExistence(timeout: 5))
         text(app, "balanceOutcome", w.purpleFit)
         text(app, "balanceQuality", w.qualityChange)
+        XCTAssertEqual(compareLines(app, w).first, w.compareRedline)
+        XCTAssertEqual(app.staticTexts["balanceCompare0"].label, "7200 > 7480 (+280)")
         keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-2-result")
         app.buttons["balanceDone"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
@@ -434,6 +436,17 @@ final class EngineUITests: XCTestCase {
         XCTAssertTrue(plain.staticTexts["dynoTitle"].waitForExistence(timeout: 5))
         XCTAssertFalse(plain.staticTexts["dynoStock"].exists)
         XCTAssertFalse(plain.staticTexts["dynoRedline"].exists)
+    }
+
+    private func compareLines(_ app: XCUIApplication, _ w: Words) -> [String] {
+        XCTAssertTrue(app.staticTexts["balanceCompareLabel0"].waitForExistence(timeout: 5))
+        var labels: [String] = []
+        while app.staticTexts["balanceCompareLabel\(labels.count)"].exists {
+            XCTAssertFalse(app.staticTexts["balanceCompare\(labels.count)"].label.isEmpty)
+            labels.append(app.staticTexts["balanceCompareLabel\(labels.count)"].label)
+        }
+        XCTAssertEqual(labels.last, w.compareMile)
+        return labels
     }
 
     private func factoryHalfMile() -> Double {
@@ -504,6 +517,7 @@ final class EngineUITests: XCTestCase {
         app.buttons["balanceGo"].tap()
         text(app, "balanceOutcome", w.redFit)
         XCTAssertFalse(app.staticTexts["balanceQuality"].exists)
+        XCTAssertFalse(app.staticTexts["balanceCompareLabel0"].waitForExistence(timeout: 2))
         keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-2-red")
         app.buttons["balanceDone"].tap()
         XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
@@ -519,9 +533,13 @@ final class EngineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["balanceOutcome"].waitForExistence(timeout: 5))
         text(app, "balanceOutcome", w.greyFit)
         text(app, "balanceQuality", w.greyChange)
+        let grey = compareLines(app, w)
+        XCTAssertFalse(grey.contains(w.compareRedline))
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-3-grey")
         XCUIDevice.shared.press(.home)
         app.activate()
         text(app, "balanceQuality", w.greyChange)
+        XCTAssertEqual(compareLines(app, w), grey)
         app.buttons["balanceDone"].tap()
         XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
         app.buttons["shopBack"].tap()
@@ -851,6 +869,8 @@ private struct Words {
     let stockLegend: String
     let stockRedline: String
     let stockBest: String
+    let compareRedline: String
+    let compareMile: String
 
     func tries(_ n: Int) -> String { "\(triesWord): \(n)" }
 
@@ -868,7 +888,8 @@ private struct Words {
         balanceKaze: "Kaze SX-2 · fitting: Light set · part: grey", weightOne: "WEIGHT 1 of 3", triesWord: "tries", tryTake: "x1 · take", tryTaken: "x1 · taken",
         purpleFit: "A purple fit: right in the diamond", qualityChange: "0 > 70 %", lightPurple: "Light set · purple, 70%",
         leaveTitle: "Drop the fit?", redFit: "Red zone. The part is fine, try again in 15 min", retryWait: "Fit again in 15 min", greyFit: "Out of tries: a grey fit", greyChange: "0 > 40 %", flywheelGrey: "Light flywheel · grey, 40%",
-        stockLegend: "factory engine (dots)", stockRedline: "limiter 7420 (+220)", stockBest: "7420 (limiter)"
+        stockLegend: "factory engine (dots)", stockRedline: "limiter 7420 (+220)", stockBest: "7420 (limiter)",
+        compareRedline: "Rev limit, rpm", compareMile: "Mile, on the lights"
     )
 
     static let russian = Words(
@@ -886,7 +907,8 @@ private struct Words {
         purpleFit: "Сиреневая установка: точно в ромб", qualityChange: "0 > 70 %", lightPurple: "Лёгкий комплект · сиреневая, 70 %",
         leaveTitle: "Бросить установку?", redFit: "Красная зона. Деталь цела, повтор через 15 мин", retryWait: "Повтор установки через 15 мин",
         greyFit: "Попытки кончились: серая установка", greyChange: "0 > 40 %", flywheelGrey: "Лёгкий маховик · серая, 40 %",
-        stockLegend: "заводской мотор (точки)", stockRedline: "отсечка 7420 (+220)", stockBest: "7420 (отсечка)"
+        stockLegend: "заводской мотор (точки)", stockRedline: "отсечка 7420 (+220)", stockBest: "7420 (отсечка)",
+        compareRedline: "Отсечка, об/мин", compareMile: "Миля, по лампам"
     )
 }
 
