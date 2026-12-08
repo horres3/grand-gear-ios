@@ -3,14 +3,28 @@ import SwiftUI
 
 final class Boot: ObservableObject {
     let data: GameData?
+    let wallet: Wallet?
     let failure: String
 
-    init() {
+    init(
+        store: UserDefaults = .standard, time: GameTime = .device(offsetMs: RootView.clockOffsetMs), seed: Int64 = .random(in: .min ... .max),
+        newGame: Onboarding = RootView.newGame
+    ) {
         do {
-            data = try GameData.load()
+            let loaded = try GameData.load()
+            let wallet = Wallet(config: loaded.economy, campaign: loaded.campaign, time: time, store: store, seed: seed, newGame: newGame) { saves in
+                var probe = loaded
+                try probe.restore(saves)
+            }
+            var restored = loaded
+            try restored.restore(wallet.cars)
+            wallet.carsChanged(restored.carSaves(), save: false)
+            data = restored
+            self.wallet = wallet
             failure = ""
         } catch {
             data = nil
+            wallet = nil
             failure = "\(error)"
         }
     }
@@ -47,14 +61,9 @@ struct RootView: View {
     @State private var campaign: CampaignGame?
     @State private var failure: String?
 
-    init(data: GameData) {
+    init(data: GameData, wallet: Wallet) {
         _data = State(initialValue: data)
-        _wallet = StateObject(
-            wrappedValue: Wallet(
-                config: data.economy, campaign: data.campaign, time: .device(offsetMs: RootView.clockOffsetMs), store: .standard, seed: .random(in: .min ... .max),
-                newGame: RootView.newGame
-            )
-        )
+        _wallet = StateObject(wrappedValue: wallet)
     }
 
     private enum Place {
@@ -65,7 +74,7 @@ struct RootView: View {
         case campaign
     }
 
-    private static var clockOffsetMs: Int64 {
+    static var clockOffsetMs: Int64 {
         #if DEBUG
         return Int64(UserDefaults.standard.double(forKey: "clockOffsetMs"))
         #else
@@ -73,7 +82,7 @@ struct RootView: View {
         #endif
     }
 
-    private static var newGame: Onboarding {
+    static var newGame: Onboarding {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipPrologue") { return .told }
         #endif
@@ -195,6 +204,7 @@ struct RootView: View {
         if let maps {
             data.flashed[game.car.id] = maps
             data.flashShare[game.car.id] = game.result.map { $0.knock ? 0.0 : $0.score } ?? 0.0
+            wallet.carsChanged(data.carSaves())
         }
         tune = nil
     }
@@ -232,6 +242,7 @@ struct RootView: View {
         if let gain = game.gain {
             data.flashed[game.car.id] = gain.maps
             data.flashShare[game.car.id] = gain.share
+            wallet.carsChanged(data.carSaves())
         }
         if game.lesson, !game.practice, game.run.finished { wallet.onboardingEvent(.flashDone) }
         flash = nil
@@ -260,7 +271,10 @@ struct RootView: View {
     }
 
     private func closeRig(_ game: SuspensionRigGame) {
-        if let installed = game.installed { data.tuned[game.car.id] = installed }
+        if let installed = game.installed {
+            data.tuned[game.car.id] = installed
+            wallet.carsChanged(data.carSaves())
+        }
         rig = nil
     }
 
@@ -301,6 +315,7 @@ struct RootView: View {
         if let gears = game.gears, let share = game.gain {
             data.gears[game.car.id] = gears
             data.gearShare[game.car.id] = share
+            wallet.carsChanged(data.carSaves())
         }
         gearbox = nil
     }
@@ -392,8 +407,8 @@ struct GrandGearApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let data = boot.data {
-                RootView(data: data)
+            if let data = boot.data, let wallet = boot.wallet {
+                RootView(data: data, wallet: wallet)
             } else {
                 FailureText(text: boot.failure)
             }

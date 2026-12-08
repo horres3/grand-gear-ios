@@ -4,6 +4,7 @@ import GrandGearSim
 struct SaveState: Equatable {
     var opSeq: Int
     var economy: EconomySnapshot
+    var cars: [String: CarSave] = [:]
     var campaign: CampaignSnapshot? = nil
     var onboarding: Onboarding? = nil
 }
@@ -14,7 +15,7 @@ enum GameSave {
     static func encode(_ state: SaveState) throws -> String {
         let campaign = try state.campaign.map { ",\"campaign\":\(try CampaignSave.toJson($0))" } ?? ""
         let onboarding = state.onboarding.map { ",\"onboarding\":\(OnboardingSave.toJson($0))" } ?? ""
-        return "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":{}\(campaign)\(onboarding)}"
+        return "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":\(try CarSaves.toJson(state.cars))\(campaign)\(onboarding)}"
     }
 
     static func decode(_ text: String) throws -> SaveState {
@@ -24,6 +25,7 @@ enum GameSave {
         guard let seq = root["opSeq"]?.number else { throw SimError("save: opSeq is missing") }
         guard seq >= 0, let opSeq = Int(exactly: seq) else { throw SimError("save: bad opSeq") }
         guard let economy = root["economy"]?.object else { throw SimError("save: economy is missing") }
+        guard let cars = root["cars"]?.object else { throw SimError("save: cars is missing") }
         let campaign = try root["campaign"].flatMap { value -> CampaignSnapshot? in
             if case .null = value { return nil }
             guard let map = value.object else { throw SimError("save: campaign must be an object") }
@@ -34,6 +36,6 @@ enum GameSave {
             guard let map = value.object else { throw SimError("save: onboarding must be an object") }
             return try OnboardingSave.fromMap(map)
         }
-        return SaveState(opSeq: opSeq, economy: try EconomySave.fromMap(economy), campaign: campaign, onboarding: onboarding)
+        return SaveState(opSeq: opSeq, economy: try EconomySave.fromMap(economy), cars: try CarSaves.fromMap(cars), campaign: campaign, onboarding: onboarding)
     }
 }
