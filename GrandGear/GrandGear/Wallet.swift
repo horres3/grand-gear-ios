@@ -170,6 +170,18 @@ final class Wallet: ObservableObject {
         if !workshop.orderList.isEmpty { _ = workshop.raceFinished(nextOp("shop-race"), nowMs: now) }
     }
 
+    func orderWork(carId: String, workId: String, tier: PartTier) -> OrderResult {
+        change { now in (try? workshop.order(nextOp("shop-order"), carId: carId, workId: workId, tier: tier, nowMs: now, economy: economy)) ?? .needsUpdate }
+    }
+
+    func cancelWork(_ number: Int) -> CancelResult {
+        change { now in (try? workshop.cancel(nextOp("shop-cancel"), number: number, nowMs: now, economy: economy)) ?? .unknownOrder }
+    }
+
+    func swapWork(_ number: Int) -> InstallResult {
+        change { now in (try? workshop.swap(nextOp("shop-swap"), number: number, nowMs: now)) ?? .unknownOrder }
+    }
+
     func finishRace() -> RacePay {
         change { now in
             shopRaceFinished(now)

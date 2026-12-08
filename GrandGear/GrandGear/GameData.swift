@@ -8,6 +8,7 @@ struct CarEntry {
     let art: CarArt
     let engineProfile: String
     let peakTorqueNm: Double
+    let shape: EngineShape
 }
 
 struct GameData {
@@ -114,7 +115,8 @@ struct GameData {
                 config: config,
                 art: try CarArt(json: try text("cars/art/\(id).json")),
                 engineProfile: try engineProfile(carJson: carJson),
-                peakTorqueNm: Dyno.peakTorque(config).value
+                peakTorqueNm: Dyno.peakTorque(config).value,
+                shape: try EngineShape.fromCarJson(carJson)
             )
         }
         let economy = try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))

@@ -62,6 +62,7 @@ struct RootView: View {
     @State private var gearbox: GearboxRunGame?
     @State private var campaign: CampaignGame?
     @State private var failure: String?
+    @State private var engineNode = 0
 
     init(data: GameData, wallet: Wallet) {
         _data = State(initialValue: data)
@@ -74,6 +75,9 @@ struct RootView: View {
         case stock
         case rewards
         case campaign
+        case engine
+        case engineOrder(String, String?)
+        case engineShop
     }
 
     static var clockOffsetMs: Int64 {
@@ -330,6 +334,26 @@ struct RootView: View {
         _ = openGearbox(part)
     }
 
+    private func swapWork(_ number: Int) -> InstallResult {
+        let carId = wallet.workshop.orderList.first { $0.number == number }?.carId
+        let result = wallet.swapWork(number)
+        if case .fitted = result, let carId { rebuildEngine(carId) }
+        return result
+    }
+
+    private func rebuildEngine(_ carId: String) {
+        guard let i = data.cars.firstIndex(where: { $0.config.id == carId }) else { return }
+        do {
+            let setup = try wallet.workshop.setup(carId)
+            let built = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0)
+            data.engines[carId] = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
+            data.flashed[carId] = built.ecu
+            wallet.carsChanged(data.carSaves())
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -379,11 +403,23 @@ struct RootView: View {
                         track: openTrack, start: start
                     )
                 case .garage:
-                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox) { place = .menu }
+                    GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox, engine: {
+                        engineNode = 0
+                        place = .engine
+                    }) { place = .menu }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
                     RewardsView(texts: data.texts, wallet: wallet) { place = .menu }
+                case .engine:
+                    EngineView(
+                        data: data, wallet: wallet, carIndex: carIndex, selected: $engineNode, back: { place = .garage }, order: { place = .engineOrder($0, $1) },
+                        shop: { place = .engineShop }, swap: swapWork
+                    )
+                case let .engineOrder(nodeId, preselect):
+                    EngineOrderView(data: data, wallet: wallet, carIndex: carIndex, nodeId: nodeId, preselect: preselect) { place = .engine }
+                case .engineShop:
+                    EngineShopView(data: data, wallet: wallet, back: { place = .engine }, swap: swapWork)
                 case .campaign:
                     if let campaign {
                         CampaignView(game: campaign, back: {
