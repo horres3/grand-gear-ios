@@ -9,13 +9,13 @@ final class EngineUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func save(won: [String]) -> String {
+    private func save(won: [String], balance: Int = 5000, kits: Int = 2, owned: String = "\"kaze_sx2\"", workshop: String = EngineUITests.workshop) -> String {
         let races = won.map { "\"\($0)\"" }.joined(separator: ",")
-        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":5000,\"parts\":{\"crank_kit\":[2,0,0]},"
-            + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":5,"
+        return "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":\(balance),\"parts\":{\"crank_kit\":[\(kits),0,0]},"
+            + "\"shards\":{},\"consumables\":{},\"owned\":[\(owned)],\"seed\":\"7\",\"dailyClaims\":5,"
             + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
             + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{},"
-            + "\"campaign\":{\"won\":[\(races)],\"best\":{},\"carStop\":0,\"heat\":{}},\(EngineUITests.workshop)}"
+            + "\"campaign\":{\"won\":[\(races)],\"best\":{},\"carStop\":0,\"heat\":{}},\(workshop)}"
     }
 
     private func text(_ app: XCUIApplication, _ id: String, _ expected: String) {
@@ -111,6 +111,75 @@ final class EngineUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "\(prefix)-engine-7-relaunch")
     }
 
+    private func factoryKit(_ w: Words, _ prefix: String) {
+        let city = ["yard", "docks", "ring", "boss"]
+        let empty = "\"workshop\":{\"cars\":{},\"orders\":[],\"placed\":0,\"stripped\":[]}"
+        let app = launch(language: w.language, locale: w.locale, save: save(won: city, balance: 2500, kits: 0, owned: "\"kaze_sx2\",\"apex_ultra\"", workshop: empty))
+        app.buttons["garage"].tap()
+        app.buttons["garageNext"].tap()
+        openEngine(app)
+        text(app, "engineSubtitle", w.apexSubtitle)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-0-apex")
+        app.buttons["engineBack"].tap()
+        app.buttons["garageNext"].tap()
+        app.buttons["engine"].tap()
+        XCTAssertFalse(app.buttons["engineShop"].waitForExistence(timeout: 1))
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-1-not-owned")
+        app.buttons["garagePrev"].tap()
+        app.buttons["garagePrev"].tap()
+        openEngine(app)
+
+        app.buttons["engineSpot2"].tap()
+        XCTAssertTrue(app.buttons["engineSpot2"].isSelected)
+        app.buttons["engineTab1"].tap()
+        text(app, "engineNote", w.soon)
+        XCTAssertTrue(app.buttons["engineSpot2"].isSelected)
+        app.buttons["engineNode1"].tap()
+        XCTAssertTrue(app.buttons["engineSpot1"].isSelected)
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        app.buttons["orderBack"].tap()
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        let half = app.staticTexts["orderHalf0"]
+        XCTAssertTrue(half.wait(until: { $0.label != w.counting }, timeout: 120), half.label)
+        text(app, "orderHalf0", w.halfGain)
+        text(app, "orderMile0", w.mileGain)
+        text(app, "orderReason", w.noKits)
+        XCTAssertEqual(app.buttons["orderGo"].label, w.buyKit)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-2-no-kit")
+        app.buttons["orderGo"].tap()
+        text(app, "orderCount0", "x1")
+        XCTAssertEqual(app.buttons["orderGo"].label, w.order)
+        app.buttons["orderGo"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        text(app, "engineBalance", "400")
+        app.terminate()
+
+        let later = launch(language: w.language, locale: w.locale, save: nil, clockOffsetMs: 121 * 60_000)
+        later.buttons["garage"].tap()
+        text(later, "engineNote", w.ready)
+        openEngine(later)
+        later.buttons["engineSpot1"].tap()
+        text(later, "engineStatus1", w.lightReady)
+        later.buttons["engineAction0"].tap()
+        text(later, "engineNote", w.soon)
+        text(later, "engineStatus1", w.lightReady)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-3-ready-soon")
+        later.buttons["engineShop"].tap()
+        later.buttons["shopInstall0"].tap()
+        text(later, "shopNote", w.soon)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-4-shop-ready")
+    }
+
+    func testRussianAKitIsBoughtTheFactoryGainShowsAndAReadyPartWaitsForTheStrip() {
+        factoryKit(.russian, "ru")
+    }
+
+    func testEnglishAKitIsBoughtTheFactoryGainShowsAndAReadyPartWaitsForTheStrip() {
+        factoryKit(.english, "en")
+    }
+
     func testRussianTheEngineOpensAfterTheBossTakesAShelfPartOrdersWorksAndKeepsThemAfterARelaunch() {
         engineWorks(.russian, "ru")
     }
@@ -142,6 +211,14 @@ private struct Words {
     let queued: String
     let cancelled: String
     let shelfNone: String
+    let apexSubtitle: String
+    let soon: String
+    let halfGain: String
+    let mileGain: String
+    let noKits: String
+    let buyKit: String
+    let order: String
+    let lightReady: String
 
     static let english = Words(
         language: "en", locale: "en_US", locked: "after the boss", ready: "ready", subtitle: "Kaze SX-2 · KX20T · 2.0 L, inline four, turbo",
@@ -149,7 +226,8 @@ private struct Words {
         redline: "+400 rpm", price: "1 kit + 800 cr.", time: "In the shop: 2 h 00 min", counting: "counting", noKit: "No kit of this rarity",
         lightInShop: "Light set · in the shop 1:59:", balanceAfter: "4,200", crankQueue: "Balancing · in the queue",
         working: "Kaze SX-2 · Pistons and rods · Light set", queued: "Kaze SX-2 · Crankshaft · Balancing", cancelled: "Order cancelled: the kit and the fee are back",
-        shelfNone: "SHELF · READY: 0"
+        shelfNone: "SHELF · READY: 0", apexSubtitle: "Apex Ultra · J30TT · 3.0 L, inline six, twin turbo", soon: "SOON", halfGain: "half mile -0.09 s", mileGain: "mile -0.16 s",
+        noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY"
     )
 
     static let russian = Words(
@@ -158,7 +236,8 @@ private struct Words {
         redline: "+400 об/мин", price: "1 компл. + 800 кр.", time: "В цехе: 2 ч 00 мин", counting: "считаем", noKit: "Нет комплекта этой редкости",
         lightInShop: "Лёгкий комплект · в цехе 1:59:", balanceAfter: "4 200", crankQueue: "Балансировка · в очереди",
         working: "Kaze SX-2 · Поршни и шатуны · Лёгкий комплект", queued: "Kaze SX-2 · Коленвал · Балансировка", cancelled: "Заказ отменён: комплект и плата возвращены",
-        shelfNone: "ПОЛКА · ГОТОВО: 0"
+        shelfNone: "ПОЛКА · ГОТОВО: 0", apexSubtitle: "Apex Ultra · J30TT · 3,0 л, рядная шестёрка, две турбины", soon: "СКОРО", halfGain: "полмили -0,09 с", mileGain: "миля -0,16 с",
+        noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО"
     )
 }
 
