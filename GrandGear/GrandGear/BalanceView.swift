@@ -28,6 +28,7 @@ struct BalanceView: View {
     let was: Double
     let before: CarConfig
     let after: CarConfig?
+    let toDyno: (DynoCompare) -> Void
     let leave: () -> Void
     var practiceGo: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
@@ -315,7 +316,13 @@ struct BalanceView: View {
                 boardText(change, right - 300, top - 124, 300, .trailing, Theme.text, id: "balanceQuality", k: k)
                 compare(lines, top: top, left: left, right: right, k: k)
             }
-            boardKey(texts.get("grand_gear_balance_result_button"), 440, r.minY + 24, 400, 60, primary: true, id: "balanceDone", k: k, action: leave)
+            if game.fitted && !lines.isEmpty {
+                let compare = DynoCompare(before: before, lines: lines)
+                boardKey(texts.get("grand_gear_compare_to_dyno"), r.minX + 40, r.minY + 24, 330, 60, primary: false, id: "balanceToDyno", k: k) { toDyno(compare) }
+                boardKey(texts.get("grand_gear_balance_result_button"), r.maxX - 370, r.minY + 24, 330, 60, primary: true, id: "balanceDone", k: k, action: leave)
+            } else {
+                boardKey(texts.get("grand_gear_balance_result_button"), 440, r.minY + 24, 400, 60, primary: true, id: "balanceDone", k: k, action: leave)
+            }
         }
     }
 

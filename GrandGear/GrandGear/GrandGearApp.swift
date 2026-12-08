@@ -200,9 +200,13 @@ struct RootView: View {
     }
 
     private func openDyno() {
+        openDyno(carIndex, lesson: wallet.prologueStep == .dyno)
+    }
+
+    private func openDyno(_ index: Int, lesson: Bool = false, auto: Bool = false, compare: DynoCompare? = nil) {
         var chosen = data
-        chosen.carIndex = carIndex
-        let game = DynoGame(data: chosen, lesson: wallet.prologueStep == .dyno)
+        chosen.carIndex = index
+        let game = DynoGame(data: chosen, lesson: lesson, auto: auto, compare: compare)
         game.done = { wallet.onboardingEvent(.dynoDone) }
         dyno = game
     }
@@ -446,7 +450,11 @@ struct RootView: View {
                     dyno.close()
                     self.dyno = nil
                     place = .menu
+                }, plain: {
+                    dyno.close()
+                    openDyno(data.cars.firstIndex { $0.config.id == dyno.car.id } ?? carIndex, auto: dyno.run.auto)
                 })
+                .id(ObjectIdentifier(dyno))
             } else if let tune {
                 TuneView(game: tune, art: data.cars[carIndex].art) { closeTune(tune, $0) }
             } else if let flash {
@@ -487,7 +495,12 @@ struct RootView: View {
                 case let .engineStrip(setup, fromShop):
                     EngineStripView(data: data, wallet: wallet, setup: setup, balance: { openBalance(setup.order, fromShop: fromShop) }) { place = fromShop ? .engineShop : .engine }
                 case let .engineBalance(game, fromShop, was, before):
-                    BalanceView(game: game, data: data, wallet: wallet, was: was, before: before, after: data.cars.firstIndex { $0.config.id == game.order.carId }.map(data.built), leave: { place = fromShop ? .engineShop : .engine }) {
+                    let index = data.cars.firstIndex { $0.config.id == game.order.carId }
+                    BalanceView(game: game, data: data, wallet: wallet, was: was, before: before, after: index.map(data.built), toDyno: { compare in
+                        guard let index else { return }
+                        place = fromShop ? .engineShop : .engine
+                        openDyno(index, compare: compare)
+                    }, leave: { place = fromShop ? .engineShop : .engine }) {
                         wallet.onboardingSeen { $0.mark(.engineLesson) }
                         if !openBalance(game.order, fromShop: fromShop, practice: false) { place = fromShop ? .engineShop : .engine }
                     }

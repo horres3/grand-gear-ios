@@ -41,7 +41,7 @@ struct DynoStock {
         worked = car.engine != car.factoryEngine
         redlineMove = car.engine.redlineRpm - car.factoryEngine.redlineRpm
         axisRpm = Swift.max(car.engine.redlineRpm, car.factoryEngine.redlineRpm)
-        curve = DynoStock.samples(stock, stepRpm).map { ($0, Dyno.torqueNm(stock, rpm: $0), Dyno.powerKw(stock, rpm: $0)) }
+        curve = DynoScales.curve(stock, stepRpm)
         peakTorque = Dyno.peakTorque(stock).value
         peakPower = Dyno.peakPower(stock).value
     }
@@ -52,6 +52,11 @@ struct DynoStock {
         let rpm = (0...Int((redline - idle) / stepRpm)).map { Swift.min(idle + Double($0) * stepRpm, redline) }
         return (rpm.last ?? idle) < redline ? rpm + [redline] : rpm
     }
+}
+
+struct DynoCompare {
+    let before: CarConfig
+    let lines: [CompareLine]
 }
 
 struct DynoScales {
@@ -66,8 +71,13 @@ struct DynoScales {
     let gearCurves: [[(speed: Double, force: Double)]]
     let factory: [(rpm: Double, torque: Double, power: Double)]
     let stock: DynoStock
+    let before: [(rpm: Double, torque: Double, power: Double)]
+    let now: [(rpm: Double, torque: Double, power: Double)]
+    let compared: Bool
+    let redlineMove: Double
+    let redlineFrom: Double
 
-    init(_ car: CarConfig) {
+    init(_ car: CarConfig, before: CarConfig? = nil) {
         var stock = car
         stock.ecu = .neutral
         let flashed = car.ecu != .neutral
@@ -79,13 +89,25 @@ struct DynoScales {
         let forceTop = DynoScales.niceCeil(Dyno.forceN(car, gear: 0, rpm: torque.rpm) / 1000 * 1.05, 1)
         let factoryEngine = DynoStock(car, stepRpm: DynoScales.stepRpm)
         self.stock = factoryEngine
-        axisRpm = factoryEngine.axisRpm
+        let beforeRedline = before?.engine.redlineRpm ?? redline
+        axisRpm = Swift.max(factoryEngine.axisRpm, beforeRedline)
         torqueMax = DynoScales.niceCeil(
-            Swift.max(torque.value, flashed ? Dyno.peakTorque(stock).value : 0, factoryEngine.worked ? factoryEngine.peakTorque : 0) * 1.1, 50
+            Swift.max(
+                torque.value, flashed ? Dyno.peakTorque(stock).value : 0, factoryEngine.worked ? factoryEngine.peakTorque : 0,
+                before.map { Dyno.peakTorque($0).value } ?? 0
+            ) * 1.1, 50
         )
         powerMax = DynoScales.niceCeil(
-            Swift.max(Dyno.peakPower(car).value, flashed ? Dyno.peakPower(stock).value : 0, factoryEngine.worked ? factoryEngine.peakPower : 0) * 1.1, 50
+            Swift.max(
+                Dyno.peakPower(car).value, flashed ? Dyno.peakPower(stock).value : 0, factoryEngine.worked ? factoryEngine.peakPower : 0,
+                before.map { Dyno.peakPower($0).value } ?? 0
+            ) * 1.1, 50
         )
+        compared = before != nil
+        redlineMove = before == nil ? factoryEngine.redlineMove : redline - beforeRedline
+        redlineFrom = before == nil ? factoryEngine.curve.last?.rpm ?? redline : beforeRedline
+        self.before = before.map { DynoScales.curve($0) } ?? []
+        now = before == nil ? [] : DynoScales.curve(car)
         speedMax = speedTop
         forceMax = forceTop
         let samples = Int((redline - idle) / DynoScales.stepRpm) + 1
@@ -101,6 +123,14 @@ struct DynoScales {
         }
     }
 
+    static func curve(_ car: CarConfig, _ step: Double = stepRpm) -> [(rpm: Double, torque: Double, power: Double)] {
+        DynoStock.samples(car, step).map { ($0, Dyno.torqueNm(car, rpm: $0), Dyno.powerKw(car, rpm: $0)) }
+    }
+
+    var factoryShown: Bool { !compared && !factory.isEmpty }
+
+    var stockShown: Bool { !compared && stock.worked }
+
     static func niceCeil(_ value: Double, _ step: Double) -> Double { (value / step).rounded(.up) * step }
 
     static func ticks(_ top: Double) -> [Double] {
@@ -108,8 +138,6 @@ struct DynoScales {
     }
 
     var rpmTicks: Int { Int(axisRpm / 1000) }
-
-    var redlineFrom: Double { stock.curve.last?.rpm ?? axisRpm }
 }
 
 struct DynoShiftRow: Equatable {
@@ -182,6 +210,8 @@ final class DynoGame: ObservableObject {
     private(set) var rows: [DynoShiftRow] = []
     private(set) var problem: String?
     let lesson: Bool
+    let compare: DynoCompare?
+    let sameCurve: Bool
     var done: () -> Void = {}
     @Published private(set) var paused = false
     private var pendingShift = 0
@@ -190,14 +220,25 @@ final class DynoGame: ObservableObject {
     private var soundRpm: Double
     private var last: Date?
 
-    init(car: CarConfig, texts: Texts, sound: EngineSound? = nil, problem: String? = nil, lesson: Bool = false) {
+    init(
+        car: CarConfig, texts: Texts, sound: EngineSound? = nil, problem: String? = nil, lesson: Bool = false, auto: Bool = false,
+        compare: DynoCompare? = nil
+    ) {
         self.car = car
         self.lesson = lesson
+        self.compare = compare
         words = DynoWords(texts: texts)
-        scales = DynoScales(car)
+        scales = DynoScales(car, before: compare?.before)
         self.sound = sound
+        var problem = problem
+        do {
+            sameCurve = try compare.map { try EngineCompare.sameCurve($0.before, car, stepRpm: DynoScales.stepRpm) } ?? false
+        } catch {
+            sameCurve = false
+            problem = "\(error)"
+        }
         self.problem = problem
-        run = DynoRun(car, auto: lesson)
+        run = DynoRun(car, auto: lesson || auto)
         soundRpm = run.rpm
         audioWatch = [AVAudioSession.interruptionNotification, .AVAudioEngineConfigurationChange].map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -206,12 +247,12 @@ final class DynoGame: ObservableObject {
         }
     }
 
-    convenience init(data: GameData, lesson: Bool = false) {
+    convenience init(data: GameData, lesson: Bool = false, auto: Bool = false, compare: DynoCompare? = nil) {
         do {
             let sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
-            self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson)
+            self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson, auto: auto, compare: compare)
         } catch {
-            self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson)
+            self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson, auto: auto, compare: compare)
         }
     }
 

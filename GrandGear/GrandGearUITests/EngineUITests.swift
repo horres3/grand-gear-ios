@@ -380,7 +380,35 @@ final class EngineUITests: XCTestCase {
         XCTAssertEqual(compareLines(app, w).first, w.compareRedline)
         XCTAssertEqual(app.staticTexts["balanceCompare0"].label, "7200 > 7480 (+280)")
         keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-2-result")
-        app.buttons["balanceDone"].tap()
+        app.buttons["balanceToDyno"].tap()
+        text(app, "dynoCompareTitle", w.compareTitle)
+        text(app, "dynoCompareLabel0", w.compareRedline)
+        text(app, "dynoCompare0", "7200 > 7480 (+280)")
+        text(app, "dynoCompareLegend", w.compareBefore)
+        text(app, "dynoRedline", w.compareLimiter)
+        XCTAssertFalse(app.staticTexts["dynoStock"].exists)
+        XCTAssertFalse(app.staticTexts["dynoFactory"].exists)
+        XCTAssertTrue(app.buttons["dynoPlain"].exists)
+        XCTAssertTrue(app.buttons["dynoCompareDone"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-3-dyno")
+        app.buttons["dynoAuto"].tap()
+        app.buttons["dynoGas"].press(forDuration: 6)
+        XCTAssertFalse(app.buttons["dynoPlain"].exists)
+        XCTAssertFalse(app.buttons["dynoCompareDone"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-4-pull")
+        app.buttons["dynoGas"].press(forDuration: 30)
+        XCTAssertTrue(app.staticTexts["dynoResultTitle"].waitForExistence(timeout: 5))
+        app.buttons["dynoAgain"].tap()
+        text(app, "dynoCompareTitle", w.compareTitle)
+        XCTAssertTrue(app.buttons["dynoPlain"].waitForExistence(timeout: 5))
+        app.buttons["dynoPlain"].tap()
+        text(app, "dynoStock", w.stockLegend)
+        text(app, "dynoRedline", w.compareLimiter)
+        XCTAssertFalse(app.staticTexts["dynoCompareTitle"].exists)
+        XCTAssertFalse(app.buttons["dynoPlain"].exists)
+        XCTAssertTrue(app.buttons["dynoAuto"].isSelected)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-5-plain")
+        app.buttons["dynoBack"].tap()
         XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
         text(app, "engineStatus1", w.lightPurple)
         app.terminate()
@@ -402,7 +430,7 @@ final class EngineUITests: XCTestCase {
         XCTAssertFalse(again.staticTexts["problem"].exists)
         let factory = String(format: "%.2f", locale: Locale(identifier: w.language), factoryHalfMile())
         XCTAssertFalse(time.label.contains(factory), time.label)
-        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-3-race")
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-balance-6-race")
     }
 
     private func stockDyno(_ w: Words, _ prefix: String) {
@@ -540,7 +568,12 @@ final class EngineUITests: XCTestCase {
         app.activate()
         text(app, "balanceQuality", w.greyChange)
         XCTAssertEqual(compareLines(app, w), grey)
-        app.buttons["balanceDone"].tap()
+        app.buttons["balanceToDyno"].tap()
+        text(app, "dynoCompareLegend", w.sameCurve)
+        XCTAssertEqual(app.staticTexts["dynoCompareLabel0"].label, grey[0])
+        XCTAssertFalse(app.staticTexts["dynoRedline"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-edges-4-dyno")
+        app.buttons["dynoCompareDone"].tap()
         XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
         app.buttons["shopBack"].tap()
         app.buttons["engineSpot0"].tap()
@@ -870,6 +903,10 @@ private struct Words {
     let stockRedline: String
     let stockBest: String
     let compareRedline: String
+    let compareTitle: String
+    let compareBefore: String
+    let compareLimiter: String
+    let sameCurve: String
     let compareMile: String
 
     func tries(_ n: Int) -> String { "\(triesWord): \(n)" }
@@ -889,7 +926,8 @@ private struct Words {
         purpleFit: "A purple fit: right in the diamond", qualityChange: "0 > 70 %", lightPurple: "Light set · purple, 70%",
         leaveTitle: "Drop the fit?", redFit: "Red zone. The part is fine, try again in 15 min", retryWait: "Fit again in 15 min", greyFit: "Out of tries: a grey fit", greyChange: "0 > 40 %", flywheelGrey: "Light flywheel · grey, 40%",
         stockLegend: "factory engine (dots)", stockRedline: "limiter 7420 (+220)", stockBest: "7420 (limiter)",
-        compareRedline: "Rev limit, rpm", compareMile: "Mile, on the lights"
+        compareRedline: "Rev limit, rpm", compareTitle: "WHAT THE PART GAVE", compareBefore: "before the part (thin grey)",
+        compareLimiter: "limiter 7480 (+280)", sameCurve: "Same curve: the part changes spin-up, not torque", compareMile: "Mile, on the lights"
     )
 
     static let russian = Words(
@@ -908,7 +946,8 @@ private struct Words {
         leaveTitle: "Бросить установку?", redFit: "Красная зона. Деталь цела, повтор через 15 мин", retryWait: "Повтор установки через 15 мин",
         greyFit: "Попытки кончились: серая установка", greyChange: "0 > 40 %", flywheelGrey: "Лёгкий маховик · серая, 40 %",
         stockLegend: "заводской мотор (точки)", stockRedline: "отсечка 7420 (+220)", stockBest: "7420 (отсечка)",
-        compareRedline: "Отсечка, об/мин", compareMile: "Миля, по лампам"
+        compareRedline: "Отсечка, об/мин", compareTitle: "ЧТО ДАЛА ДЕТАЛЬ", compareBefore: "до детали (тонкая серая)",
+        compareLimiter: "отсечка 7480 (+280)", sameCurve: "Кривая та же: деталь меняет раскрутку, а не момент", compareMile: "Миля, по лампам"
     )
 }
 

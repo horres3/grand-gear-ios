@@ -225,4 +225,45 @@ final class DynoScreenTests: XCTestCase {
         XCTAssertEqual(DynoWords(texts: data.texts).redline(kaze.engine.redlineRpm, moved: stock.redlineMove), "limiter 7200 (-200)")
         XCTAssertEqual(DynoScales(lowered).rpmTicks, Int(built.engine.redlineRpm / 1000))
     }
+
+    func testTheCompareStandDrawsBeforeAndNowAndHidesTheFactoryLines() throws {
+        let data = try GameData.load(preferredLanguages: ["ru"])
+        let kaze = data.cars[0].config
+        let built = try EngineFit.built(kaze, data.works, try EngineSetup(quality: ["pistons_light": 0.55]), data.tune, 0)
+        let lines = [CompareLine(label: "a", value: "b", trend: .better)]
+        let game = DynoGame(car: built, texts: data.texts, compare: DynoCompare(before: kaze, lines: lines))
+        let scales = game.scales
+        XCTAssertTrue(scales.compared)
+        XCTAssertFalse(scales.stockShown)
+        XCTAssertFalse(scales.factoryShown)
+        XCTAssertFalse(game.sameCurve)
+        XCTAssertEqual(scales.before.map(\.rpm), DynoStock.samples(kaze, 200))
+        XCTAssertEqual(scales.before.map(\.torque), DynoStock.samples(kaze, 200).map { Dyno.torqueNm(kaze, rpm: $0) })
+        XCTAssertEqual(scales.now.map(\.power), DynoStock.samples(built, 200).map { Dyno.powerKw(built, rpm: $0) })
+        XCTAssertEqual(scales.now.last?.rpm, built.engine.redlineRpm)
+        XCTAssertEqual(scales.axisRpm, built.engine.redlineRpm)
+        XCTAssertEqual(scales.redlineMove, 220, accuracy: 1e-9)
+        XCTAssertEqual(scales.redlineFrom, kaze.engine.redlineRpm)
+        XCTAssertGreaterThanOrEqual(scales.torqueMax, Dyno.peakTorque(kaze).value * 1.1)
+        XCTAssertEqual(game.words.redline(built.engine.redlineRpm, moved: scales.redlineMove), "отсечка 7420 (+220)")
+        XCTAssertEqual(game.compare?.lines, lines)
+        XCTAssertFalse(game.run.auto)
+        game.again()
+        XCTAssertTrue(game.scales.compared)
+
+        let lowered = DynoGame(car: kaze, texts: data.texts, auto: true, compare: DynoCompare(before: built, lines: []))
+        XCTAssertTrue(lowered.run.auto)
+        XCTAssertEqual(lowered.scales.axisRpm, built.engine.redlineRpm)
+        XCTAssertEqual(lowered.scales.redlineMove, -220, accuracy: 1e-9)
+        XCTAssertEqual(lowered.words.redline(kaze.engine.redlineRpm, moved: lowered.scales.redlineMove), "отсечка 7200 (-220)")
+
+        let flywheel = try EngineFit.built(kaze, data.works, try EngineSetup(quality: ["flywheel_light": 0.55]), data.tune, 0)
+        let same = DynoGame(car: flywheel, texts: data.texts, compare: DynoCompare(before: kaze, lines: []))
+        XCTAssertTrue(same.sameCurve)
+        XCTAssertEqual(same.scales.redlineMove, 0)
+        XCTAssertNil(same.problem)
+        XCTAssertFalse(DynoScales(flywheel).compared)
+        XCTAssertTrue(DynoScales(flywheel).stockShown)
+        XCTAssertLessThanOrEqual(data.texts.get("grand_gear_compare_to_dyno").count, 12)
+    }
 }
