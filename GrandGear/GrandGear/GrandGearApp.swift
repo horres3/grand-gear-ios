@@ -78,6 +78,7 @@ struct RootView: View {
         case engine
         case engineOrder(String, String?)
         case engineShop
+        case engineStrip(StripSetup, fromShop: Bool)
     }
 
     static var clockOffsetMs: Int64 {
@@ -334,6 +335,12 @@ struct RootView: View {
         _ = openGearbox(part)
     }
 
+    private func openStrip(_ order: WorkOrder, fromShop: Bool) -> Bool {
+        guard let car = data.cars.first(where: { $0.config.id == order.carId }), let setup = StripSetup.of(data.works, car.shape, order) else { return false }
+        place = .engineStrip(setup, fromShop: fromShop)
+        return true
+    }
+
     private func swapWork(_ number: Int) -> InstallResult {
         let shop = wallet.workshop
         guard let order = shop.orderList.first(where: { $0.number == number }), let quality = shop.shelf(order.carId)[order.workId],
@@ -418,12 +425,14 @@ struct RootView: View {
                 case .engine:
                     EngineView(
                         data: data, wallet: wallet, carIndex: carIndex, selected: $engineNode, back: { place = .garage }, order: { place = .engineOrder($0, $1) },
-                        shop: { place = .engineShop }, swap: swapWork
+                        shop: { place = .engineShop }, swap: swapWork, strip: { openStrip($0, fromShop: false) }
                     )
                 case let .engineOrder(nodeId, preselect):
                     EngineOrderView(data: data, wallet: wallet, carIndex: carIndex, nodeId: nodeId, preselect: preselect) { place = .engine }
                 case .engineShop:
-                    EngineShopView(data: data, wallet: wallet, back: { place = .engine }, swap: swapWork)
+                    EngineShopView(data: data, wallet: wallet, back: { place = .engine }, swap: swapWork, strip: { openStrip($0, fromShop: true) })
+                case let .engineStrip(setup, fromShop):
+                    EngineStripView(data: data, wallet: wallet, setup: setup) { place = fromShop ? .engineShop : .engine }
                 case .campaign:
                     if let campaign {
                         CampaignView(game: campaign, back: {

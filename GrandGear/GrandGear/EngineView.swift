@@ -5,7 +5,7 @@ private let noteNs: UInt64 = 2_000_000_000
 
 private func percent(_ quality: Double) -> String { String(Int((quality * 100 + 0.5).rounded(.down))) }
 
-private func plate(_ edge: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, fill: UIColor = Theme.panel, k: CGFloat) -> some View {
+func enginePlate(_ edge: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, fill: UIColor = Theme.panel, k: CGFloat) -> some View {
     ZStack {
         RoundedRectangle(cornerRadius: 16 * k).fill(edge.color)
         RoundedRectangle(cornerRadius: 13 * k).fill(fill.color).padding(3 * k)
@@ -13,7 +13,7 @@ private func plate(_ edge: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ 
     .at(x, y, w, h, k: k)
 }
 
-private func line(_ string: String, _ x: CGFloat, _ top: CGFloat, _ w: CGFloat, _ alignment: Alignment, _ color: UIColor, size: CGFloat = FontSize.small, k: CGFloat) -> some View {
+func engineLine(_ string: String, _ x: CGFloat, _ top: CGFloat, _ w: CGFloat, _ alignment: Alignment, _ color: UIColor, size: CGFloat = FontSize.small, k: CGFloat) -> some View {
     gameText(string, size <= FontSize.small ? FontName.regular : FontName.bold, size, color, k: k)
         .allowsHitTesting(false)
         .at(x, top - size * (capPart + 0.6), w, size * 1.2, k: k, alignment: alignment)
@@ -46,6 +46,7 @@ struct EngineView: View {
     let order: (String, String?) -> Void
     let shop: () -> Void
     let swap: (Int) -> InstallResult
+    let strip: (WorkOrder) -> Bool
     @State private var note = ""
     @State private var noted = 0
     @State private var half = ""
@@ -128,7 +129,7 @@ struct EngineView: View {
             guard let ready = view.order else { return }
             let wait = wallet.workshop.retryLeftMs(ready.number, nowMs: wallet.now)
             if wait > 0 { return say(words.retry(wait)) }
-            guard ready.kind == .swap else { return say(texts.get("grand_gear_common_soon")) }
+            guard ready.kind == .swap else { return strip(ready) ? () : say(texts.get("grand_gear_common_soon")) }
             if case .fitted = swap(ready.number) { say(texts.get("grand_gear_engine_swapped")) }
         }
     }
@@ -166,8 +167,8 @@ struct EngineView: View {
             texts.format("grand_gear_engine_shop_busy", ShopClock.text(shopWorks.leftMs($0.number, nowMs: now)), String(shelf))
         } ?? texts.format("grand_gear_engine_shop_idle", String(shelf))
         boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "engineBack", k: k, action: back)
-        line(texts.get("grand_gear_engine_title"), 250, 702, 520, .leading, Theme.text, size: FontSize.title, k: k)
-        line(
+        engineLine(texts.get("grand_gear_engine_title"), 250, 702, 520, .leading, Theme.text, size: FontSize.title, k: k)
+        engineLine(
             texts.format(
                 "grand_gear_engine_subtitle", data.cars[carIndex].config.name, shape.name, texts.number(shape.displacementL, digits: 1), layoutText(shape.layout),
                 aspirationText(shape.turbines)
@@ -185,8 +186,8 @@ struct EngineView: View {
         }
         .pressable(id: "engineShop", label: shopText, action: shop)
         .at(790, 636, 300, 60, k: k)
-        line(texts.integer(wallet.balance), 1100, 694, 150, .trailing, Theme.accent, size: FontSize.ui, k: k).accessibilityIdentifier("engineBalance")
-        line(texts.get("grand_gear_garage_credits_label"), 1100, 656, 150, .trailing, Theme.muted, k: k)
+        engineLine(texts.integer(wallet.balance), 1100, 694, 150, .trailing, Theme.accent, size: FontSize.ui, k: k).accessibilityIdentifier("engineBalance")
+        engineLine(texts.get("grand_gear_garage_credits_label"), 1100, 656, 150, .trailing, Theme.muted, k: k)
     }
 
     @ViewBuilder
@@ -201,7 +202,7 @@ struct EngineView: View {
         let numbers = Dictionary(uniqueKeysWithValues: spots.indices.map { (spots[$0], String($0 + 1)) })
         let whole = frame.rect(ArtBox(x: EngineArtSize.left, y: 0, w: EngineArtSize.w, h: EngineArtSize.h))
         let soon = texts.get("grand_gear_common_soon")
-        plate(Theme.shade2, 30, 96, 820, 510, k: k)
+        enginePlate(Theme.shade2, 30, 96, 820, 510, k: k)
         Canvas { ctx, _ in
             EngineArt(geo: geo).draw(
                 EnginePen(ctx: ctx, frame: frame, k: k), { looks[$0] ?? SpotLook(color: Theme.shade2, dashed: false, ready: false, selected: false) }, numbers: numbers
@@ -212,8 +213,8 @@ struct EngineView: View {
         ForEach(labels.indices, id: \.self) { i in
             let l = labels[i]
             let size = FontSize.small * 0.8
-            line(l.text, frame.x(l.x), frame.y(l.y), 230, .leading, Theme.muted, size: size, k: k)
-            if !l.below.isEmpty { line(l.below, frame.x(l.x), frame.y(l.y + 30), 230, .leading, Theme.muted, size: size, k: k) }
+            engineLine(l.text, frame.x(l.x), frame.y(l.y), 230, .leading, Theme.muted, size: size, k: k)
+            if !l.below.isEmpty { engineLine(l.below, frame.x(l.x), frame.y(l.y + 30), 230, .leading, Theme.muted, size: size, k: k) }
         }
         Color.clear.pressable(id: "engineArt", label: soon) { say(soon) }.at(whole.minX, whole.minY, whole.width, whole.height, k: k)
         ForEach(spots.indices, id: \.self) { i in
@@ -250,9 +251,9 @@ struct EngineView: View {
             .pressable(id: "engineNode\(i)", label: words.node(nodes[i].id), selected: i == open) { selected = i }
             .at(x, top - h, w, h, k: k)
             Circle().fill(color(views[i]).color).allowsHitTesting(false).at(x + 16, top - 63, 40, 40, k: k)
-            line(String(i + 1), x + 16, top - 30, 40, .center, Theme.bg, k: k)
-            line(words.node(nodes[i].id), x + 68, top - 14, w - 82, .leading, Theme.text, size: FontSize.ui, k: k)
-            line(status(views[i]), x + 68, top - 52, w - 82, .leading, statusColor(views[i]), k: k).accessibilityIdentifier("engineStatus\(i)")
+            engineLine(String(i + 1), x + 16, top - 30, 40, .center, Theme.bg, k: k)
+            engineLine(words.node(nodes[i].id), x + 68, top - 14, w - 82, .leading, Theme.text, size: FontSize.ui, k: k)
+            engineLine(status(views[i]), x + 68, top - 52, w - 82, .leading, statusColor(views[i]), k: k).accessibilityIdentifier("engineStatus\(i)")
         }
         let view = views[open]
         let kinds = actions(view, nodes[open].works.count)
@@ -265,13 +266,13 @@ struct EngineView: View {
             ) { act(kinds[j], view, nodes[open]) }
         }
         let buildTop = cardTop(nodes.count)
-        plate(Theme.shade2, x, buildTop - EngineView.buildH, w, EngineView.buildH, k: k)
-        line(texts.get("grand_gear_engine_build_title"), x + 16, buildTop - 12, w - 32, .leading, Theme.accent, k: k)
-        line(texts.get("grand_gear_engine_build_half"), x + 16, buildTop - 44, 150, .leading, Theme.muted, k: k)
-        line(half, x + 160, buildTop - 44, w - 176, .trailing, Theme.text, k: k).accessibilityIdentifier("engineHalf")
-        line(texts.get("grand_gear_engine_build_mile"), x + 16, buildTop - 76, 150, .leading, Theme.muted, k: k)
-        line(mile, x + 160, buildTop - 76, w - 176, .trailing, Theme.text, k: k).accessibilityIdentifier("engineMile")
-        line(texts.get("grand_gear_engine_hint"), x, 124, w, .leading, Theme.muted, k: k)
+        enginePlate(Theme.shade2, x, buildTop - EngineView.buildH, w, EngineView.buildH, k: k)
+        engineLine(texts.get("grand_gear_engine_build_title"), x + 16, buildTop - 12, w - 32, .leading, Theme.accent, k: k)
+        engineLine(texts.get("grand_gear_engine_build_half"), x + 16, buildTop - 44, 150, .leading, Theme.muted, k: k)
+        engineLine(half, x + 160, buildTop - 44, w - 176, .trailing, Theme.text, k: k).accessibilityIdentifier("engineHalf")
+        engineLine(texts.get("grand_gear_engine_build_mile"), x + 16, buildTop - 76, 150, .leading, Theme.muted, k: k)
+        engineLine(mile, x + 160, buildTop - 76, w - 176, .trailing, Theme.text, k: k).accessibilityIdentifier("engineMile")
+        engineLine(texts.get("grand_gear_engine_hint"), x, 124, w, .leading, Theme.muted, k: k)
     }
 
     @ViewBuilder
@@ -281,7 +282,7 @@ struct EngineView: View {
         art(views, k: k)
         column(views, k: k)
         if !note.isEmpty {
-            plate(Theme.shade2, 340, 22, 600, 56, k: k).allowsHitTesting(false)
+            enginePlate(Theme.shade2, 340, 22, 600, 56, k: k).allowsHitTesting(false)
             gameText(note, FontName.regular, FontSize.small, Theme.text, k: k).accessibilityIdentifier("engineNote").allowsHitTesting(false).at(350, 22, 580, 56, k: k)
         }
     }
@@ -440,10 +441,10 @@ struct EngineOrderView: View {
             .at(x + 20, top - 130, w - 40, 72, k: k, alignment: .topLeading)
         ForEach(rows.indices, id: \.self) { r in
             let rowTop = top - 136 - CGFloat(r) * 30
-            line(words.row(rows[r].kind), x + 20, rowTop, w - 40, .leading, Theme.text, k: k)
-            line(words.value(rows[r]), x + 20, rowTop, w - 40, .trailing, rows[r].good ? Theme.accent : Theme.accent2, k: k).accessibilityIdentifier("orderRow\(i)\(r)")
+            engineLine(words.row(rows[r].kind), x + 20, rowTop, w - 40, .leading, Theme.text, k: k)
+            engineLine(words.value(rows[r]), x + 20, rowTop, w - 40, .trailing, rows[r].good ? Theme.accent : Theme.accent2, k: k).accessibilityIdentifier("orderRow\(i)\(r)")
         }
-        line(
+        engineLine(
             shelf.map { texts.format("grand_gear_order_for_shelf", percent($0)) } ?? texts.get("grand_gear_order_for_car"), x + 20, top - 262, w - 40, .leading, Theme.muted,
             k: k
         )
@@ -471,11 +472,11 @@ struct EngineOrderView: View {
             : texts.get(p?.kind == .refine ? "grand_gear_order_button_refine" : p?.kind == .swap ? "grand_gear_order_button_swap" : "grand_gear_order_button_new")
         let enabled = stop == nil || (offersKit && economy.balance >= kitPrice)
         boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "orderBack", k: k, action: back)
-        line(words.node(nodeId), 250, 702, 980, .leading, Theme.text, size: FontSize.title, k: k)
-        line(texts.format("grand_gear_order_subtitle", car.name), 250, 644, 980, .leading, Theme.muted, k: k)
+        engineLine(words.node(nodeId), 250, 702, 980, .leading, Theme.text, size: FontSize.title, k: k)
+        engineLine(texts.format("grand_gear_order_subtitle", car.name), 250, 644, 980, .leading, Theme.muted, k: k)
         ForEach(variants.indices, id: \.self) { i in card(i, k: k) }
-        plate(Theme.shade2, 30, 96, 1220, 140, k: k)
-        line(texts.get("grand_gear_order_price_label"), EngineOrderView.chipX, 224, 400, .leading, Theme.muted, k: k)
+        enginePlate(Theme.shade2, 30, 96, 1220, 140, k: k)
+        engineLine(texts.get("grand_gear_order_price_label"), EngineOrderView.chipX, 224, 400, .leading, Theme.muted, k: k)
         ForEach(PartTier.allCases.indices, id: \.self) { i in
             let t = PartTier.allCases[i]
             let x = EngineOrderView.chipX + CGFloat(i) * (EngineOrderView.chipW + 10)
@@ -494,14 +495,14 @@ struct EngineOrderView: View {
                 .allowsHitTesting(false)
                 .at(x + 56, 112, EngineOrderView.chipW - 72, 56, k: k, alignment: .trailing)
         }
-        line(priceText, 550, 202, 330, .leading, Theme.text, size: FontSize.ui, k: k).accessibilityIdentifier("orderPrice")
-        line(p.map { texts.format("grand_gear_order_time", words.duration($0.durationMs)) } ?? "", 550, 140, 330, .leading, Theme.accent2, k: k)
+        engineLine(priceText, 550, 202, 330, .leading, Theme.text, size: FontSize.ui, k: k).accessibilityIdentifier("orderPrice")
+        engineLine(p.map { texts.format("grand_gear_order_time", words.duration($0.durationMs)) } ?? "", 550, 140, 330, .leading, Theme.accent2, k: k)
             .accessibilityIdentifier("orderTime")
-        line(note.isEmpty ? reason(stop) : note, 900, 226, 340, .leading, Theme.accent2, k: k).accessibilityIdentifier("orderReason")
+        engineLine(note.isEmpty ? reason(stop) : note, 900, 226, 340, .leading, Theme.accent2, k: k).accessibilityIdentifier("orderReason")
         Plate(label: label, primary: stop == nil, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: enabled)
             .pressable(id: "orderGo", label: label, selected: stop == nil) { press(stop, offersKit: offersKit) }
             .at(900, 108, 340, 72, k: k)
-        line(texts.get("grand_gear_order_hint"), 30, 74, 1220, .leading, Theme.muted, k: k)
+        engineLine(texts.get("grand_gear_order_hint"), 30, 74, 1220, .leading, Theme.muted, k: k)
     }
 
     var body: some View {
@@ -546,6 +547,7 @@ struct EngineShopView: View {
     @ObservedObject var wallet: Wallet
     let back: () -> Void
     let swap: (Int) -> InstallResult
+    let strip: (WorkOrder) -> Bool
     @State private var note = ""
     @State private var noted = 0
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -569,7 +571,7 @@ struct EngineShopView: View {
     private func install(_ order: WorkOrder) {
         let wait = wallet.workshop.retryLeftMs(order.number, nowMs: wallet.now)
         if wait > 0 { return say(words.retry(wait)) }
-        guard order.kind == .swap else { return say(texts.get("grand_gear_common_soon")) }
+        guard order.kind == .swap else { return strip(order) ? () : say(texts.get("grand_gear_common_soon")) }
         if case .fitted = swap(order.number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
     }
 
@@ -580,18 +582,18 @@ struct EngineShopView: View {
         let y = EngineShopView.postY
         let top = y + EngineShopView.postH
         let busy = working != nil
-        plate(busy ? Theme.accent2 : Theme.shade2, x, y, w, EngineShopView.postH, k: k)
-        line(texts.get("grand_gear_shop_working"), x + 20, top - 14, 400, .leading, busy ? Theme.accent2 : Theme.muted, k: k)
-        line(working.map(name) ?? texts.get("grand_gear_shop_free"), x + 20, top - 50, w - 300, .leading, busy ? Theme.text : Theme.muted, size: FontSize.ui, k: k)
+        enginePlate(busy ? Theme.accent2 : Theme.shade2, x, y, w, EngineShopView.postH, k: k)
+        engineLine(texts.get("grand_gear_shop_working"), x + 20, top - 14, 400, .leading, busy ? Theme.accent2 : Theme.muted, k: k)
+        engineLine(working.map(name) ?? texts.get("grand_gear_shop_free"), x + 20, top - 50, w - 300, .leading, busy ? Theme.text : Theme.muted, size: FontSize.ui, k: k)
             .accessibilityIdentifier("shopWorking")
         if let working {
             let left = wallet.workshop.leftMs(working.number, nowMs: now)
             let cap = Int64((Double(working.durationMs) * rules.raceCutShare).rounded())
             let progress = Swift.min(Swift.max(1 - CGFloat(left) / CGFloat(Swift.max(working.durationMs - working.cutMs, 1)), 0), 1)
-            line(ShopClock.text(left), x + w - 320, top - 22, 300, .trailing, Theme.accent2, size: FontSize.title, k: k).accessibilityIdentifier("shopClock")
+            engineLine(ShopClock.text(left), x + w - 320, top - 22, 300, .trailing, Theme.accent2, size: FontSize.title, k: k).accessibilityIdentifier("shopClock")
             Capsule().fill(Theme.bg.color).at(x + 20, y + 52, w - 40, 16, k: k)
             if progress > 0.02 { Capsule().fill(Theme.accent2.color).at(x + 20, y + 52, (w - 40) * progress, 16, k: k) }
-            line(
+            engineLine(
                 texts.format("grand_gear_shop_progress", words.duration(working.durationMs), words.duration(working.cutMs), words.duration(cap)), x + 20, y + 40, w - 40,
                 .leading, Theme.muted, k: k
             )
@@ -612,36 +614,36 @@ struct EngineShopView: View {
         let x = EngineShopView.left
         let w = EngineShopView.width
         boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "shopBack", k: k, action: back)
-        line(texts.get("grand_gear_engine_shop"), 250, 702, 520, .leading, Theme.text, size: FontSize.title, k: k)
-        line(texts.format("grand_gear_shop_subtitle", String(rules.waiting + 1)), 250, 644, 700, .leading, Theme.muted, k: k)
-        if !note.isEmpty { line(note, 550, 696, 700, .trailing, Theme.accent2, k: k).accessibilityIdentifier("shopNote") }
+        engineLine(texts.get("grand_gear_engine_shop"), 250, 702, 520, .leading, Theme.text, size: FontSize.title, k: k)
+        engineLine(texts.format("grand_gear_shop_subtitle", String(rules.waiting + 1)), 250, 644, 700, .leading, Theme.muted, k: k)
+        if !note.isEmpty { engineLine(note, 550, 696, 700, .trailing, Theme.accent2, k: k).accessibilityIdentifier("shopNote") }
         post(working, now: now, k: k)
         ForEach(0..<rules.waiting, id: \.self) { i in
             let sx = x + CGFloat(i) * (slotW + 12)
             let top = EngineShopView.queueY + EngineShopView.queueH
-            plate(Theme.shade2, sx, EngineShopView.queueY, slotW, EngineShopView.queueH, k: k)
-            line(texts.format("grand_gear_shop_queue", String(i + 2)), sx + 16, top - 12, slotW - 32, .leading, Theme.muted, k: k)
+            enginePlate(Theme.shade2, sx, EngineShopView.queueY, slotW, EngineShopView.queueH, k: k)
+            engineLine(texts.format("grand_gear_shop_queue", String(i + 2)), sx + 16, top - 12, slotW - 32, .leading, Theme.muted, k: k)
             if i < waiting.count {
-                line(name(waiting[i]), sx + 16, top - 46, slotW - 32, .leading, Theme.text, k: k).accessibilityIdentifier("shopQueue\(i)")
-                line(words.duration(waiting[i].durationMs), sx + 16, EngineShopView.queueY + 46, slotW - 32, .trailing, Theme.accent2, k: k)
+                engineLine(name(waiting[i]), sx + 16, top - 46, slotW - 32, .leading, Theme.text, k: k).accessibilityIdentifier("shopQueue\(i)")
+                engineLine(words.duration(waiting[i].durationMs), sx + 16, EngineShopView.queueY + 46, slotW - 32, .trailing, Theme.accent2, k: k)
                 boardKey(texts.get("grand_gear_engine_action_cancel"), sx + 16, EngineShopView.queueY + 12, 220, 48, size: FontSize.small, id: "shopCancel\(i)", k: k) {
                     cancel(waiting[i])
                 }
             } else {
-                line(texts.get("grand_gear_shop_empty"), sx + 16, top - 46, slotW - 32, .leading, Theme.muted, k: k)
+                engineLine(texts.get("grand_gear_shop_empty"), sx + 16, top - 46, slotW - 32, .leading, Theme.muted, k: k)
             }
         }
         let shelfTop = EngineShopView.shelfY + EngineShopView.shelfH
-        plate(ready.isEmpty ? Theme.shade2 : Theme.accent, x, EngineShopView.shelfY, w, EngineShopView.shelfH, k: k)
-        line(texts.format("grand_gear_shop_shelf", String(ready.count)), x + 20, shelfTop - 12, 500, .leading, ready.isEmpty ? Theme.muted : Theme.accent, k: k)
+        enginePlate(ready.isEmpty ? Theme.shade2 : Theme.accent, x, EngineShopView.shelfY, w, EngineShopView.shelfH, k: k)
+        engineLine(texts.format("grand_gear_shop_shelf", String(ready.count)), x + 20, shelfTop - 12, 500, .leading, ready.isEmpty ? Theme.muted : Theme.accent, k: k)
             .accessibilityIdentifier("shopShelf")
         if ready.count > EngineShopView.shelfRows {
-            line(texts.format("grand_gear_shop_more", String(ready.count - EngineShopView.shelfRows)), x + w - 420, shelfTop - 12, 400, .trailing, Theme.muted, k: k)
+            engineLine(texts.format("grand_gear_shop_more", String(ready.count - EngineShopView.shelfRows)), x + w - 420, shelfTop - 12, 400, .trailing, Theme.muted, k: k)
         }
-        if ready.isEmpty { line(texts.get("grand_gear_shop_shelf_empty"), x + 20, shelfTop - 60, 600, .leading, Theme.muted, k: k) }
+        if ready.isEmpty { engineLine(texts.get("grand_gear_shop_shelf_empty"), x + 20, shelfTop - 60, 600, .leading, Theme.muted, k: k) }
         ForEach(Array(ready.prefix(EngineShopView.shelfRows).enumerated()), id: \.offset) { i, order in
             let rowY = shelfTop - 50 - CGFloat(i + 1) * 58
-            line(name(order), x + 20, rowY + 44, w - 310, .leading, Theme.text, size: FontSize.ui, k: k).accessibilityIdentifier("shopReady\(i)")
+            engineLine(name(order), x + 20, rowY + 44, w - 310, .leading, Theme.text, size: FontSize.ui, k: k).accessibilityIdentifier("shopReady\(i)")
             boardKey(texts.get("grand_gear_engine_action_install"), x + w - 260, rowY + 5, 244, 48, primary: true, size: FontSize.small, id: "shopInstall\(i)", k: k) {
                 install(order)
             }

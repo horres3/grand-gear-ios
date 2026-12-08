@@ -14,6 +14,10 @@ struct ArtBox {
     let w: CGFloat
     let h: CGFloat
 
+    var midX: CGFloat { x + w / 2 }
+
+    var midY: CGFloat { y + h / 2 }
+
     func holds(_ ax: CGFloat, _ ay: CGFloat) -> Bool { ax >= x && ax <= x + w && ay >= y && ay <= y + h }
 }
 
@@ -32,9 +36,13 @@ struct EngineFrame {
 
     func rect(_ box: ArtBox) -> CGRect { CGRect(x: x(box.x), y: y(box.y + box.h), width: box.w * scale, height: box.h * scale) }
 
-    static func fit(_ area: CGRect) -> EngineFrame {
-        let scale = Swift.min(area.width / EngineArtSize.w, area.height / EngineArtSize.h)
-        return EngineFrame(left: area.minX + (area.width - EngineArtSize.w * scale) / 2, top: area.maxY - (area.height - EngineArtSize.h * scale) / 2, scale: scale)
+    static func fit(_ area: CGRect) -> EngineFrame { window(area, ArtBox(x: EngineArtSize.left, y: 0, w: EngineArtSize.w, h: EngineArtSize.h)) }
+
+    static func window(_ area: CGRect, _ shown: ArtBox) -> EngineFrame {
+        let scale = Swift.min(area.width / shown.w, area.height / shown.h)
+        let left = area.minX + (area.width - shown.w * scale) / 2 - (shown.x - EngineArtSize.left) * scale
+        let top = area.minY + area.height - (area.height - shown.h * scale) / 2 + shown.y * scale
+        return EngineFrame(left: left, top: top, scale: scale)
     }
 }
 
@@ -81,6 +89,31 @@ struct EngineGeometry {
     func pistonTop(_ i: Int) -> CGFloat { 226 + lifts[i] * 40 }
 
     func pinY(_ i: Int) -> CGFloat { EngineGeometry.crankY + lifts[i] * 40 }
+
+    var journals: Int { cylinders + 1 }
+
+    func journalX(_ k: Int) -> CGFloat { EngineGeometry.blockLeft + EngineGeometry.blockPad + pitch * CGFloat(k) }
+
+    var block: ArtBox { ArtBox(x: EngineGeometry.blockLeft, y: EngineGeometry.blockTop, w: EngineGeometry.blockRight - EngineGeometry.blockLeft, h: EngineGeometry.blockH) }
+
+    var bores: ArtBox {
+        ArtBox(
+            x: EngineGeometry.blockLeft + EngineGeometry.blockPad, y: EngineGeometry.boreTop, w: EngineGeometry.blockRight - EngineGeometry.blockLeft - 2 * EngineGeometry.blockPad,
+            h: EngineGeometry.boreH
+        )
+    }
+
+    var cover: ArtBox { ArtBox(x: 176, y: 64, w: 468, h: 48) }
+
+    var head: ArtBox { ArtBox(x: EngineGeometry.blockLeft, y: 112, w: EngineGeometry.blockRight - EngineGeometry.blockLeft, h: 58) }
+
+    var pan: ArtBox { ArtBox(x: EngineGeometry.blockLeft, y: 406, w: EngineGeometry.blockRight - EngineGeometry.blockLeft, h: 48) }
+
+    var sump: ArtBox { ArtBox(x: 215, y: 451, w: 350, h: 42) }
+
+    var flywheel: ArtBox { ArtBox(x: EngineGeometry.flywheelX, y: EngineGeometry.flywheelTop, w: EngineGeometry.flywheelW, h: EngineGeometry.flywheelH) }
+
+    var crankBox: ArtBox { ArtBox(x: EngineGeometry.crankLeft, y: EngineGeometry.crankY - 40 - 15, w: EngineGeometry.crankRight - EngineGeometry.crankLeft, h: 2 * 40 + 30) }
 
     func piston(_ i: Int) -> ArtBox { ArtBox(x: boreLeft(i) + 2, y: pistonTop(i), w: bore - 4, h: EngineGeometry.pistonH) }
 
@@ -194,6 +227,23 @@ struct EnginePen {
         dashes(look.color, x, y + h, x + w, y + h, t)
         dashes(look.color, x, y, x, y + h, t)
         dashes(look.color, x + w, y, x + w, y + h, t)
+    }
+
+    func dashedBox(_ c: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ t: CGFloat) {
+        dashes(c, x, y, x + w, y, t)
+        dashes(c, x, y + h, x + w, y + h, t)
+        dashes(c, x, y, x, y + h, t)
+        dashes(c, x + w, y, x + w, y + h, t)
+    }
+
+    func hoop(_ c: UIColor, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ w: CGFloat) {
+        let centre = point(x, y)
+        ctx.stroke(Path(ellipseIn: CGRect(x: centre.x - size(r), y: centre.y - size(r), width: size(r) * 2, height: size(r) * 2)), with: .color(c.color), lineWidth: size(w))
+    }
+
+    func tick(_ c: UIColor, _ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ w: CGFloat) {
+        line(c, x - s, y, x - s * 0.3, y + s * 0.7, w)
+        line(c, x - s * 0.3, y + s * 0.7, x + s, y - s * 0.7, w)
     }
 
     func label(_ string: String, _ x: CGFloat, _ y: CGFloat, _ c: UIColor) {

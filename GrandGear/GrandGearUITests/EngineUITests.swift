@@ -162,21 +162,109 @@ final class EngineUITests: XCTestCase {
         openEngine(later)
         later.buttons["engineSpot1"].tap()
         text(later, "engineStatus1", w.lightReady)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-3-ready")
         later.buttons["engineAction0"].tap()
-        text(later, "engineNote", w.soon)
+        XCTAssertTrue(later.buttons["stripBack"].waitForExistence(timeout: 5))
+        text(later, "stripSubtitle", w.stripKaze)
+        later.buttons["stripBack"].tap()
         text(later, "engineStatus1", w.lightReady)
-        keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-3-ready-soon")
         later.buttons["engineShop"].tap()
         later.buttons["shopInstall0"].tap()
-        text(later, "shopNote", w.soon)
+        XCTAssertTrue(later.buttons["stripBack"].waitForExistence(timeout: 5))
+        later.buttons["stripBack"].tap()
+        XCTAssertTrue(later.buttons["shopBack"].waitForExistence(timeout: 5))
         keep(XCUIScreen.main.screenshot(), "\(prefix)-kit-4-shop-ready")
     }
 
-    func testRussianAKitIsBoughtTheFactoryGainShowsAndAReadyPartWaitsForTheStrip() {
+    private func tapTarget(_ app: XCUIApplication, _ step: Int, _ index: Int) {
+        let target = app.buttons["stripTarget\(step)_\(index)"]
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "stripTarget\(step)_\(index)")
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func stripByHand(_ w: Words, _ prefix: String) {
+        let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
+            + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[]}"
+        let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: ready))
+        app.buttons["garage"].tap()
+        openEngine(app)
+        app.buttons["engineSpot1"].tap()
+        text(app, "engineStatus1", w.lightReady)
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["stripBack"].waitForExistence(timeout: 5))
+        text(app, "stripSubtitle", w.stripKaze)
+        text(app, "stripStep", w.stepOne)
+        text(app, "stripBand", w.guide)
+        text(app, "stripState0", w.zeroOfFour)
+        text(app, "stripState1", w.waits)
+        XCTAssertTrue(app.staticTexts["stripPress"].exists)
+        XCTAssertTrue(app.staticTexts["stripWrong"].exists)
+        XCTAssertFalse(app.buttons["stripAuto"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-0-start")
+
+        tapTarget(app, 1, 0)
+        text(app, "stripBand", w.firstPan)
+        text(app, "stripState1", w.waits)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-1-held")
+        tapTarget(app, 0, 0)
+        tapTarget(app, 0, 1)
+        text(app, "stripState0", w.twoOfFour)
+        text(app, "stripBand", w.guide)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        text(app, "stripState0", w.zeroOfFour)
+
+        for step in 0..<5 {
+            for index in 0..<4 { tapTarget(app, step, index) }
+            if step == 2 { keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-2-half") }
+        }
+        text(app, "stripStep", w.stripped)
+        text(app, "stripBand", w.finished)
+        text(app, "stripGameNote", w.gameReady)
+        XCTAssertFalse(app.staticTexts["stripPress"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-3-done")
+        app.buttons["stripToGame"].tap()
+        text(app, "stripBand", w.soon)
+        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["engineShop"].waitForExistence(timeout: 5))
+        text(app, "engineStatus1", w.lightReady)
+
+        app.buttons["engineShop"].tap()
+        app.buttons["shopInstall0"].tap()
+        XCTAssertTrue(app.buttons["stripAuto"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["stripPress"].exists)
+        XCTAssertFalse(app.staticTexts["stripWrong"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-strip-4-auto")
+        app.buttons["stripAuto"].tap()
+        let step = app.staticTexts["stripStep"]
+        XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
+        XCTAssertTrue(app.buttons["stripToGame"].exists)
+        app.buttons["stripBack"].tap()
+        XCTAssertTrue(app.buttons["shopBack"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        let again = launch(language: w.language, locale: w.locale, save: nil)
+        again.buttons["garage"].tap()
+        openEngine(again)
+        again.buttons["engineSpot1"].tap()
+        again.buttons["engineAction0"].tap()
+        XCTAssertTrue(again.buttons["stripAuto"].waitForExistence(timeout: 5))
+        text(again, "stripStep", w.stepOne)
+    }
+
+    func testRussianAPartIsFittedThroughAStripByHandThenByItselfAndTheStripIsRemembered() {
+        stripByHand(.russian, "ru")
+    }
+
+    func testEnglishAPartIsFittedThroughAStripByHandThenByItselfAndTheStripIsRemembered() {
+        stripByHand(.english, "en")
+    }
+
+    func testRussianAKitIsBoughtTheFactoryGainShowsAndAReadyPartOpensTheStrip() {
         factoryKit(.russian, "ru")
     }
 
-    func testEnglishAKitIsBoughtTheFactoryGainShowsAndAReadyPartWaitsForTheStrip() {
+    func testEnglishAKitIsBoughtTheFactoryGainShowsAndAReadyPartOpensTheStrip() {
         factoryKit(.english, "en")
     }
 
@@ -219,6 +307,16 @@ private struct Words {
     let buyKit: String
     let order: String
     let lightReady: String
+    let stripKaze: String
+    let stepOne: String
+    let guide: String
+    let zeroOfFour: String
+    let twoOfFour: String
+    let waits: String
+    let firstPan: String
+    let stripped: String
+    let finished: String
+    let gameReady: String
 
     static let english = Words(
         language: "en", locale: "en_US", locked: "after the boss", ready: "ready", subtitle: "Kaze SX-2 · KX20T · 2.0 L, inline four, turbo",
@@ -227,7 +325,9 @@ private struct Words {
         lightInShop: "Light set · in the shop 1:59:", balanceAfter: "4,200", crankQueue: "Balancing · in the queue",
         working: "Kaze SX-2 · Pistons and rods · Light set", queued: "Kaze SX-2 · Crankshaft · Balancing", cancelled: "Order cancelled: the kit and the fee are back",
         shelfNone: "SHELF · READY: 0", apexSubtitle: "Apex Ultra · J30TT · 3.0 L, inline six, twin turbo", soon: "SOON", halfGain: "half mile -0.09 s", mileGain: "mile -0.16 s",
-        noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY"
+        noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY",
+        stripKaze: "Kaze SX-2 · fitting: Light set", stepOne: "STEP 1 of 5", guide: "Tap the fasteners and the parts", zeroOfFour: "0 of 4", twoOfFour: "2 of 4", waits: "waits",
+        firstPan: "First: oil pan", stripped: "STRIPPED", finished: "The engine is stripped, the new part is in", gameReady: "Engine stripped. Fitting is next"
     )
 
     static let russian = Words(
@@ -237,7 +337,9 @@ private struct Words {
         lightInShop: "Лёгкий комплект · в цехе 1:59:", balanceAfter: "4 200", crankQueue: "Балансировка · в очереди",
         working: "Kaze SX-2 · Поршни и шатуны · Лёгкий комплект", queued: "Kaze SX-2 · Коленвал · Балансировка", cancelled: "Заказ отменён: комплект и плата возвращены",
         shelfNone: "ПОЛКА · ГОТОВО: 0", apexSubtitle: "Apex Ultra · J30TT · 3,0 л, рядная шестёрка, две турбины", soon: "СКОРО", halfGain: "полмили -0,09 с", mileGain: "миля -0,16 с",
-        noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО"
+        noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО",
+        stripKaze: "Kaze SX-2 · ставим: Лёгкий комплект", stepOne: "ШАГ 1 из 5", guide: "Нажимайте на крепёж и детали", zeroOfFour: "0 из 4", twoOfFour: "2 из 4", waits: "ждёт",
+        firstPan: "Сначала: поддон", stripped: "РАЗОБРАНО", finished: "Мотор разобран, новая деталь на месте", gameReady: "Мотор разобран. Дальше установка"
     )
 }
 

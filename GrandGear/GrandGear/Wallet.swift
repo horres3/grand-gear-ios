@@ -178,6 +178,11 @@ final class Wallet: ObservableObject {
         change { now in (try? workshop.cancel(nextOp("shop-cancel"), number: number, nowMs: now, economy: economy)) ?? .unknownOrder }
     }
 
+    func markStripped(_ nodeId: String) {
+        guard !workshop.stripped(nodeId) else { return }
+        change { _ in _ = workshop.markStripped(nodeId) }
+    }
+
     func swapWork(_ number: Int) -> InstallResult {
         change { now in (try? workshop.swap(nextOp("shop-swap"), number: number, nowMs: now)) ?? .unknownOrder }
     }
