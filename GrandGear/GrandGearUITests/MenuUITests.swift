@@ -17,7 +17,7 @@ final class MenuUITests: XCTestCase {
 
     private func launch(_ language: String, _ locale: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-save", "\"\"", "-skipPrologue", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         return app

@@ -20,8 +20,8 @@ final class TestWorld {
         GameTime(elapsedMs: { self.elapsed }, wallMs: { self.wall })
     }
 
-    func wallet(_ data: GameData, seed: Int64 = 7) -> Wallet {
-        Wallet(config: data.economy, campaign: data.campaign, time: time(), store: store, seed: seed)
+    func wallet(_ data: GameData, seed: Int64 = 7, newGame: Onboarding = .told) -> Wallet {
+        Wallet(config: data.economy, campaign: data.campaign, time: time(), store: store, seed: seed, newGame: newGame)
     }
 
     func pass(_ ms: Int64) {

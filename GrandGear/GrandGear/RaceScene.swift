@@ -150,13 +150,15 @@ final class RaceScene: SKScene {
     private var paceKey = Int.min
     private var barKey = Int.min
 
-    init(data: GameData, distanceM: Double, duel: Duel? = nil, cabin: Bool, size: CGSize, pixelsPerUnit: CGFloat) throws {
+    init(data: GameData, distanceM: Double, duel: Duel? = nil, cabin: Bool, size: CGSize, pixelsPerUnit: CGFloat, lesson: PrologueStep? = nil) throws {
         self.data = data
         self.distanceM = distanceM
         self.duel = duel
         self.pixelsPerUnit = pixelsPerUnit
         cabinOn = cabin
-        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: !(duel?.manualOnly ?? false), suspension: data.suspension, rival: duel?.opponent)
+        runner = try RaceRunner(
+            car: data.car, distanceM: distanceM, autoShift: RaceGame.autoShift(duel: duel, lesson: lesson), suspension: data.suspension, rival: duel?.opponent, lesson: lesson
+        )
         rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceScene.rivalScale) }
         soundRpm = data.car.engine.idleRpm
         car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)
@@ -330,7 +332,7 @@ final class RaceScene: SKScene {
     }
 
     func restart() throws {
-        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension, rival: duel?.opponent)
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension, rival: duel?.opponent, lesson: game?.lesson)
         marks.reset()
         cabin?.marks?.reset()
         shownAccel = 0
@@ -357,6 +359,7 @@ final class RaceScene: SKScene {
             game.pendingShift = 0
         }
         runner.advance(delta: delta, gas: game.gasHeld)
+        if runner.holding != game.shiftHold { game.shiftHold = runner.holding }
         if runner.started, !wasFinished { stats.add(delta) }
         if runner.started, !game.started { game.markStarted() }
         let simSeconds = race.time - timeBefore

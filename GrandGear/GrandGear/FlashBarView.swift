@@ -34,6 +34,8 @@ struct FlashBarView: View {
 
     @ObservedObject var game: FlashBarGame
     let leave: () -> Void
+    var practiceGo: () -> Void = {}
+    var skip: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
 
     private var texts: Texts { game.texts }
@@ -95,7 +97,7 @@ struct FlashBarView: View {
     @ViewBuilder private func board(_ k: CGFloat) -> some View {
         let legend = game.legend
         canvas(k, draw)
-        boardText(texts.get("grand_gear_flash_title"), 240, 700, 800, .center, Theme.text, size: FontSize.title, id: "flashTitle", k: k)
+        boardText(texts.get(game.practice ? "grand_gear_coach_practice_title" : "grand_gear_flash_title"), 240, 700, 800, .center, Theme.text, size: FontSize.title, id: "flashTitle", k: k)
         boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "flashBack", k: k, action: game.back)
         boardText(texts.get("grand_gear_flash_hint"), FlashBarView.barX, 610, FlashBarView.barW, .leading, Theme.text, size: FontSize.ui, id: "flashHint", k: k)
         ForEach(legend.indices, id: \.self) { index in
@@ -116,7 +118,26 @@ struct FlashBarView: View {
             boardText(texts.get("grand_gear_flash_grey_hit"), FlashBarView.barX, 206, 700, .leading, Theme.muted, id: "flashGreyHit", k: k)
         }
         boardText(game.moveText, FlashBarView.barX, 120, 740, .leading, Theme.muted, id: "flashMove", k: k)
-        boardKey(texts.get("grand_gear_flash_button"), 820, 30, 420, 150, primary: true, size: FontSize.title, id: "flashButton", k: k, action: game.press)
+        Plate(label: texts.get("grand_gear_flash_button"), primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
+            .pressable(id: "flashButton", label: texts.get("grand_gear_flash_button"), selected: true, action: game.press)
+            .coachTarget("flashButton")
+            .at(820, 30, 420, 150, k: k)
+    }
+
+    @ViewBuilder private func practiced(_ k: CGFloat) -> some View {
+        let r = FlashBarView.short
+        let top = r.maxY
+        boardSheet(r.minX, r.minY, r.width, r.height, k: k)
+        canvas(k) { s in
+            if let zone = game.run.lastPress { s.flashBadge(zone, r.minX + 40, top - 86) }
+        }
+        boardText(texts.get("grand_gear_coach_practice_title"), r.minX, top - 16, r.width, .center, Theme.text, size: FontSize.ui, id: "practiceTitle", k: k)
+        boardText(game.practiceText, r.minX + 100, top - 54, r.width - 140, .leading, Theme.text, id: "practiceText", k: k)
+        boardText(
+            texts.format("grand_gear_coach_says", texts.get("grand_gear_coach_ray"), texts.get("grand_gear_coach_practice_done")), r.minX + 40, top - 110, r.width - 80, .leading,
+            Theme.accent, id: "practiceDone", k: k
+        )
+        boardKey(texts.get("grand_gear_coach_practice_go"), 440, 270, 400, 60, primary: true, id: "practiceGo", k: k, action: practiceGo)
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -138,6 +159,9 @@ struct FlashBarView: View {
         boardText(game.outcomeText, left + 60, r.maxY - 54, r.width - 140, .leading, Theme.text, id: "flashOutcome", k: k)
         if game.kept {
             boardText(texts.get("grand_gear_flash_result_kept"), left, r.maxY - 100, w, .leading, Theme.accent2, id: "flashKept", k: k)
+        }
+        if !game.rayText.isEmpty {
+            boardText(game.rayText, left, r.maxY - (game.kept ? 130 : 82), w, .leading, Theme.accent, id: "flashRay", k: k)
         }
         if let problem = game.problem {
             boardText(problem, left, r.maxY - 100, w, .leading, Theme.stateRisk, id: "problem", k: k)
@@ -163,6 +187,8 @@ struct FlashBarView: View {
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "flash", k: k, resume: game.touch)
+        } else if game.practiced {
+            practiced(k)
         } else if game.leaving {
             leaving(k)
         } else {
@@ -175,6 +201,7 @@ struct FlashBarView: View {
             BoardScreen(covered: game.covered, content: board, cover: cover)
                 .onChange(of: frame.date) { game.frame($0) }
         }
+        .coachPoint(game.point, texts: texts, skip: skip)
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
     }

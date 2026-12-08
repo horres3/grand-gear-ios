@@ -6,16 +6,23 @@ final class RaceRunner {
     let race: Race
     let rival: Race?
     private(set) var started = false
+    private(set) var holding = false
     private var acc = 0.0
     private var pendingShift = 0
+    private var pausedOnce = false
+    private let lesson: PrologueStep?
+    private let shiftLightRpm: Double
 
-    init(car: CarConfig, distanceM: Double, autoShift: Bool, suspension: SuspensionConfig, rival: CarConfig? = nil) throws {
+    init(car: CarConfig, distanceM: Double, autoShift: Bool, suspension: SuspensionConfig, rival: CarConfig? = nil, lesson: PrologueStep? = nil) throws {
+        self.lesson = lesson
+        shiftLightRpm = car.shiftLightRpm
         race = try Race(car: car, distanceM: distanceM, input: RaceInput(autoShift: autoShift), suspension: suspension)
         self.rival = try rival.map { try Race(car: $0, distanceM: distanceM, input: RaceInput(autoShift: true), suspension: suspension) }
     }
 
     func shift(_ delta: Int) {
         pendingShift = delta
+        holding = false
     }
 
     func dropLeftover() {
@@ -24,10 +31,16 @@ final class RaceRunner {
 
     func advance(delta: Double, gas: Bool) {
         if gas { started = true }
-        guard started, !race.finished else { return }
+        guard started, !race.finished, !holding else { return }
         acc += Swift.min(delta, RaceRunner.longestFrameS)
         let throttle = gas ? 1.0 : 0.0
         while acc >= Sim.dt, !race.finished {
+            if pendingShift == 0, PrologueGuide.pauseForShift(lesson, alreadyPaused: pausedOnce, gear: race.gear, rpm: race.rpm, shiftLightRpm: shiftLightRpm) {
+                holding = true
+                pausedOnce = true
+                acc = 0
+                break
+            }
             race.step(throttle: throttle, shift: pendingShift)
             if let rival, !rival.finished { rival.step(throttle: 1.0, shift: 0) }
             pendingShift = 0
