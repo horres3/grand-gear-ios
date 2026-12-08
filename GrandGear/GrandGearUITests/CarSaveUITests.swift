@@ -5,6 +5,10 @@ final class CarSaveUITests: XCTestCase {
     private static let androidApex = "\"apex_ultra\":{\"flash\":0.0,\"fuel\":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0],\"ignition\":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0],\"suspension\":[37900.0,3800.0,0.135],\"gear\":0.5}"
     private static let androidKaze = "\"kaze_sx2\":{\"flash\":0.5,\"fuel\":[1.0,1.0013,1.0026,1.0039,1.0052,1.0065,1.0078,1.0091,1.0104,1.0117,1.013,1.0143,1.0156,1.0169,1.0182,1.0195,1.0208,1.0221,1.0234,1.0247,1.026,1.0273,1.0286,1.0299,1.0312,1.0325,1.0338,1.0351,1.0364,1.0377,1.039,1.0403,1.0416,1.0429,1.0442,1.0455,1.0468,1.0481,1.0493999999999999,1.0507,1.052,1.0533,1.0546,1.0559,1.0572,1.0585,1.0598,1.0611,1.0624,1.0637,1.065,1.0663,1.0676,1.0689,1.0702,1.0715,1.0728,1.0741,1.0754,1.0767,1.078,1.0793,1.0806,1.0819],\"ignition\":[0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97,0.97],\"suspension\":[19122.36,3408.63,0.1],\"gear\":0.3}"
 
+    private static let workshop = ",\"workshop\":{\"cars\":{\"apex_ultra\":{\"fitted\":{\"crank_balance\":0.4},\"shelf\":{}},\"kaze_sx2\":{\"fitted\":{\"flywheel_superlight\":0.7,\"pistons_short\":0.55},\"shelf\":{\"flywheel_light\":0.55}}},"
+        + "\"orders\":[{\"n\":3,\"car\":\"kaze_sx2\",\"work\":\"crank_balance\",\"kind\":\"NEW\",\"tier\":\"RARE\",\"kits\":1,\"fee\":400,\"notBefore\":0,\"duration\":3600000,\"cut\":0,\"retryAt\":0}],"
+        + "\"placed\":3,\"stripped\":[\"pistons\"]}"
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -166,5 +170,30 @@ final class CarSaveUITests: XCTestCase {
         again.buttons["dyno"].tap()
         XCTAssertTrue(again.staticTexts["dynoFactory"].waitForExistence(timeout: 5))
         keep(XCUIScreen.main.screenshot(), "en-cars-11-dyno-relaunch")
+    }
+
+    private func worksSave() -> String {
+        String(save(parts: "", cars: CarSaveUITests.androidKaze).dropLast()) + CarSaveUITests.workshop + "}"
+    }
+
+    private func engineWorksKeepTheirTime(language: String, locale: String, prefix: String) {
+        let app = launch(language: language, locale: locale, save: worksSave())
+        let tuned = shares(app, "\(prefix)-works-0-android")
+        XCTAssertEqual(Array(tuned.prefix(2)), language == "ru" ? ["50 %", "30 %"] : ["50%", "30%"])
+        let time = raceTime(app, "\(prefix)-works-1-race")
+        XCTAssertTrue(time.replacingOccurrences(of: ",", with: ".").hasPrefix("21.69"), time)
+        app.terminate()
+
+        let again = launch(language: language, locale: locale, save: nil)
+        XCTAssertEqual(shares(again, "\(prefix)-works-2-relaunch"), tuned)
+        XCTAssertEqual(raceTime(again, "\(prefix)-works-3-race-after-relaunch"), time)
+    }
+
+    func testRussianAnAndroidSaveWithEngineWorksDrivesKazeToTheAndroidTimeAndKeepsItAfterARelaunch() {
+        engineWorksKeepTheirTime(language: "ru", locale: "ru_RU", prefix: "ru")
+    }
+
+    func testEnglishAnAndroidSaveWithEngineWorksDrivesKazeToTheAndroidTimeAndKeepsItAfterARelaunch() {
+        engineWorksKeepTheirTime(language: "en", locale: "en_US", prefix: "en")
     }
 }

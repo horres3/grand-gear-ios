@@ -12,12 +12,14 @@ final class Boot: ObservableObject {
     ) {
         do {
             let loaded = try GameData.load()
-            let wallet = Wallet(config: loaded.economy, campaign: loaded.campaign, time: time, store: store, seed: seed, newGame: newGame) { saves in
+            let wallet = Wallet(
+                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, time: time, store: store, seed: seed, newGame: newGame
+            ) { saves, shop in
                 var probe = loaded
-                try probe.restore(saves)
+                try probe.restore(saves, shop)
             }
             var restored = loaded
-            try restored.restore(wallet.cars)
+            try restored.restore(wallet.cars, wallet.workshop)
             wallet.carsChanged(restored.carSaves(), save: false)
             data = restored
             self.wallet = wallet
