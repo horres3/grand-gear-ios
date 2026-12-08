@@ -478,7 +478,7 @@ public enum WorkshopSave {
             }.sorted()
         }
         return WorkshopSnapshot(
-            cars: try cars,
+            cars: cars,
             orders: try orders.map { item in
                 guard let order = item.object else { throw SimError("workshop save: an order must be an object") }
                 guard let kind = order["kind"]?.string.flatMap(OrderKind.init(rawValue:)) else { throw SimError("workshop save: unknown order kind") }

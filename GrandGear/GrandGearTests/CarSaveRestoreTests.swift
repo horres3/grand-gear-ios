@@ -57,4 +57,61 @@ final class CarSaveRestoreTests: XCTestCase {
         XCTAssertEqual(wallet.cars, data.carSaves())
         XCTAssertNotEqual(wallet.economy.balance, 500)
     }
+
+    private static let workshop = #","workshop":{"cars":{"apex_ultra":{"fitted":{"crank_balance":0.4},"shelf":{}},"kaze_sx2":{"fitted":{"flywheel_superlight":0.7,"pistons_short":0.55},"shelf":{"flywheel_light":0.55}}},"orders":[{"n":3,"car":"apex_ultra","work":"pistons_light","kind":"NEW","tier":"RARE","kits":1,"fee":800,"notBefore":1793999940000,"duration":7200000,"cut":120000,"retryAt":0}],"placed":3,"stripped":["pistons"]}"#
+
+    private static let withWorks = String(android.dropLast()) + workshop + "}"
+
+    private static let builtHalfMile: [String: UInt64] = ["kaze_sx2": 0x4035b169647d38db, "apex_ultra": 0x403534c944885b6c]
+
+    private static let builtEngine: [String: [UInt64]] = ["kaze_sx2": [0x40bc200000000000, 0x40b9c80000000000], "apex_ultra": [0x40bae00000000000, 0x40baae0000000000]]
+
+    func testAnAndroidSaveWithEngineWorksBuildsTheEnginesAndKeepsTheWorkshop() throws {
+        let world = TestWorld()
+        world.store.set(CarSaveRestoreTests.withWorks, forKey: Wallet.saveKey)
+        let (data, wallet) = try boot(world)
+        XCTAssertNil(world.store.string(forKey: Wallet.rejectedKey))
+        for (id, bits) in CarSaveRestoreTests.gears {
+            let index = try XCTUnwrap(data.cars.firstIndex { $0.config.id == id })
+            let car = data.built(index)
+            XCTAssertEqual((car.transmission.gearRatios + [car.transmission.finalDrive]).map(\.bitPattern), bits, id)
+            XCTAssertEqual([car.engine.redlineRpm.bitPattern, car.shiftLightRpm.bitPattern], CarSaveRestoreTests.builtEngine[id], id)
+            let half = try XCTUnwrap(try simulate(car, RaceInput(), distanceM: Sim.halfMileM, suspension: data.suspension).timeFinish)
+            XCTAssertEqual(half.bitPattern, CarSaveRestoreTests.builtHalfMile[id], id)
+        }
+        XCTAssertEqual(try wallet.workshop.setup("kaze_sx2").quality, ["flywheel_superlight": 0.7, "pistons_short": 0.55])
+        XCTAssertEqual(wallet.workshop.shelf("kaze_sx2"), ["flywheel_light": 0.55])
+        XCTAssertTrue(wallet.workshop.stripped("pistons"))
+        XCTAssertEqual(wallet.workshop.working(wallet.now)?.number, 3)
+        XCTAssertEqual(data.built(4).engine, data.cars[4].config.engine)
+
+        wallet.carsChanged(data.carSaves())
+        let written = try XCTUnwrap(world.store.string(forKey: Wallet.saveKey))
+        XCTAssertTrue(written.hasSuffix(CarSaveRestoreTests.workshop + "}"), written)
+
+        _ = wallet.finishRace()
+        let raced = try XCTUnwrap(world.store.string(forKey: Wallet.saveKey))
+        XCTAssertTrue(raced.hasSuffix(CarSaveRestoreTests.workshop.replacingOccurrences(of: "\"cut\":120000", with: "\"cut\":240000") + "}"), raced)
+
+        let (again, rebooted) = try boot(world)
+        XCTAssertEqual(again.carSaves(), data.carSaves())
+        XCTAssertEqual(again.engines, data.engines)
+        XCTAssertEqual(rebooted.workshop.snapshot(), wallet.workshop.snapshot())
+    }
+
+    func testANewGameWritesNoWorkshopAndABadWorkshopSetsTheSaveAside() throws {
+        let fresh = TestWorld()
+        let (_, wallet) = try boot(fresh)
+        wallet.save()
+        XCTAssertFalse(try XCTUnwrap(fresh.store.string(forKey: Wallet.saveKey)).contains("workshop"))
+
+        let world = TestWorld()
+        let bad = CarSaveRestoreTests.withWorks.replacingOccurrences(of: "\"crank_balance\":0.4", with: "\"crank_balance\":1.5")
+        XCTAssertNotEqual(bad, CarSaveRestoreTests.withWorks)
+        world.store.set(bad, forKey: Wallet.saveKey)
+        let (data, rejected) = try boot(world)
+        XCTAssertEqual(world.store.string(forKey: Wallet.rejectedKey), bad)
+        XCTAssertTrue(data.engines.isEmpty)
+        XCTAssertEqual(rejected.workshop.snapshot(), WorkshopSnapshot())
+    }
 }

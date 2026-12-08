@@ -21,7 +21,7 @@ final class TestWorld {
     }
 
     func wallet(_ data: GameData, seed: Int64 = 7, newGame: Onboarding = .told) -> Wallet {
-        Wallet(config: data.economy, campaign: data.campaign, time: time(), store: store, seed: seed, newGame: newGame)
+        Wallet(config: data.economy, campaign: data.campaign, works: data.works, time: time(), store: store, seed: seed, newGame: newGame)
     }
 
     func pass(_ ms: Int64) {

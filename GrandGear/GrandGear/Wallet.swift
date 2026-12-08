@@ -18,6 +18,7 @@ final class Wallet: ObservableObject {
 
     let economy: Economy
     let campaign: Campaign
+    let workshop: Workshop
     let time: GameTime
     private let store: UserDefaults
     private var opSeq = 0
@@ -25,21 +26,25 @@ final class Wallet: ObservableObject {
     private(set) var cars: [String: CarSave] = [:]
 
     init(
-        config: EconomyConfig, campaign: CampaignConfig, time: GameTime, store: UserDefaults, seed: Int64, newGame: Onboarding = .start,
-        cars check: ([String: CarSave]) throws -> Void = { _ in }
+        config: EconomyConfig, campaign: CampaignConfig, works: EngineWorksConfig, time: GameTime, store: UserDefaults, seed: Int64,
+        newGame: Onboarding = .start, cars check: ([String: CarSave], Workshop) throws -> Void = { _, _ in }
     ) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
         self.campaign = Campaign(campaign)
+        workshop = Workshop(works)
         onboarding = newGame
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
-                try check(saved.cars)
+                let shop = Workshop(works)
+                try shop.restore(saved.workshop ?? WorkshopSnapshot())
+                try check(saved.cars, shop)
                 if let progress = saved.campaign { try Campaign(campaign).restore(progress) }
                 try economy.restore(saved.economy)
                 if let progress = saved.campaign { try self.campaign.restore(progress) }
+                try workshop.restore(saved.workshop ?? WorkshopSnapshot())
                 opSeq = saved.opSeq
                 onboarding = saved.onboarding
                 cars = saved.cars
@@ -80,7 +85,7 @@ final class Wallet: ObservableObject {
 
     func save() {
         do {
-            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), cars: cars, campaign: campaign.snapshot(), onboarding: onboarding)), forKey: Wallet.saveKey)
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), cars: cars, campaign: campaign.snapshot(), onboarding: onboarding, workshop: workshop.snapshot())), forKey: Wallet.saveKey)
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
@@ -161,8 +166,13 @@ final class Wallet: ObservableObject {
         PartTier.allCases.first { economy.count(partId, $0) > 0 }
     }
 
+    private func shopRaceFinished(_ now: Int64) {
+        if !workshop.orderList.isEmpty { _ = workshop.raceFinished(nextOp("shop-race"), nowMs: now) }
+    }
+
     func finishRace() -> RacePay {
         change { now in
+            shopRaceFinished(now)
             let today = Days.index(now)
             let box = economy.grantRaceBox(nextOp("race-box"), today, now)
             return RacePay(reward: economy.rewardRace(nextOp("race"), economy.config.freeRaceReward, today), box: box)
@@ -174,6 +184,7 @@ final class Wallet: ObservableObject {
         let now = self.now
         economy.tick(now)
         let today = Days.index(now)
+        shopRaceFinished(now)
         let outcome = try campaign.finish(race, playerTime: playerTime, opponentTime: opponentTime, economy: economy, carId: carId, startMs: startMs, nowMs: now)
         let box = RaceRewards.earned(outcome) ? economy.grantRaceBox(nextOp("race-box"), today, now) : nil
         let reward = GrandGearSim.RacePay.duel(economy, nextOp("race"), outcome, campaign.config.races[race], today)

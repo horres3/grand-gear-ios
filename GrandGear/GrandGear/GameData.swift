@@ -30,6 +30,8 @@ struct GameData {
     let look: CampaignLook
     let carTop: [ArtLayer]
     let rivals: CampaignRivals
+    let works: EngineWorksConfig
+    var engines: [String: CarConfig] = [:]
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
     var tuned: [String: Suspension] = [:]
@@ -41,7 +43,7 @@ struct GameData {
     var car: CarConfig { built(carIndex) }
 
     func built(_ index: Int) -> CarConfig {
-        var car = cars[index].config
+        var car = engines[cars[index].config.id] ?? cars[index].config
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
         if let transmission = gears[car.id] { car.transmission = transmission }
@@ -64,10 +66,13 @@ struct GameData {
         })
     }
 
-    mutating func restore(_ saves: [String: CarSave]) throws {
+    mutating func restore(_ saves: [String: CarSave], _ shop: Workshop) throws {
         var next = self
+        next.engines = [:]
         for entry in cars {
-            let car = entry.config
+            let setup = try shop.setup(entry.config.id)
+            let car = setup.factory ? entry.config : try EngineBuild.car(entry.config, works, setup)
+            if !setup.factory { next.engines[car.id] = car }
             guard let save = saves[car.id] else { continue }
             let suspension = try Suspension(stiffnessNPerM: save.suspension[0], dampingNsPerM: save.suspension[1], clearanceM: save.suspension[2])
             try self.suspension.check(suspension)
@@ -118,6 +123,7 @@ struct GameData {
         let campaign = try CampaignLoader.fromJson(campaignText)
         let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
         for car in cars { try works.check(car.config) }
+        try Workshop(works).check(economy)
         try campaign.check(cars: Set(carIds), works: works)
         guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
         let look = try CampaignLooks.parse(campaignText).only(campaign)
@@ -141,7 +147,8 @@ struct GameData {
             carTop: try Art.layers(topRoot["layers"], "car top: layers"),
             rivals: try CampaignRivals(
                 races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension, works: works
-            )
+            ),
+            works: works
         )
     }
 
