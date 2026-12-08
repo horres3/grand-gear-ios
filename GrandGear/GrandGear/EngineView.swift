@@ -14,7 +14,7 @@ private func plate(_ edge: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ 
 }
 
 private func line(_ string: String, _ x: CGFloat, _ top: CGFloat, _ w: CGFloat, _ alignment: Alignment, _ color: UIColor, size: CGFloat = FontSize.small, k: CGFloat) -> some View {
-    gameText(string, size == FontSize.small ? FontName.regular : FontName.bold, size, color, k: k)
+    gameText(string, size <= FontSize.small ? FontName.regular : FontName.bold, size, color, k: k)
         .allowsHitTesting(false)
         .at(x, top - size * (capPart + 0.6), w, size * 1.2, k: k, alignment: alignment)
 }
