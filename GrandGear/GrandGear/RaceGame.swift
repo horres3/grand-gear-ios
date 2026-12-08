@@ -235,7 +235,7 @@ final class RaceGame: ObservableObject {
         duelResult?.won == true ? nil : duel?.race
     }
 
-    func finish(_ result: RaceResult, frames: String, log: RunLog = RunLog(), automatic: Bool = false) {
+    func finish(_ result: RaceResult, frames: String, log: Result<RunLog, Error> = .success(RunLog()), automatic: Bool = false) {
         gasHeld = false
         self.frames = showsFrames ? frames : ""
         crossedLine = result.timeFinish != nil
@@ -280,7 +280,14 @@ final class RaceGame: ObservableObject {
         if lesson == nil { startBreakdown(result, log: log, automatic: automatic) }
     }
 
-    private func startBreakdown(_ r: RaceResult, log: RunLog, automatic: Bool) {
+    private func startBreakdown(_ r: RaceResult, log runLog: Result<RunLog, Error>, automatic: Bool) {
+        let log: RunLog
+        switch runLog {
+        case let .success(value): log = value
+        case let .failure(error):
+            problem = "\(error)"
+            return
+        }
         let index = data.carIndex
         let car = data.car
         let id = car.id
@@ -307,12 +314,21 @@ final class RaceGame: ObservableObject {
         breakdownRun += 1
         let token = breakdownRun
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let ceiling = try? TuneCeiling.of(car, tune: tune, gearbox: gearbox, suspension: suspension)
-            guard let ceiling,
-                  let run = try? RunBreakdowns.of(car, distanceM: distance, suspension: suspension, log: log, ceiling: ceiling, expectedTime: r.timeFinish)
-            else { return }
-            let others = garage.compactMap { name, other in
-                (try? KingOddsCalc.run(other, distance: distance, suspension: suspension, onLights: true)).map { (name: name, time: $0.time) }
+            let run: RunBreakdown
+            let others: [(name: String, time: Double)]
+            do {
+                let ceiling = try TuneCeiling.of(car, tune: tune, gearbox: gearbox, suspension: suspension)
+                guard let found = try RunBreakdowns.of(car, distanceM: distance, suspension: suspension, log: log, ceiling: ceiling, expectedTime: r.timeFinish) else {
+                    throw SimError("run breakdown: the replay did not match the run")
+                }
+                run = found
+                others = try garage.map { name, other in (name: name, time: try KingOddsCalc.run(other, distance: distance, suspension: suspension, onLights: true).time) }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self, self.breakdownRun == token else { return }
+                    self.problem = "\(error)"
+                }
+                return
             }
             let faster = FasterCar.name(lost: lost, detonation: r.detonation, automatic: automatic, ownLights: run.reference, others: others)
             let note = faster.map { texts.format("grand_gear_breakdown_faster_car", $0) } ?? ""

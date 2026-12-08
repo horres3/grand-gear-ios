@@ -198,6 +198,16 @@ final class RunBreakdownViewTests: XCTestCase {
         XCTAssertNil(FasterCar.name(lost: true, detonation: false, automatic: true, ownLights: 21.43, others: garage))
     }
 
+    func testRoundingLikeJavaNeverTrapsOnNanOrInfinity() {
+        XCTAssertEqual(javaRound(2.5), 3)
+        XCTAssertEqual(javaRound(-2.5), -2)
+        XCTAssertEqual(javaRound(.nan), 0)
+        XCTAssertEqual(javaRound(.infinity), Int.max)
+        XCTAssertEqual(javaRound(-.infinity), Int.min)
+        XCTAssertEqual(Tenths.split([.nan, 0.12]), [0, 1])
+        XCTAssertEqual(Tenths.split([.infinity, 0.12]).count, 2)
+    }
+
     func testTheLastRunIsKeptPerCarAndDistance() throws {
         let r = try drive(try kaze(0.0), auto: true).race.result()
         let run = RunSnapshot(result: r, ecu: 0, gearbox: 0, suspension: 0, automatic: true)

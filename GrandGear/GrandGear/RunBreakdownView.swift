@@ -1,6 +1,12 @@
 import GrandGearSim
 
-func javaRound(_ value: Double) -> Int { Int((value + 0.5).rounded(.down)) }
+func javaRound(_ value: Double) -> Int {
+    if value.isNaN { return 0 }
+    let r = (value + 0.5).rounded(.down)
+    if r >= 9.223372036854775807e18 { return Int.max }
+    if r <= -9.223372036854775808e18 { return Int.min }
+    return Int(r)
+}
 
 private func floorDiv(_ a: Int, _ b: Int) -> Int {
     let q = a / b
@@ -11,7 +17,7 @@ enum Tenths {
     static func split(_ seconds: [Double]) -> [Int] {
         let milli = seconds.map { javaRound($0 * 1000) }
         var out = milli.map { floorDiv($0, 100) }
-        var extra = floorDiv(milli.reduce(0, +) + 50, 100) - out.reduce(0, +)
+        var extra = floorDiv(milli.reduce(0, &+) &+ 50, 100) &- out.reduce(0, &+)
         let order = seconds.indices.sorted { a, b in
             let ra = milli[a] - out[a] * 100
             let rb = milli[b] - out[b] * 100
