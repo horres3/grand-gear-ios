@@ -181,12 +181,14 @@ struct GarageView: View {
     let flash: (PartDef) -> Bool
     let rig: (PartDef) -> Bool
     let gearbox: (PartDef) -> Bool
+    let engine: () -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
     @State private var spent = 0
     @State private var spentText = ""
     @State private var plan: CoachShow?
+    private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var texts: Texts { data.texts }
 
@@ -484,7 +486,7 @@ struct GarageView: View {
 
     @ViewBuilder
     private func specs(k: CGFloat) -> some View {
-        let rows = Garage.specs(texts, car)
+        let rows = Garage.specs(texts, data.built(carIndex))
         RoundedRectangle(cornerRadius: 20 * k).fill(Theme.panel.color).at(830, 330, 420, 290, k: k)
         Theme.accent.color.at(830, 590, 6, 30, k: k)
         text(texts.get("grand_gear_garage_stats_title"), FontName.bold, FontSize.ui, Theme.muted, k: k)
@@ -495,6 +497,27 @@ struct GarageView: View {
             text(rows[i].value, FontName.bold, FontSize.ui, Theme.text, k: k)
                 .accessibilityIdentifier("spec\(i)")
                 .at(1036, y - 34, 190, 40, k: k, alignment: .trailing)
+        }
+    }
+
+    @ViewBuilder
+    private func engineButton(k: CGFloat) -> some View {
+        let open = EngineGate.open(wallet.campaign)
+        let owned = wallet.economy.owns(car.id)
+        let badge = EngineGate.badge(open, wallet.workshop, nowMs: wallet.now)
+        let enabled = open && owned
+        let title = texts.get("grand_gear_engine_title")
+        let note = !open ? texts.get("grand_gear_garage_engine_locked") : !owned ? "" : badge.leftMs.map(ShopClock.text) ?? (badge.ready ? texts.get("grand_gear_garage_engine_ready") : "")
+        Plate(label: note.isEmpty ? title : "", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: enabled)
+            .pressable(id: "engine", label: title) { if enabled { engine() } }
+            .at(1090, 200, 160, 90, k: k)
+        if !note.isEmpty {
+            text(title, FontName.bold, FontSize.ui, enabled ? Theme.text : Theme.muted, k: k).allowsHitTesting(false).at(1098, 238, 144, 41, k: k)
+            small(note, open ? Theme.accent2 : Theme.muted, k: k).accessibilityIdentifier("engineNote").allowsHitTesting(false).at(1098, 209, 144, 31, k: k)
+        }
+        if badge.ready && owned {
+            Circle().fill(Theme.bg.color).allowsHitTesting(false).at(1229, 271, 34, 34, k: k)
+            Circle().fill(Theme.accent2.color).accessibilityIdentifier("engineBadge").allowsHitTesting(false).at(1234, 276, 24, 24, k: k)
         }
     }
 
@@ -536,6 +559,7 @@ struct GarageView: View {
                 .pressable(id: "dyno", label: dynoLabel) { if wallet.economy.owns(car.id) { dyno() } }
                 .at(830, 200, 250, 90, k: k)
             coachSpot("dyno", 830, 200, 250, 90, k: k)
+            engineButton(k: k)
         }
         .frame(width: Board.w * k, height: Board.h * k)
     }
@@ -576,6 +600,7 @@ struct GarageView: View {
             if step == .plan { plan = CoachShow(.plan, arg: texts.integer(ecuPart.price), prologuePart: PrologueGuide.part(.plan), skip: true) }
             syncPrologue()
         }
+        .onReceive(second) { _ in if EngineGate.open(wallet.campaign) { wallet.tick() } }
         .task(id: spent) {
             guard !spentText.isEmpty else { return }
             try? await Task.sleep(nanoseconds: GarageView.deltaNs)
