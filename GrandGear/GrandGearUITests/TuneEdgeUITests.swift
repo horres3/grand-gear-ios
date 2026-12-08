@@ -177,7 +177,7 @@ final class TuneEdgeUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "ru-tune-edge-8-probe-after-pause")
     }
 
-    func testEnglishFlashBelongsToItsCarASecondFlashReplacesTheFirstAndARelaunchForgetsIt() {
+    func testEnglishFlashBelongsToItsCarASecondFlashReplacesTheFirstAndARelaunchKeepsIt() {
         var app = launch(language: "en", locale: "en_US", save: TuneEdgeUITests.save(connectors: 2))
         app.buttons["garage"].tap()
         XCTAssertEqual(label(app, "garageCar"), "Kaze SX-2")
@@ -197,13 +197,16 @@ final class TuneEdgeUITests: XCTestCase {
         XCTAssertNotEqual(second, first)
         XCTAssertNotEqual(second, "352")
         app.buttons["garageBack"].tap()
-        XCTAssertNotEqual(raceTime(app, "en-tune-edge-5-flashed-race"), TuneEdgeUITests.factoryHalfOnKaze)
+        let flashed = raceTime(app, "en-tune-edge-5-flashed-race")
+        XCTAssertNotEqual(flashed, TuneEdgeUITests.factoryHalfOnKaze)
         app.terminate()
 
         app = launch(language: "en", locale: "en_US", save: nil)
-        XCTAssertEqual(raceTime(app, "en-tune-edge-6-race-after-relaunch"), TuneEdgeUITests.factoryHalfOnKaze)
+        XCTAssertEqual(raceTime(app, "en-tune-edge-6-race-after-relaunch"), flashed)
         app.buttons["garage"].tap()
         XCTAssertEqual(label(app, "stock0"), "In stock: 0")
-        dynoIsFactory(app, "en-tune-edge-7-dyno-after-relaunch")
+        XCTAssertEqual(dynoPeak(app, "en-tune-edge-7-dyno-after-relaunch"), second)
+        app.buttons["garagePrev"].tap()
+        dynoIsFactory(app, "en-tune-edge-8-vanguard-after-relaunch")
     }
 }
