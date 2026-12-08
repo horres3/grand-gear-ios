@@ -175,17 +175,13 @@ struct CoachPointLayer: View {
         let frame = point.mode == .frame
         let dim = Theme.bg.color.opacity(L.dim)
         ZStack(alignment: .topLeading) {
-            if frame {
-                if let h {
-                    let g = h.insetBy(dx: -L.ringGap, dy: -L.ringGap)
-                    let blocked = dim.contentShape(Rectangle()).onTapGesture {}
-                    blocked.box(CGRect(x: -4, y: -4, width: g.minX + 4, height: height + 8), k)
-                    blocked.box(CGRect(x: g.maxX, y: -4, width: width - g.maxX + 4, height: height + 8), k)
-                    blocked.box(CGRect(x: g.minX, y: -4, width: g.width, height: g.minY + 4), k)
-                    blocked.box(CGRect(x: g.minX, y: g.maxY, width: g.width, height: height - g.maxY + 4), k)
-                } else {
-                    dim.contentShape(Rectangle()).onTapGesture {}.box(CGRect(x: -4, y: -4, width: width + 8, height: height + 8), k)
-                }
+            if frame, let h {
+                let g = h.insetBy(dx: -L.ringGap, dy: -L.ringGap)
+                let blocked = dim.contentShape(Rectangle()).onTapGesture {}
+                blocked.box(CGRect(x: -4, y: -4, width: g.minX + 4, height: height + 8), k)
+                blocked.box(CGRect(x: g.maxX, y: -4, width: width - g.maxX + 4, height: height + 8), k)
+                blocked.box(CGRect(x: g.minX, y: -4, width: g.width, height: g.minY + 4), k)
+                blocked.box(CGRect(x: g.minX, y: g.maxY, width: g.width, height: height - g.maxY + 4), k)
             }
             if let h {
                 let g = h.insetBy(dx: -L.ringGap, dy: -L.ringGap)

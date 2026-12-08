@@ -22,7 +22,7 @@ final class RaceRunner {
 
     func shift(_ delta: Int) {
         pendingShift = delta
-        holding = false
+        if delta > 0 { holding = false }
     }
 
     func dropLeftover() {

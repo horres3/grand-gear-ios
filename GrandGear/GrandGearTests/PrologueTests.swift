@@ -188,4 +188,25 @@ final class PrologueTests: XCTestCase {
         XCTAssertNil(wallet.prologueStep)
         XCTAssertEqual(wallet.onboarding?.step, .done)
     }
+
+    func testOnlyUpReleasesTheRematchPause() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let runner = try RaceRunner(car: data.car, distanceM: Sim.halfMileM, autoShift: false, suspension: data.suspension, lesson: .rematch)
+        var frames = 0
+        while !runner.holding, frames < 2000 {
+            runner.advance(delta: 1.0 / 60, gas: true)
+            frames += 1
+        }
+        XCTAssertTrue(runner.holding)
+        XCTAssertEqual(runner.race.gear, 0)
+        runner.shift(-1)
+        runner.advance(delta: 1.0 / 60, gas: true)
+        XCTAssertTrue(runner.holding)
+        runner.shift(1)
+        runner.advance(delta: 1.0 / 60, gas: true)
+        XCTAssertFalse(runner.holding)
+        for _ in 0..<600 { runner.advance(delta: 1.0 / 60, gas: true) }
+        XCTAssertFalse(runner.holding)
+        XCTAssertGreaterThan(runner.race.gear, 0)
+    }
 }
