@@ -176,7 +176,8 @@ final class Sounds {
     private var street: Float = 0
     private var target: Float = 0
     private var timer: Timer?
-    private var delayed: [DispatchWorkItem] = []
+    private(set) var delayed: [DispatchWorkItem] = []
+    private var sessionReady = false
 
     init(folder: URL = Bundle.main.bundleURL.appendingPathComponent("sounds")) {
         self.folder = folder
@@ -194,8 +195,11 @@ final class Sounds {
 
     private func start(_ path: String, volume: Float, loops: Bool = false) -> AVAudioPlayer? {
         guard let data = data(path), let player = try? AVAudioPlayer(data: data) else { return nil }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        if !sessionReady {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+            try? AVAudioSession.sharedInstance().setActive(true)
+            sessionReady = true
+        }
         player.volume = volume
         player.numberOfLoops = loops ? -1 : 0
         player.play()
@@ -207,7 +211,12 @@ final class Sounds {
     func play(_ sfx: Sfx, after delayS: Double = 0) {
         guard Preferences.sound else { return }
         if delayS > 0 {
-            let item = DispatchWorkItem { [weak self] in self?.play(sfx) }
+            var item: DispatchWorkItem?
+            item = DispatchWorkItem { [weak self] in
+                self?.delayed.removeAll { $0 === item }
+                self?.play(sfx)
+            }
+            guard let item else { return }
             delayed.append(item)
             DispatchQueue.main.asyncAfter(deadline: .now() + delayS, execute: item)
             return

@@ -27,6 +27,24 @@ final class GameSoundsTests: XCTestCase {
         win.stop()
     }
 
+    func testADelayedSoundLeavesTheQueueOnceItPlaysAndALeftScreenDropsIt() throws {
+        defer { UserDefaults.standard.removeObject(forKey: Preferences.soundKey) }
+        Preferences.sound = true
+        let sounds = Sounds()
+        sounds.play(.coins, after: 0.05)
+        sounds.play(.cheer, after: 0.05)
+        XCTAssertEqual(sounds.delayed.count, 2)
+        let played = expectation(description: "played")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { played.fulfill() }
+        wait(for: [played], timeout: 2)
+        XCTAssertTrue(sounds.delayed.isEmpty)
+        XCTAssertEqual(sounds.playing.count, 2)
+        sounds.play(.win, after: 0.05)
+        sounds.cancelDelayed()
+        XCTAssertTrue(sounds.delayed.isEmpty)
+        sounds.playing.forEach { $0.stop() }
+    }
+
     func testVolumesAndRewardsFollowAndroid() {
         XCTAssertEqual(Sfx.click.volume, 0.5)
         XCTAssertEqual(Sfx.shift.volume, 0.9)
