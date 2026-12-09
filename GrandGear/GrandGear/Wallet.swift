@@ -24,9 +24,12 @@ final class Wallet: ObservableObject {
     private var opSeq = 0
     private(set) var onboarding: Onboarding?
     private(set) var cars: [String: CarSave] = [:]
+    let achievementRules: AchievementRules
+    private(set) var achievements = AchievementState.empty
+    private var carProgress: [CarProgress] = []
 
     init(
-        config: EconomyConfig, campaign: CampaignConfig, works: EngineWorksConfig, time: GameTime, store: UserDefaults, seed: Int64,
+        config: EconomyConfig, campaign: CampaignConfig, works: EngineWorksConfig, achievements: AchievementConfig, time: GameTime, store: UserDefaults, seed: Int64,
         newGame: Onboarding = .start, cars check: ([String: CarSave], Workshop) throws -> Void = { _, _ in }
     ) {
         self.time = time
@@ -34,6 +37,7 @@ final class Wallet: ObservableObject {
         economy = Economy(config, seed: seed)
         self.campaign = Campaign(campaign)
         workshop = Workshop(works)
+        achievementRules = AchievementRules(config: achievements)
         onboarding = newGame
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
@@ -48,6 +52,7 @@ final class Wallet: ObservableObject {
                 opSeq = saved.opSeq
                 onboarding = saved.onboarding
                 cars = saved.cars
+                self.achievements = saved.achievements ?? .empty
             } catch {
                 NSLog("GameSave: the save is set aside: %@", "\(error)")
                 onboarding = nil
@@ -85,7 +90,7 @@ final class Wallet: ObservableObject {
 
     func save() {
         do {
-            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), cars: cars, campaign: campaign.snapshot(), onboarding: onboarding, workshop: workshop.snapshot())), forKey: Wallet.saveKey)
+            store.set(try GameSave.encode(SaveState(opSeq: opSeq, economy: economy.snapshot(), cars: cars, campaign: campaign.snapshot(), onboarding: onboarding, achievements: achievements, workshop: workshop.snapshot())), forKey: Wallet.saveKey)
         } catch {
             NSLog("GameSave: the save is not written: %@", "\(error)")
         }
@@ -102,9 +107,44 @@ final class Wallet: ObservableObject {
         save()
     }
 
-    func carsChanged(_ next: [String: CarSave], save write: Bool = true) {
+    func carsChanged(_ data: GameData, save write: Bool = true) {
+        carsChanged(data.carSaves(), progress: data.progress(economy.owns), save: write)
+    }
+
+    func carsChanged(_ next: [String: CarSave], progress: [CarProgress]? = nil, save write: Bool = true) {
         cars = next
+        if let progress { carProgress = progress }
+        achieve { $0 }
         if write { save() }
+    }
+
+    var achievementFacts: ProgressFacts {
+        ProgressFacts(
+            kingsWon: campaign.snapshot().won,
+            cars: carProgress.map {
+                CarProgress(carId: $0.carId, owned: economy.owns($0.carId), ecuPercent: $0.ecuPercent, gearPercent: $0.gearPercent, suspensionPercent: $0.suspensionPercent)
+            },
+            epicParts: Garage.parts(economy.config).reduce(0) { $0 + economy.count($1.id, .epic) }
+        )
+    }
+
+    var achievementProgress: [AchievementProgress] { achievementRules.progress(achievements, achievementFacts) }
+
+    private func achieve(_ change: (AchievementState) -> AchievementState) {
+        achievements = change(achievements).earn(achievementRules.derived(achievementFacts))
+    }
+
+    func raceFinished(_ race: RaceFacts, cars progress: [CarProgress]) {
+        carProgress = progress
+        change { _ in achieve { achievementRules.race($0, race) } }
+    }
+
+    func flashEnded(_ outcome: FlashOutcome) {
+        change { _ in achieve { achievementRules.flash($0, outcome) } }
+    }
+
+    func gearboxEnded(_ hits: [FlashZone], shifts: Int) {
+        change { _ in achieve { achievementRules.gearbox($0, hits: hits, shifts: shifts) } }
     }
 
     func onboardingSeen(_ change: (Onboarding) -> Onboarding) {
@@ -214,6 +254,7 @@ final class Wallet: ObservableObject {
         let box = RaceRewards.earned(outcome) ? economy.grantRaceBox(nextOp("race-box"), today, now) : nil
         let reward = GrandGearSim.RacePay.duel(economy, nextOp("race"), outcome, campaign.config.races[race], today)
         if race == 0, let now = onboarding { onboarding = now.on(outcome.win == nil ? .raceLost : .raceWon) }
+        achieve { $0 }
         save()
         return DuelPay(outcome: outcome, reward: reward, box: box)
     }
@@ -243,7 +284,15 @@ final class Wallet: ObservableObject {
     }
 
     func merge(_ partId: String, _ tier: PartTier, _ zone: MergeZone) -> MergeResult {
-        change { now in economy.merge(nextOp("merge"), partId, tier, zone, now) }
+        change { now in
+            let result = economy.merge(nextOp("merge"), partId, tier, zone, now)
+            switch result {
+            case let .merged(_, merged, _): achieve { achievementRules.merge($0, zone, merged) }
+            case .missed: achieve { achievementRules.merge($0, zone, nil) }
+            default: break
+            }
+            return result
+        }
     }
 }
 

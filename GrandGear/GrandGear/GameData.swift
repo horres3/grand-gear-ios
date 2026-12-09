@@ -34,6 +34,7 @@ struct GameData {
     let works: EngineWorksConfig
     let balance: BalanceConfig
     let infobook: [InfobookPageSpec]
+    let achievements: AchievementConfig
     var engines: [String: CarConfig] = [:]
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
@@ -54,6 +55,16 @@ struct GameData {
     }
 
     var carArt: CarArt { cars[carIndex].art }
+
+    func progress(_ owns: (String) -> Bool) -> [CarProgress] {
+        cars.indices.map { i in
+            let car = built(i)
+            return CarProgress(
+                carId: car.id, owned: owns(car.id), ecuPercent: ShareBands.percent(flashShare[car.id] ?? 0), gearPercent: ShareBands.percent(gearShare[car.id] ?? 0),
+                suspensionPercent: ShareBands.percent(Swift.min(Swift.max(SuspensionModel.share(car, suspension), 0), 1))
+            )
+        }
+    }
 
     func carSaves() -> [String: CarSave] {
         Dictionary(uniqueKeysWithValues: cars.indices.map { i in
@@ -133,6 +144,12 @@ struct GameData {
         let look = try CampaignLooks.parse(campaignText).only(campaign)
         let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))
         let suspension = try SuspensionLoader.fromJson(try text("tune/suspension.json"))
+        guard let excellent = tune.ratingBounds.last else { throw SimError("tune: rating bounds are missing") }
+        let achievements = try AchievementLoader.fromJson(try text("achievements/achievements.json"), masterShare: excellent)
+        let unknownKings = achievements.kings.keys.filter { id in !campaign.races.contains { $0.id == id } }.sorted()
+        guard unknownKings.isEmpty else { throw SimError("achievements name unknown campaign races: \(unknownKings)") }
+        let unknownCars = achievements.records.map(\.carId).filter { !carIds.contains($0) }
+        guard unknownCars.isEmpty else { throw SimError("achievement records name unknown cars: \(unknownCars)") }
         return GameData(
             engineSounds: bundle.bundleURL.appendingPathComponent("engine-sounds"),
             texts: Texts(language: language, table: table, fallback: english),
@@ -154,7 +171,8 @@ struct GameData {
             ),
             works: works,
             balance: try BalanceLoader.fromJson(try text("tune/balance.json")),
-            infobook: try InfobookLoader.parse(try text("infobook/pages.json"))
+            infobook: try InfobookLoader.parse(try text("infobook/pages.json")),
+            achievements: achievements
         )
     }
 

@@ -235,7 +235,8 @@ final class RaceGame: ObservableObject {
         duelResult?.won == true ? nil : duel?.race
     }
 
-    func finish(_ result: RaceResult, frames: String, log: Result<RunLog, Error> = .success(RunLog()), automatic: Bool = false) {
+    func finish(_ result: RaceResult, frames: String, log: Result<RunLog, Error> = .success(RunLog()), shifts: ShiftTally = ShiftTally()) {
+        let automatic = shifts.auto
         gasHeld = false
         self.frames = showsFrames ? frames : ""
         crossedLine = result.timeFinish != nil
@@ -276,6 +277,14 @@ final class RaceGame: ObservableObject {
             reward = 0
             boxLine = ""
         }
+        let car = data.car
+        wallet.raceFinished(
+            RaceFacts(
+                carId: car.id, owned: wallet.economy.owns(car.id), distanceM: distanceM, timeS: result.timeFinish, lesson: lesson != nil, manualUps: shifts.manual,
+                lampUps: shifts.onLights, autoUsed: shifts.auto
+            ),
+            cars: data.progress(wallet.economy.owns)
+        )
         self.result = result
         if lesson == nil { startBreakdown(result, log: log, automatic: automatic) }
     }
