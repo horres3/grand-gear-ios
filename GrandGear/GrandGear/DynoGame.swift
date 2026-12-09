@@ -249,7 +249,7 @@ final class DynoGame: ObservableObject {
 
     convenience init(data: GameData, lesson: Bool = false, auto: Bool = false, compare: DynoCompare? = nil) {
         do {
-            let sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
+            let sound = Preferences.sound ? try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm) : nil
             self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson, auto: auto, compare: compare)
         } catch {
             self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson, auto: auto, compare: compare)

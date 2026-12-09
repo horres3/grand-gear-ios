@@ -190,6 +190,7 @@ final class TuneGame: ObservableObject {
     }
 
     static func vibrate(_ amplitude: Int) {
+        guard Preferences.vibration else { return }
         motor.impactOccurred(intensity: CGFloat(amplitude) / 255)
     }
 
