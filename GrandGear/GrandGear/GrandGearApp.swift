@@ -527,6 +527,8 @@ struct RootView: View {
                 }
             }
         }
+        .accessibilityHidden(infobook != nil)
+        .allowsHitTesting(infobook == nil)
         .overlay {
             if let infobook {
                 InfobookView(texts: data.texts, copy: infobook.copy, start: infobook.page) { self.infobook = nil }

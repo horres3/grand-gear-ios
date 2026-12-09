@@ -103,6 +103,11 @@ final class InfobookUITests: XCTestCase {
         app.buttons["part1"].tap()
         app.buttons["enterConfirm"].tap()
         help(app, "Обкатка коробки", "ru-help-gearbox", back: "gearboxTitle")
+        app.buttons["gearboxButton"].tap()
+        XCTAssertFalse(app.buttons["help"].exists)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        help(app, "Обкатка коробки", "ru-help-gearbox-paused", back: "gearboxTitle")
         app.buttons["gearboxBack"].tap()
         if app.buttons["gearboxGo"].waitForExistence(timeout: 2) { app.buttons["gearboxGo"].tap() }
 

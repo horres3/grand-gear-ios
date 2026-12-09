@@ -192,6 +192,7 @@ struct GearboxRunView: View {
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "gearbox", k: k, resume: game.touch)
+            help(k)
         } else if game.leaving {
             leaving(k)
         } else if game.practiced {

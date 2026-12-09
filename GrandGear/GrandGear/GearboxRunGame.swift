@@ -62,7 +62,7 @@ final class GearboxRunGame: ObservableObject {
 
     var covered: Bool { frozen || leaving || run.finished || practiced }
 
-    var helpShown: Bool { !leaving && !practiced && (run.finished || !started) }
+    var helpShown: Bool { !leaving && !practiced && (run.finished || !started || frozen) }
 
     var point: CoachPoint? {
         guard practice, !covered else { return nil }
