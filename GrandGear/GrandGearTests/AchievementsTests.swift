@@ -165,6 +165,8 @@ final class AchievementsTests: XCTestCase {
     func testASaveFromANewerGameKeepsWhatThisOneKnows() throws {
         let map = try XCTUnwrap(try Json.parse("{\"counts\":{\"purple\":2,\"drift\":{\"best\":5}},\"done\":[\"boss\",\"future_one\"]}").object)
         XCTAssertEqual(try AchievementSave.fromMap(map), AchievementState(counts: [.purple: 2], done: [.boss]))
+        XCTAssertEqual(try AchievementSave.fromMap([:]), .empty)
+        XCTAssertEqual(try GameSave.decode(try GameSave.encode(SaveState(opSeq: 1, economy: TestWorld().wallet(try GameData.load(preferredLanguages: ["en"])).economy.snapshot())).replacingOccurrences(of: "}}$", with: "},\"achievements\":{}}", options: .regularExpression)).achievements, nil)
         let bad = try XCTUnwrap(try Json.parse("{\"counts\":{\"purple\":1.5},\"done\":[]}").object)
         XCTAssertThrowsError(try AchievementSave.fromMap(bad))
     }

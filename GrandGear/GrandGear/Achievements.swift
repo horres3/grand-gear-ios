@@ -150,6 +150,7 @@ enum AchievementSave {
     }
 
     static func fromMap(_ map: [String: JsonValue]) throws -> AchievementState {
+        if map.isEmpty { return .empty }
         guard let counts = map["counts"]?.object else { throw SimError("save: achievement counts must be an object") }
         var parsed: [AchievementCounter: Int] = [:]
         for (key, value) in counts {
