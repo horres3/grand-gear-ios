@@ -62,6 +62,8 @@ final class SuspensionRigGame: ObservableObject {
 
     var covered: Bool { frozen || leaving || done || practiced }
 
+    var helpShown: Bool { !leaving && !practiced && !animating }
+
     var canLaunch: Bool { run.launchesLeft > 0 && !animating && !(practice && !run.launches.isEmpty) }
 
     var point: CoachPoint? {

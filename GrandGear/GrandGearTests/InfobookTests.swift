@@ -1,5 +1,6 @@
 @testable import GrandGear
 import GrandGearSim
+import SwiftUI
 import XCTest
 
 final class InfobookTests: XCTestCase {
@@ -76,5 +77,42 @@ final class InfobookTests: XCTestCase {
         XCTAssertEqual(InfobookFacts.pageOf(.part(seconds: 0.2, part: .gearbox, time60From: nil, time60To: nil)), .gearbox)
         XCTAssertEqual(InfobookFacts.pageOf(.part(seconds: 0.5, part: .suspension, time60From: 2.73, time60To: 2.58)), .suspension)
         XCTAssertEqual(InfobookFacts.pageOf(nil), .breakdown)
+    }
+
+    func testTheCopyCarriesTheNumbersOfTheKaze() throws {
+        let kaze = try XCTUnwrap(data.cars.firstIndex { $0.config.id == "kaze_sx2" })
+        let copy = try InfobookCopy(data: data, campaign: Campaign(data.campaign), carIndex: kaze)
+        XCTAssertEqual(copy.pages.map(\.name), ["Старт и заезд", "Переключения", "Прошивка ЭБУ", "Обкатка коробки", "Стенд подвески", "Детали и слияние", "Кампания и остывание", "Разбор заезда"])
+        XCTAssertEqual(copy.carChip, "Kaze SX-2 · числа этой машины")
+        XCTAssertEqual(copy.lampRpm, ["6100", "6350", "6600"])
+        XCTAssertEqual(copy.limiterText, "ОТСЕЧКА 7200")
+        XCTAssertEqual(copy.halfLampsTime, "22,05 с")
+        XCTAssertEqual(copy.halfAutoTime, "22,32 с")
+        XCTAssertEqual(copy.splitTimes.last, "22,05 с")
+        XCTAssertEqual(copy.sixtyNow, "60 футов сейчас: 2,73 с")
+        XCTAssertEqual(copy.sixtyAtLimit, "На пределе: 2,58 с")
+        XCTAssertEqual(copy.mergeText, "5 > 1")
+        XCTAssertEqual(copy.kingNames.first, "Король двора")
+        XCTAssertEqual(copy.flashZones.filter { $0 == .purple }.count, 1)
+        XCTAssertTrue(copy.pages.allSatisfy { !$0.lead.contains("{") && $0.lines.allSatisfy { !$0.contains("{") } })
+    }
+
+    @MainActor
+    func testEveryPageDrawsInBothLanguages() throws {
+        for language in ["ru", "en"] {
+            let data = try GameData.load(preferredLanguages: [language])
+            let copy = try InfobookCopy(data: data, campaign: Campaign(data.campaign), carIndex: 0)
+            for page in copy.pages {
+                let view = InfobookView(texts: data.texts, copy: copy, start: page.spec.page) {}
+                    .frame(width: Board.w, height: Board.h)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                let image = try XCTUnwrap(renderer.uiImage)
+                let shot = XCTAttachment(image: image)
+                shot.name = "\(language)-book-\(page.spec.page)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
     }
 }

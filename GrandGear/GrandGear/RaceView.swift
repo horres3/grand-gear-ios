@@ -22,7 +22,7 @@ struct RaceView: View {
                         .allowsHitTesting(!game.breakdownOpen)
                         .accessibilityHidden(game.breakdownOpen)
                     if game.breakdownOpen, let copy = game.breakdown {
-                        BreakdownPanelView(copy: copy, texts: game.data.texts, k: k) { game.breakdownOpen = false }
+                        BreakdownPanelView(copy: copy, texts: game.data.texts, carIndex: game.data.carIndex, k: k) { game.breakdownOpen = false }
                     }
                     if game.asking {
                         Theme.dim.color.ignoresSafeArea()

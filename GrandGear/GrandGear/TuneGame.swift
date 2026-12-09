@@ -199,6 +199,15 @@ final class TuneGame: ObservableObject {
 
     var covered: Bool { frozen || leaving || phase == .fail || checked }
 
+    var helpShown: Bool {
+        guard !leaving, !frozen else { return false }
+        switch phase {
+        case .intro, .probeDone, .fail, .tune: return true
+        case .check: return run?.finished == true
+        case .countdown, .warmup, .probe: return false
+        }
+    }
+
     var knocking: Bool { phase == .probe && probe.knocking }
 
     var live: Bool { phase == .countdown || phase == .warmup || phase == .probe }
