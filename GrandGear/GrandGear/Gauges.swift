@@ -69,6 +69,10 @@ struct ShiftLights {
         blinkHz = hz
     }
 
+    func steady(car: CarConfig, rpm: Double) -> Bool {
+        rpm >= car.shiftLightRpm && rpm < Swift.min(car.shiftLightRpm + blinkAbove * car.engine.redlineRpm, car.engine.redlineRpm)
+    }
+
     func shown(car: CarConfig, rpm: Double, seconds: Double) -> Int {
         let redline = car.engine.redlineRpm
         let light = car.shiftLightRpm

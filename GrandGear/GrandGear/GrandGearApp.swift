@@ -13,14 +13,14 @@ final class Boot: ObservableObject {
         do {
             let loaded = try GameData.load()
             let wallet = Wallet(
-                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, time: time, store: store, seed: seed, newGame: newGame
+                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, achievements: loaded.achievements, time: time, store: store, seed: seed, newGame: newGame
             ) { saves, shop in
                 var probe = loaded
                 try probe.restore(saves, shop)
             }
             var restored = loaded
             try restored.restore(wallet.cars, wallet.workshop)
-            wallet.carsChanged(restored.carSaves(), save: false)
+            wallet.carsChanged(restored, save: false)
             data = restored
             self.wallet = wallet
             failure = ""
@@ -235,7 +235,7 @@ struct RootView: View {
         if let maps {
             data.flashed[game.car.id] = maps
             data.flashShare[game.car.id] = game.result.map { $0.knock ? 0.0 : $0.score } ?? 0.0
-            wallet.carsChanged(data.carSaves())
+            wallet.carsChanged(data)
         }
         tune = nil
     }
@@ -273,8 +273,9 @@ struct RootView: View {
         if let gain = game.gain {
             data.flashed[game.car.id] = gain.maps
             data.flashShare[game.car.id] = gain.share
-            wallet.carsChanged(data.carSaves())
+            wallet.carsChanged(data)
         }
+        if !game.lesson, !game.practice, game.run.finished { wallet.flashEnded(game.run.outcome) }
         if game.lesson, !game.practice, game.run.finished { wallet.onboardingEvent(.flashDone) }
         flash = nil
     }
@@ -304,7 +305,7 @@ struct RootView: View {
     private func closeRig(_ game: SuspensionRigGame) {
         if let installed = game.installed {
             data.tuned[game.car.id] = installed
-            wallet.carsChanged(data.carSaves())
+            wallet.carsChanged(data)
         }
         rig = nil
     }
@@ -343,10 +344,11 @@ struct RootView: View {
     }
 
     private func closeGearbox(_ game: GearboxRunGame) {
+        if !game.practice, game.run.finished { wallet.gearboxEnded(game.run.hits, shifts: game.shifts) }
         if let gears = game.gears, let share = game.gain {
             data.gears[game.car.id] = gears
             data.gearShare[game.car.id] = share
-            wallet.carsChanged(data.carSaves())
+            wallet.carsChanged(data)
         }
         gearbox = nil
     }
@@ -398,7 +400,7 @@ struct RootView: View {
         guard case .fitted = result, let built else { return result }
         data.engines[order.carId] = built.engine
         data.flashed[order.carId] = built.ecu
-        wallet.carsChanged(data.carSaves())
+        wallet.carsChanged(data)
         return result
     }
 
@@ -422,7 +424,7 @@ struct RootView: View {
         guard case .fitted = result else { return result }
         data.engines[carId] = engine
         data.flashed[carId] = ecu
-        wallet.carsChanged(data.carSaves())
+        wallet.carsChanged(data)
         return result
     }
 

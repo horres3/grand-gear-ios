@@ -157,7 +157,8 @@ final class RaceScene: SKScene {
         self.pixelsPerUnit = pixelsPerUnit
         cabinOn = cabin
         runner = try RaceRunner(
-            car: data.car, distanceM: distanceM, autoShift: RaceGame.autoShift(duel: duel, lesson: lesson), suspension: data.suspension, rival: duel?.opponent, lesson: lesson
+            car: data.car, distanceM: distanceM, autoShift: RaceGame.autoShift(duel: duel, lesson: lesson), suspension: data.suspension, rival: duel?.opponent, lesson: lesson,
+            lights: data.shiftLights
         )
         rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceScene.rivalScale) }
         soundRpm = data.car.engine.idleRpm
@@ -332,7 +333,7 @@ final class RaceScene: SKScene {
     }
 
     func restart() throws {
-        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension, rival: duel?.opponent, lesson: game?.lesson)
+        runner = try RaceRunner(car: data.car, distanceM: distanceM, autoShift: game?.autoShift ?? true, suspension: data.suspension, rival: duel?.opponent, lesson: game?.lesson, lights: data.shiftLights)
         marks.reset()
         cabin?.marks?.reset()
         shownAccel = 0
@@ -371,7 +372,7 @@ final class RaceScene: SKScene {
         if race.finished, !wasFinished {
             hudShown = false
             showView()
-            game.finish(race.result(), frames: stats.summary, log: runner.runLog, automatic: runner.autoShifted)
+            game.finish(race.result(), frames: stats.summary, log: runner.runLog, shifts: runner.shifts)
         }
         let running = runner.started && !race.finished
         let gas = running && game.gasHeld

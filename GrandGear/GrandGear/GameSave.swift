@@ -7,6 +7,7 @@ struct SaveState: Equatable {
     var cars: [String: CarSave] = [:]
     var campaign: CampaignSnapshot? = nil
     var onboarding: Onboarding? = nil
+    var achievements: AchievementState? = nil
     var workshop: WorkshopSnapshot? = nil
 }
 
@@ -16,8 +17,9 @@ enum GameSave {
     static func encode(_ state: SaveState) throws -> String {
         let campaign = try state.campaign.map { ",\"campaign\":\(try CampaignSave.toJson($0))" } ?? ""
         let onboarding = state.onboarding.map { ",\"onboarding\":\(OnboardingSave.toJson($0))" } ?? ""
+        let achievements = state.achievements.flatMap { $0.isEmpty ? nil : ",\"achievements\":\(AchievementSave.toJson($0))" } ?? ""
         let workshop = try state.workshop.flatMap { $0 == WorkshopSnapshot() ? nil : ",\"workshop\":\(try WorkshopSave.toJson($0))" } ?? ""
-        return "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":\(try CarSaves.toJson(state.cars))\(campaign)\(onboarding)\(workshop)}"
+        return "{\"version\":\(version),\"opSeq\":\(state.opSeq),\"economy\":\(try EconomySave.toJson(state.economy)),\"cars\":\(try CarSaves.toJson(state.cars))\(campaign)\(onboarding)\(achievements)\(workshop)}"
     }
 
     static func decode(_ text: String) throws -> SaveState {
@@ -38,6 +40,11 @@ enum GameSave {
             guard let map = value.object else { throw SimError("save: onboarding must be an object") }
             return try OnboardingSave.fromMap(map)
         }
+        let achievements = try root["achievements"].flatMap { value -> AchievementState? in
+            if case .null = value { return nil }
+            guard let map = value.object else { throw SimError("save: achievements must be an object") }
+            return try AchievementSave.fromMap(map)
+        }
         let workshop = try root["workshop"].flatMap { value -> WorkshopSnapshot? in
             if case .null = value { return nil }
             guard let map = value.object else { throw SimError("save: workshop must be an object") }
@@ -45,6 +52,7 @@ enum GameSave {
         }
         return SaveState(
             opSeq: opSeq, economy: try EconomySave.fromMap(economy), cars: try CarSaves.fromMap(cars), campaign: campaign, onboarding: onboarding,
+            achievements: achievements.flatMap { $0.isEmpty ? nil : $0 },
             workshop: workshop == WorkshopSnapshot() ? nil : workshop
         )
     }

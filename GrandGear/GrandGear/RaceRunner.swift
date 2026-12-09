@@ -9,15 +9,21 @@ final class RaceRunner {
     private(set) var holding = false
     private(set) var log = RunLog()
     private(set) var logError: Error?
-    private(set) var autoShifted = false
+    private(set) var shifts = ShiftTally()
+
+    var autoShifted: Bool { shifts.auto }
     private var acc = 0.0
     private var pendingShift = 0
     private var pausedOnce = false
     private let lesson: PrologueStep?
     private let shiftLightRpm: Double
+    private let car: CarConfig
+    private let lights: ShiftLights?
 
-    init(car: CarConfig, distanceM: Double, autoShift: Bool, suspension: SuspensionConfig, rival: CarConfig? = nil, lesson: PrologueStep? = nil) throws {
+    init(car: CarConfig, distanceM: Double, autoShift: Bool, suspension: SuspensionConfig, rival: CarConfig? = nil, lesson: PrologueStep? = nil, lights: ShiftLights? = nil) throws {
         self.lesson = lesson
+        self.car = car
+        self.lights = lights
         shiftLightRpm = car.shiftLightRpm
         race = try Race(car: car, distanceM: distanceM, input: RaceInput(autoShift: autoShift), suspension: suspension)
         self.rival = try rival.map { try Race(car: $0, distanceM: distanceM, input: RaceInput(autoShift: true), suspension: suspension) }
@@ -47,11 +53,12 @@ final class RaceRunner {
                 break
             }
             let gearBefore = race.gear
+            let steadyBefore = lights?.steady(car: car, rpm: race.rpm) ?? false
             if logError == nil {
                 do { try log.add(throttle: throttle, shift: pendingShift, autoShift: race.autoShift) } catch { logError = error }
             }
             race.step(throttle: throttle, shift: pendingShift)
-            if race.gear > gearBefore && pendingShift == 0 { autoShifted = true }
+            shifts.stepped(gearBefore: gearBefore, gearAfter: race.gear, requested: pendingShift, steadyBefore: steadyBefore)
             if let rival, !rival.finished { rival.step(throttle: 1.0, shift: 0) }
             pendingShift = 0
             acc -= Sim.dt
