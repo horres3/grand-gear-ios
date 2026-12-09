@@ -113,11 +113,14 @@ enum AnalyticsEvents {
     static let rows = 9
 
     static func cell(x: Double, top: Double) -> String {
-        let column = Int(floor(x / cellSize))
-        let row = Int(floor(top / cellSize))
-        guard (0..<columns).contains(column), (0..<rows).contains(row) else { return out }
-        return String(format: "x%02dy%02d", column, row)
+        guard x >= 0, x < cellSize * Double(columns), top >= 0, top < cellSize * Double(rows) else { return out }
+        return String(format: "x%02dy%02d", Int(x / cellSize), Int(top / cellSize))
     }
+
+    static func name(_ zone: FlashZone) -> String { ["red", "grey", "blue", "purple"][zone.rawValue] }
+    static func name(_ outcome: FlashOutcome) -> String { [left, "burned", "nothing", "blue", "purple"][outcome.rawValue] }
+    static func name(_ outcome: FitOutcome) -> String { ["red", "grey", "blue", "purple"][outcome.rawValue] }
+    static func name(_ tier: PartTier) -> String { ["common", "rare", "epic"][tier.rawValue] }
 
     static func tap(screen: String, cell: String, hit: Bool, streetCell: String? = nil) -> AnalyticsParams {
         var params: AnalyticsParams = [(self.screen, .text(screen)), (cellKey, .text(cell)), (self.hit, .number(hit ? 1 : 0))]
@@ -139,6 +142,7 @@ enum AnalyticsEvents {
     }
 
     static func gap(_ marginS: Double) -> String {
+        guard abs(marginS) < 100 else { return gapSecondOrMore }
         let hundredths = Int(floor(abs(marginS) * 100 + 0.5))
         if hundredths < 10 { return gapUnderTenth }
         if hundredths < 30 { return gapUnderThreeTenths }
@@ -157,22 +161,22 @@ enum AnalyticsEvents {
     }
 
     static func press(_ game: MiniGame, zone: FlashZone, tier: PartTier, car: String) -> AnalyticsParams {
-        [(self.game, .text(game.rawValue)), (self.zone, .text(String(describing: zone))), (self.tier, .text(String(describing: tier))), (self.car, .text(car))]
+        [(self.game, .text(game.rawValue)), (self.zone, .text(name(zone))), (self.tier, .text(name(tier))), (self.car, .text(car))]
     }
 
     static func end(_ game: MiniGame, outcome: FlashOutcome, tier: PartTier, car: String, presses: Int) -> AnalyticsParams {
-        end(game, outcome: outcome == .running ? left : String(describing: outcome), tier: tier, car: car, presses: presses)
+        end(game, outcome: name(outcome), tier: tier, car: car, presses: presses)
     }
 
     static func fitEnd(_ outcome: FitOutcome?, tier: PartTier, car: String, presses: Int) -> AnalyticsParams {
-        end(.balance, outcome: outcome.map { String(describing: $0) } ?? left, tier: tier, car: car, presses: presses)
+        end(.balance, outcome: outcome.map(name) ?? left, tier: tier, car: car, presses: presses)
     }
 
     private static func end(_ game: MiniGame, outcome: String, tier: PartTier, car: String, presses: Int) -> AnalyticsParams {
         [
             (self.game, .text(game.rawValue)),
             (self.outcome, .text(outcome)),
-            (self.tier, .text(String(describing: tier))),
+            (self.tier, .text(name(tier))),
             (self.car, .text(car)),
             (self.presses, .number(Int64(presses))),
         ]
@@ -180,7 +184,7 @@ enum AnalyticsEvents {
 
     static func engineWork(_ action: EngineAction, order: WorkOrder, autoStrip: Bool?) -> AnalyticsParams {
         var params: AnalyticsParams = [
-            (self.action, .text(action.rawValue)), (work, .text(order.workId)), (car, .text(order.carId)), (tier, .text(String(describing: order.tier))),
+            (self.action, .text(action.rawValue)), (work, .text(order.workId)), (car, .text(order.carId)), (tier, .text(name(order.tier))),
         ]
         if let autoStrip { params.append((strip, .text(autoStrip ? stripAuto : stripManual))) }
         return params

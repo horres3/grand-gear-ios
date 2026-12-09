@@ -70,20 +70,20 @@ final class AnalyticsTests: XCTestCase {
             stats.ended(run.outcome)
             stats.ended(run.outcome)
             let presses = events.filter { $0.0 == AnalyticsEvents.minigamePress }
-            XCTAssertEqual(presses.map { $0.1["zone"] }, zones.map { .text(String(describing: $0)) })
+            XCTAssertEqual(presses.map { $0.1["zone"] }, zones.map { .text(AnalyticsEvents.name($0)) })
             XCTAssertTrue(presses.allSatisfy { $0.1["game"] == .text("flash") && $0.1["tier"] == .text("rare") && $0.1["car"] == .text("kaze_sx2") })
             let ends = events.filter { $0.0 == AnalyticsEvents.minigameEnd }
             XCTAssertEqual(ends.count, 1)
-            XCTAssertEqual(ends[0].1["outcome"], .text(String(describing: run.outcome)))
+            XCTAssertEqual(ends[0].1["outcome"], .text(AnalyticsEvents.name(run.outcome)))
             XCTAssertEqual(ends[0].1["presses"], .number(Int64(zones.count)))
         }
     }
 
     func testTheOutcomeNamesAreAndroidsLowercaseNames() {
-        XCTAssertEqual([FlashOutcome.burned, .nothing, .blue, .purple].map { String(describing: $0) }, ["burned", "nothing", "blue", "purple"])
-        XCTAssertEqual(FlashZone.allCases.map { String(describing: $0) }, ["red", "grey", "blue", "purple"])
-        XCTAssertEqual(FitOutcome.allCases.map { String(describing: $0) }, ["red", "grey", "blue", "purple"])
-        XCTAssertEqual(PartTier.allCases.map { String(describing: $0) }, ["common", "rare", "epic"])
+        XCTAssertEqual([FlashOutcome.running, .burned, .nothing, .blue, .purple].map(AnalyticsEvents.name), ["left", "burned", "nothing", "blue", "purple"])
+        XCTAssertEqual(FlashZone.allCases.map(AnalyticsEvents.name), ["red", "grey", "blue", "purple"])
+        XCTAssertEqual(FitOutcome.allCases.map(AnalyticsEvents.name), ["red", "grey", "blue", "purple"])
+        XCTAssertEqual(PartTier.allCases.map(AnalyticsEvents.name), ["common", "rare", "epic"])
     }
 
     func testLeavingAMiniGameBeforeTheEndCountsAsLeft() throws {
@@ -113,6 +113,15 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(AnalyticsEvents.raceResult(.lost(marginS: -0.5)), "loss")
         XCTAssertEqual(AnalyticsEvents.raceResult(.lost(marginS: 0)), "loss")
         XCTAssertEqual(AnalyticsEvents.campaignRace("yard", outcome: again, car: "kaze_sx2", automatic: true, marginS: 0.04).count, 5)
+    }
+
+    func testAMarginOrATapThatIsNotANumberDoesNotStopTheGame() {
+        XCTAssertEqual(AnalyticsEvents.gap(.nan), "ge_10")
+        XCTAssertEqual(AnalyticsEvents.gap(-.infinity), "ge_10")
+        XCTAssertEqual(AnalyticsEvents.gap(1e300), "ge_10")
+        XCTAssertEqual(AnalyticsEvents.cell(x: .nan, top: 10), AnalyticsEvents.out)
+        XCTAssertEqual(AnalyticsEvents.cell(x: 10, top: .infinity), AnalyticsEvents.out)
+        XCTAssertEqual(AnalyticsEvents.cell(x: 1e300, top: 10), AnalyticsEvents.out)
     }
 
     func testTheGapBucketFollowsTheTwoDigitsShownOnTheResult() {
@@ -207,10 +216,10 @@ final class AnalyticsTests: XCTestCase {
             stats.fitted(run.outcome)
             stats.fitted(run.outcome)
             let presses = events.filter { $0.0 == AnalyticsEvents.minigamePress }
-            XCTAssertEqual(presses.map { $0.1["zone"] }, zones.map { .text(String(describing: $0)) })
+            XCTAssertEqual(presses.map { $0.1["zone"] }, zones.map { .text(AnalyticsEvents.name($0)) })
             let ends = events.filter { $0.0 == AnalyticsEvents.minigameEnd }
             XCTAssertEqual(ends.count, 1)
-            let outcome = String(describing: try XCTUnwrap(run.outcome))
+            let outcome = AnalyticsEvents.name(try XCTUnwrap(run.outcome))
             XCTAssertEqual(ends[0].1["outcome"], .text(outcome))
             XCTAssertEqual(ends[0].1["presses"], .number(Int64(zones.count)))
             seen.insert(outcome)
