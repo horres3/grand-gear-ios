@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct SuspensionRigView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let floorY: CGFloat = 300
     private static let carX: CGFloat = 190
     private static let carScale: CGFloat = 1.2
@@ -207,6 +208,7 @@ struct SuspensionRigView: View {
         if !game.practice {
             boardKey(texts.get("grand_gear_rig_button_install"), 960, 30, 290, 64, primary: game.installMain, id: "rigInstall", k: k, action: game.install)
         }
+        help(k)
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -249,6 +251,12 @@ struct SuspensionRigView: View {
         boardKey(texts.get("grand_gear_tune_fail_button"), 440, 156, 400, 60, primary: true, id: "rigExit", k: k, action: leave)
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.suspension) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "rig", k: k, resume: game.touch)
@@ -258,6 +266,7 @@ struct SuspensionRigView: View {
             practiceCover(texts, zone: nil, badge: false, line: game.practiceText, done: "grand_gear_coach_rig_done", go: "grand_gear_coach_rig_go", k: k, action: practiceGo)
         } else {
             result(k)
+            help(k)
         }
     }
 

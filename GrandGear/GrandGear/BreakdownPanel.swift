@@ -230,6 +230,7 @@ private enum PanelBox {
     static let barX: CGFloat = 450
     static let barW: CGFloat = 170
     static let helpW: CGFloat = 44
+    static let helpD: CGFloat = 30
     static let rowH: CGFloat = 46
     static let chipH: CGFloat = 40
     static let tri: CGFloat = 8
@@ -332,8 +333,10 @@ struct BreakdownStrip: View {
 }
 
 struct BreakdownPanelView: View {
+    @Environment(\.openInfobook) private var openInfobook
     let copy: BreakdownCopy
     let texts: Texts
+    let carIndex: Int
     let k: CGFloat
     let close: () -> Void
     @State private var comparing = false
@@ -428,6 +431,18 @@ struct BreakdownPanelView: View {
                 out.append(AnyView(panelText(line.label, labelX, y - 7, PanelBox.barX - 12 - (labelX - left), .leading, line.loss == nil ? Theme.muted : knock ? Theme.stateRisk : Theme.text, id: "breakdownLine\(si)_\(li)", k: k)))
                 if !line.value.isEmpty {
                     out.append(AnyView(panelText(line.value, left + PanelBox.barX + PanelBox.barW, y - 7, width - PanelBox.barX - PanelBox.barW - PanelBox.helpW - 8, .trailing, color, id: "breakdownValue\(si)_\(li)", k: k)))
+                }
+                if openInfobook.allowed {
+                    let hx = left + width - PanelBox.helpW / 2
+                    let d = PanelBox.helpD
+                    out.append(AnyView(box(hx - d / 2, cy - d / 2, d, d, Theme.accent, Theme.track, radius: d / 2, k: k)))
+                    out.append(AnyView(panelText("?", hx - d / 2, cy + FontSize.small * 0.35, d, .center, Theme.accent, k: k)))
+                    let page = InfobookFacts.pageOf(line.loss)
+                    out.append(AnyView(
+                        Color.clear.contentShape(Rectangle())
+                            .pressable(id: "breakdownHelp\(si)_\(li)", label: "?") { openInfobook(page, carIndex: carIndex) }
+                            .inPanel(left, y - lineH, width, lineH, k: k)
+                    ))
                 }
                 y -= lineH
             }

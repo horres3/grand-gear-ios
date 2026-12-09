@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct GearboxRunView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let tachX: CGFloat = 40
     private static let tachY: CGFloat = 300
     private static let tachW: CGFloat = 1200
@@ -133,6 +134,7 @@ struct GearboxRunView: View {
             size: FontSize.title, id: "gearboxButton", k: k, action: game.press
         )
         coachSpot("gearboxButton", 820, 30, 420, 150, k: k)
+        help(k)
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -181,9 +183,16 @@ struct GearboxRunView: View {
         }
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.gearbox) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "gearbox", k: k, resume: game.touch)
+            help(k)
         } else if game.leaving {
             leaving(k)
         } else if game.practiced {
@@ -193,6 +202,7 @@ struct GearboxRunView: View {
             )
         } else {
             result(k)
+            help(k)
         }
     }
 

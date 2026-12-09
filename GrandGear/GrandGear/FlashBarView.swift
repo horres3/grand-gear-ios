@@ -20,6 +20,7 @@ extension Sketch {
 }
 
 struct FlashBarView: View {
+    @Environment(\.openInfobook) private var openInfobook
     static let mark: CGFloat = 11
     private static let barX: CGFloat = 40
     private static let barY: CGFloat = 330
@@ -122,6 +123,7 @@ struct FlashBarView: View {
             .pressable(id: "flashButton", label: texts.get("grand_gear_flash_button"), selected: true, action: game.press)
             .coachTarget("flashButton")
             .at(820, 30, 420, 150, k: k)
+        help(k)
     }
 
     @ViewBuilder private func practiced(_ k: CGFloat) -> some View {
@@ -175,6 +177,12 @@ struct FlashBarView: View {
         }
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.ecu) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "flash", k: k, resume: game.touch)
@@ -184,6 +192,7 @@ struct FlashBarView: View {
             leaving(k)
         } else {
             result(k)
+            help(k)
         }
     }
 

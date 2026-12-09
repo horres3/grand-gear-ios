@@ -33,6 +33,7 @@ struct GameData {
     let rivals: CampaignRivals
     let works: EngineWorksConfig
     let balance: BalanceConfig
+    let infobook: [InfobookPageSpec]
     var engines: [String: CarConfig] = [:]
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
@@ -152,7 +153,8 @@ struct GameData {
                 races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension, works: works
             ),
             works: works,
-            balance: try BalanceLoader.fromJson(try text("tune/balance.json"))
+            balance: try BalanceLoader.fromJson(try text("tune/balance.json")),
+            infobook: try InfobookLoader.parse(try text("infobook/pages.json"))
         )
     }
 

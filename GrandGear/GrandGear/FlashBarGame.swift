@@ -83,6 +83,8 @@ final class FlashBarGame: ObservableObject {
 
     var covered: Bool { frozen || leaving || run.finished || practiced }
 
+    var helpShown: Bool { !leaving && !frozen && !practiced && (run.finished || run.lastPress == nil) }
+
     var point: CoachPoint? {
         guard practice, !practiced else { return nil }
         return CoachPoint(target: "flashButton", key: "grand_gear_coach_practice", part: PrologueGuide.part(.flash), left: true)

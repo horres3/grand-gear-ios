@@ -63,6 +63,8 @@ struct RootView: View {
     @State private var campaign: CampaignGame?
     @State private var failure: String?
     @State private var engineNode = 0
+    @State private var infobook: (copy: InfobookCopy, page: InfoPage, token: Int)?
+    @State private var infobookOpened = 0
 
     init(data: GameData, wallet: Wallet) {
         _data = State(initialValue: data)
@@ -422,6 +424,15 @@ struct RootView: View {
         return result
     }
 
+    private func openInfobook(_ page: InfoPage, carIndex: Int) {
+        do {
+            infobookOpened += 1
+            infobook = (try InfobookCopy(data: data, campaign: wallet.campaign, carIndex: carIndex), page, infobookOpened)
+        } catch {
+            failure = "\(error)"
+        }
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -516,6 +527,15 @@ struct RootView: View {
                 }
             }
         }
+        .accessibilityHidden(infobook != nil)
+        .allowsHitTesting(infobook == nil)
+        .overlay {
+            if let infobook {
+                InfobookView(texts: data.texts, copy: infobook.copy, start: infobook.page) { self.infobook = nil }
+                    .id(infobook.token)
+            }
+        }
+        .environment(\.openInfobook, OpenInfobook(allowed: wallet.prologueStep == nil) { page, index in openInfobook(page, carIndex: index ?? carIndex) })
         .onChange(of: phase) { now in
             if now == .active { wallet.tick() } else { wallet.save() }
         }
