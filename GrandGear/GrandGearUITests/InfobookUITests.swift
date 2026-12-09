@@ -2,7 +2,7 @@ import XCTest
 
 final class InfobookUITests: XCTestCase {
     private static let halfHoldS = 22.4 + 4
-    private static let parts = "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"ecu_connector\":[1,0,0],\"final_drive_gear\":[5,0,0],\"suspension_spring\":[1,0,0]},"
+    private static let parts = "{\"version\":1,\"opSeq\":40,\"economy\":{\"balance\":500,\"parts\":{\"ecu_connector\":[1,0,0],\"final_drive_gear\":[6,0,0],\"suspension_spring\":[1,0,0]},"
         + "\"shards\":{},\"consumables\":{},\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":5,"
         + "\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":-1,\"racesToday\":0,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],"
         + "\"boxQueue\":[],\"boxesGranted\":0,\"bronzeDay\":-1},\"cars\":{}}"

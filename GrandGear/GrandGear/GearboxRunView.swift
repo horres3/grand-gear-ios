@@ -134,7 +134,7 @@ struct GearboxRunView: View {
             size: FontSize.title, id: "gearboxButton", k: k, action: game.press
         )
         coachSpot("gearboxButton", 820, 30, 420, 150, k: k)
-        help(k)
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {

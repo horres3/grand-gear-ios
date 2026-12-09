@@ -123,7 +123,7 @@ struct FlashBarView: View {
             .pressable(id: "flashButton", label: texts.get("grand_gear_flash_button"), selected: true, silent: true, action: game.press)
             .coachTarget("flashButton")
             .at(820, 30, 420, 150, k: k)
-        help(k)
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func practiced(_ k: CGFloat) -> some View {
