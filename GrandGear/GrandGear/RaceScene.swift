@@ -371,7 +371,7 @@ final class RaceScene: SKScene {
         if race.finished, !wasFinished {
             hudShown = false
             showView()
-            game.finish(race.result(), frames: stats.summary)
+            game.finish(race.result(), frames: stats.summary, log: runner.runLog, automatic: runner.autoShifted)
         }
         let running = runner.started && !race.finished
         let gas = running && game.gasHeld

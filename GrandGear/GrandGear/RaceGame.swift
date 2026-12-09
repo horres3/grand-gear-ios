@@ -79,6 +79,9 @@ final class RaceGame: ObservableObject {
     @Published private(set) var coach: CoachShow?
     @Published var shiftHold = false
     @Published private(set) var hintLine = ""
+    @Published private(set) var breakdown: BreakdownCopy?
+    @Published var breakdownOpen = false
+    private var breakdownRun = 0
     private(set) var lesson: PrologueStep?
     private var resultScene: CoachScene?
     private var resultArg = ""
@@ -232,7 +235,7 @@ final class RaceGame: ObservableObject {
         duelResult?.won == true ? nil : duel?.race
     }
 
-    func finish(_ result: RaceResult, frames: String) {
+    func finish(_ result: RaceResult, frames: String, log: Result<RunLog, Error> = .success(RunLog()), automatic: Bool = false) {
         gasHeld = false
         self.frames = showsFrames ? frames : ""
         crossedLine = result.timeFinish != nil
@@ -274,7 +277,72 @@ final class RaceGame: ObservableObject {
             boxLine = ""
         }
         self.result = result
+        if lesson == nil { startBreakdown(result, log: log, automatic: automatic) }
     }
+
+    private func startBreakdown(_ r: RaceResult, log runLog: Result<RunLog, Error>, automatic: Bool) {
+        let log: RunLog
+        switch runLog {
+        case let .success(value): log = value
+        case let .failure(error):
+            problem = "\(error)"
+            return
+        }
+        let index = data.carIndex
+        let car = data.car
+        let id = car.id
+        let shares = BreakdownShares(
+            ecu: ShareBands.percent(data.flashShare[id] ?? 0),
+            gearbox: ShareBands.percent(data.gearShare[id] ?? 0),
+            suspension: ShareBands.percent(coerceShare(SuspensionModel.share(car, data.suspension))),
+            gearboxLimit: ShareBands.percent(data.gearbox.purpleShare)
+        )
+        let engine = (try? wallet.workshop.setup(id).quality) ?? [:]
+        let now = RunSnapshot(result: r, ecu: shares.ecu, gearbox: shares.gearbox, suspension: shares.suspension, automatic: automatic, engine: engine)
+        let before = LastRuns.swap(carId: id, distanceM: distanceM, now)
+        let distance = distanceM
+        let tune = data.tune
+        let gearbox = data.gearbox
+        let suspension = data.suspension
+        let texts = data.texts
+        let rivalTime = duel?.opponentTime
+        let lost = rivalTime.map { (r.timeFinish ?? .greatestFiniteMagnitude) >= $0 } ?? false
+        let oneMake = duel.map { wallet.campaign.config.races[$0.race].onlyCar != nil } ?? false
+        let garage = lost && !r.detonation && !automatic && !oneMake
+            ? data.cars.indices.filter { $0 != index && wallet.economy.owns(data.cars[$0].config.id) }.map { (data.cars[$0].config.name, data.built($0)) }
+            : []
+        breakdownRun += 1
+        let token = breakdownRun
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let run: RunBreakdown
+            let others: [(name: String, time: Double)]
+            do {
+                let ceiling = try TuneCeiling.of(car, tune: tune, gearbox: gearbox, suspension: suspension)
+                guard let found = try RunBreakdowns.of(car, distanceM: distance, suspension: suspension, log: log, ceiling: ceiling, expectedTime: r.timeFinish) else {
+                    throw SimError("run breakdown: the replay did not match the run")
+                }
+                run = found
+                others = try garage.map { name, other in (name: name, time: try KingOddsCalc.run(other, distance: distance, suspension: suspension, onLights: true).time) }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self, self.breakdownRun == token else { return }
+                    self.problem = "\(error)"
+                }
+                return
+            }
+            let faster = FasterCar.name(lost: lost, detonation: r.detonation, automatic: automatic, ownLights: run.reference, others: others)
+            let note = faster.map { texts.format("grand_gear_breakdown_faster_car", $0) } ?? ""
+            let copy = BreakdownCopy(
+                texts: texts, view: BreakdownView(run, rivalTime: rivalTime), before: before, now: now, shiftLightRpm: car.shiftLightRpm, shares: shares, note: note
+            )
+            DispatchQueue.main.async {
+                guard let self, self.breakdownRun == token else { return }
+                self.breakdown = copy
+            }
+        }
+    }
+
+    private func coerceShare(_ share: Double) -> Double { Swift.min(Swift.max(share, 0), 1) }
 
     func retry() {
         if let lesson, wallet.prologueStep != lesson {
@@ -283,6 +351,9 @@ final class RaceGame: ObservableObject {
         }
         hintLine = ""
         shiftHold = false
+        breakdownRun += 1
+        breakdown = nil
+        breakdownOpen = false
         do {
             try scene.restart()
             gasHeld = false

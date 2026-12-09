@@ -7,6 +7,9 @@ final class RaceRunner {
     let rival: Race?
     private(set) var started = false
     private(set) var holding = false
+    private(set) var log = RunLog()
+    private(set) var logError: Error?
+    private(set) var autoShifted = false
     private var acc = 0.0
     private var pendingShift = 0
     private var pausedOnce = false
@@ -25,6 +28,8 @@ final class RaceRunner {
         if delta > 0 { holding = false }
     }
 
+    var runLog: Result<RunLog, Error> { logError.map { .failure($0) } ?? .success(log) }
+
     func dropLeftover() {
         acc = 0
     }
@@ -41,7 +46,12 @@ final class RaceRunner {
                 acc = 0
                 break
             }
+            let gearBefore = race.gear
+            if logError == nil {
+                do { try log.add(throttle: throttle, shift: pendingShift, autoShift: race.autoShift) } catch { logError = error }
+            }
             race.step(throttle: throttle, shift: pendingShift)
+            if race.gear > gearBefore && pendingShift == 0 { autoShifted = true }
             if let rival, !rival.finished { rival.step(throttle: 1.0, shift: 0) }
             pendingShift = 0
             acc -= Sim.dt
