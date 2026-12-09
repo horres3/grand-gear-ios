@@ -236,6 +236,12 @@ final class BalanceGame: ObservableObject {
         guard let zone = run.lastPress else { return }
         flashT = BalanceGame.pressFlashS
         greyNote = zone == .grey
+        Sounds.shared.play(MiniGameSounds.balance(zone))
+        switch zone {
+        case .red: Buzz.pulse(1)
+        case .grey: Buzz.pulse(0.4)
+        default: break
+        }
         if zone == .blue || zone == .purple { lockT = BalanceGame.hitLockS }
     }
 

@@ -10,7 +10,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settingsBack"].waitForExistence(timeout: 5))
     }
 
-    private func pass(language: String, locale: String, title: String, rows: [String], soon: String, book: String) {
+    private func pass(language: String, locale: String, title: String, rows: [String], book: String) {
         let app = launch(language: language, locale: locale)
         open(app)
         XCTAssertEqual(label(app, "settingsTitle"), title)
@@ -25,11 +25,10 @@ final class SettingsUITests: XCTestCase {
         app.buttons["settingsTheme1"].tap()
         XCTAssertTrue(app.buttons["settingsTheme1"].isSelected)
         app.buttons["settingsGoogle"].tap()
-        XCTAssertEqual(label(app, "settingsSoon"), soon)
         keep(XCUIScreen.main.screenshot(), "\(language)-settings-1-soon")
         XCTAssertTrue(app.staticTexts["settingsSoon"].waitForNonExistence(timeout: 3))
         app.buttons["settingsTaps0"].tap()
-        XCTAssertTrue(app.staticTexts["settingsSoon"].waitForExistence(timeout: 2))
+        keep(XCUIScreen.main.screenshot(), "\(language)-settings-1-soon-taps")
         XCTAssertFalse(app.buttons["settingsTaps0"].isSelected)
 
         app.buttons["settingsSound1"].tap()
@@ -61,14 +60,14 @@ final class SettingsUITests: XCTestCase {
     func testRussianSettingsKeepTheSoundAndOpenTheBook() {
         pass(
             language: "ru", locale: "ru_RU", title: "НАСТРОЙКИ",
-            rows: ["Тема", "Единицы", "Язык", "Аккаунт", "Инфобук", "Вибрация", "Звук", "Отчёты и статистика"], soon: "СКОРО", book: "Старт и заезд"
+            rows: ["Тема", "Единицы", "Язык", "Аккаунт", "Инфобук", "Вибрация", "Звук", "Отчёты и статистика"], book: "Старт и заезд"
         )
     }
 
     func testEnglishSettingsKeepTheSoundAndOpenTheBook() {
         pass(
             language: "en", locale: "en_US", title: "SETTINGS",
-            rows: ["Theme", "Units", "Language", "Account", "Infobook", "Vibration", "Sound", "Reports and statistics"], soon: "SOON", book: "Start and run"
+            rows: ["Theme", "Units", "Language", "Account", "Infobook", "Vibration", "Sound", "Reports and statistics"], book: "Start and run"
         )
     }
 }

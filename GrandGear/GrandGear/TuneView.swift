@@ -422,7 +422,7 @@ struct TuneView: View {
         if let problem = game.problem {
             boardText(problem, 950, 680, 310, .trailing, Theme.text, id: "problem", k: k)
         }
-        help(k)
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {

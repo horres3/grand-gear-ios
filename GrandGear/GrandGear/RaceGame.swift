@@ -235,6 +235,19 @@ final class RaceGame: ObservableObject {
         duelResult?.won == true ? nil : duel?.race
     }
 
+    static let resultSoundS = 0.7
+    static let coinsSoundS = 1.8
+
+    static func resultSounds(_ outcome: CampaignOutcome) {
+        switch outcome {
+        case .won:
+            Sounds.shared.play(.win, after: resultSoundS)
+            Sounds.shared.play(.cheer, after: resultSoundS)
+        case .lost: Sounds.shared.play(.lose, after: resultSoundS)
+        default: break
+        }
+    }
+
     func finish(_ result: RaceResult, frames: String, log: Result<RunLog, Error> = .success(RunLog()), shifts: ShiftTally = ShiftTally()) {
         let automatic = shifts.auto
         gasHeld = false
@@ -245,6 +258,7 @@ final class RaceGame: ObservableObject {
             do {
                 let pay = try wallet.finishDuel(duel.race, playerTime: time, opponentTime: duel.opponentTime, carId: data.car.id, startMs: startMs)
                 reward = pay.reward
+                RaceGame.resultSounds(pay.outcome)
                 boxLine = pay.box.map { RewardTexts(texts: data.texts, config: data.economy).raceBox($0) } ?? ""
                 let cars = data.cars
                 duelResult = DuelResult(
@@ -277,6 +291,7 @@ final class RaceGame: ObservableObject {
             reward = 0
             boxLine = ""
         }
+        if reward > 0 { Sounds.shared.play(.coins, after: RaceGame.coinsSoundS) }
         let car = data.car
         wallet.raceFinished(
             RaceFacts(

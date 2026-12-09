@@ -144,6 +144,9 @@ final class RaceScene: SKScene {
     private var shownSeconds = 0.0
     private var shownAccel = 0.0
     private var soundRpm: Double
+    private var cues: RaceCues
+    private var knockPulses: PulseTimer
+    private let tires = Sounds.shared.voice(.tires)
     private var stats = FrameStats()
     private var distanceKey = Int.min
     private var timeKey = Int.min
@@ -162,6 +165,8 @@ final class RaceScene: SKScene {
         )
         rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceScene.rivalScale) }
         soundRpm = data.car.engine.idleRpm
+        cues = RaceCues(turbo: data.turbo)
+        knockPulses = PulseTimer(KnockHaptics(spec: data.tune.haptics))
         car = CarNode(art: data.carArt, pixelsPerUnit: pixelsPerUnit * RaceScene.carScale)
         cluster = ClusterNode(art: data.cluster, car: data.car, texts: data.texts, pixelsPerUnit: pixelsPerUnit)
         let x = RaceScene.infoX
@@ -338,6 +343,9 @@ final class RaceScene: SKScene {
         cabin?.marks?.reset()
         shownAccel = 0
         soundRpm = data.car.engine.idleRpm
+        cues = RaceCues(turbo: data.turbo)
+        knockPulses = PulseTimer(KnockHaptics(spec: data.tune.haptics))
+        tires.stop()
         stats = FrameStats()
         lastTime = nil
         hudShown = true
@@ -379,6 +387,9 @@ final class RaceScene: SKScene {
         soundRpm = race.finished ? EngineRpm.settle(shown: soundRpm, idleRpm: data.car.engine.idleRpm, delta: delta) : race.rpm
         let limiter = gas && !race.shifting && race.rpm >= data.car.engine.redlineRpm - 1.0
         game.sound?.update(rpm: soundRpm, throttleTarget: gas ? 1 : 0, delta: delta, limiter: limiter, shifting: running && race.shifting)
+        Sounds.shared.play(cues.step(started: runner.started, gear: race.gear, finished: race.finished))
+        if knockPulses.tick(delta * 1000.0, running ? RaceCues.knockSeverity(race.knockRisk) : 0) > 0 { Sounds.shared.play(.knock) }
+        tires.set(RaceCues.tires(started: runner.started, throttle: gas, gear: race.gear, shifting: race.shifting, speedMs: race.speed) * Sfx.tires.volume)
         draw()
     }
 

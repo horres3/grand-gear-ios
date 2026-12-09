@@ -437,6 +437,14 @@ struct RootView: View {
         }
     }
 
+    private var street: Float {
+        if splash || failure != nil || infobook != nil || race != nil || dyno != nil || tune != nil || flash != nil || rig != nil || gearbox != nil {
+            return StreetLevel.silent
+        }
+        if case .engineBalance = place { return StreetLevel.silent }
+        return StreetLevel.indoors
+    }
+
     var body: some View {
         Group {
             if let failure {
@@ -544,6 +552,8 @@ struct RootView: View {
             }
         }
         .environment(\.openInfobook, OpenInfobook(allowed: wallet.prologueStep == nil) { page, index in openInfobook(page, carIndex: index ?? carIndex) })
+        .onAppear { Sounds.shared.street(street) }
+        .onChange(of: street) { Sounds.shared.street($0) }
         .onChange(of: phase) { now in
             if now == .active { wallet.tick() } else { wallet.save() }
         }

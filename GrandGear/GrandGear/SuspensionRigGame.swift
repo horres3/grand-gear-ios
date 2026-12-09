@@ -137,10 +137,14 @@ final class SuspensionRigGame: ObservableObject {
         return hint.size == .near ? texts.format("grand_gear_rig_hint_slightly", word) : word
     }
 
+    static let thumpSoundS = 0.35
+
     func launch() {
         guard canLaunch, !covered else { return }
         do {
             let reading = try run.launch(spring: values[0], damper: values[1])
+            Sounds.shared.play(.tires)
+            Sounds.shared.play(.thump, after: SuspensionRigGame.thumpSoundS)
             let tuned = try candidate(reading.share)
             let half = try simulate(tuned, RaceInput(), distanceM: Sim.halfMileM, suspension: cfg)
             let mile = try simulate(tuned, RaceInput(), distanceM: Sim.mileM, suspension: cfg)

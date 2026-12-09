@@ -208,7 +208,7 @@ struct SuspensionRigView: View {
         if !game.practice {
             boardKey(texts.get("grand_gear_rig_button_install"), 960, 30, 290, 64, primary: game.installMain, id: "rigInstall", k: k, action: game.install)
         }
-        help(k)
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -260,6 +260,7 @@ struct SuspensionRigView: View {
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "rig", k: k, resume: game.touch)
+            help(k)
         } else if game.leaving {
             leaving(k)
         } else if game.practiced {

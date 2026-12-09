@@ -451,7 +451,10 @@ final class TuneGame: ObservableObject {
                 phase = probe.outcome == .failed ? .fail : .probeDone
             } else {
                 let amplitude = pulses.tick(delta * 1000, probe.severity)
-                if amplitude > 0 { pulse(amplitude) }
+                if amplitude > 0 {
+                    pulse(amplitude)
+                    Sounds.shared.play(.knock)
+                }
             }
         case .tune:
             cycle += delta

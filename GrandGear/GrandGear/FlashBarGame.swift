@@ -170,6 +170,7 @@ final class FlashBarGame: ObservableObject {
                 script = Array(script.dropFirst())
             }
             run.step(press: press)
+            if press { Sounds.shared.play(MiniGameSounds.flash(run.lastPress)) }
             if press || script.isEmpty { pressPending = false }
             acc -= Sim.dt
             if practice, press {

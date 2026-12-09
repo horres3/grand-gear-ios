@@ -48,12 +48,16 @@ extension View {
             .position(x: (x + w / 2) * k, y: (Board.h - y - h / 2) * k)
     }
 
-    func pressable(id: String, label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        modifier(OnPress { if $0 { action() } })
+    func pressable(id: String, label: String, selected: Bool = false, silent: Bool = false, action: @escaping () -> Void) -> some View {
+        let press = {
+            if !silent { Sounds.shared.play(.click) }
+            action()
+        }
+        return modifier(OnPress { if $0 { press() } })
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(.default, action)
+            .accessibilityAction(.default, press)
             .accessibilityIdentifier(id)
     }
 }

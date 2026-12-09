@@ -386,6 +386,7 @@ struct EngineOrderView: View {
         if offersKit {
             switch wallet.buy(wallet.nextOp("buy-kit"), carId: carId, partId: kit) {
             case .bought:
+                Sounds.shared.play(.coins)
                 tier = .common
                 note = ""
             case let .notEnoughCredits(missing): note = texts.format("grand_gear_order_block_credits", texts.integer(missing))
