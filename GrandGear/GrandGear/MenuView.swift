@@ -124,7 +124,6 @@ struct CarStage: View {
 }
 
 struct MenuView: View {
-    @Environment(\.openInfobook) private var openInfobook
     private static let leftX: CGFloat = 40
     private static let leftW: CGFloat = 460
     private static let headH: CGFloat = 36
@@ -149,6 +148,7 @@ struct MenuView: View {
     @Binding var mile: Bool
     let garage: () -> Void
     let rewards: () -> Void
+    let settings: () -> Void
     let track: () -> Void
     let start: () -> Void
     @State private var keys = CoachShow(.keys, prologuePart: PrologueGuide.part(.keys), top: true, skip: true)
@@ -231,7 +231,7 @@ struct MenuView: View {
         return ZStack {
             text(texts.get("grand_gear_menu_title"), FontName.bold, FontSize.title, Theme.text, k: k)
                 .at(MenuView.leftX, 632, MenuView.leftW, 64, k: k, alignment: .leading)
-            HelpKey(k: k, id: "infobook") { openInfobook(.start) }
+            GearKey(k: k, label: texts.get("grand_gear_settings_title"), action: settings)
                 .at(MenuView.leftX + MenuView.leftW - HelpKey.side, 636, HelpKey.side, HelpKey.side, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.carPanelY, MenuView.leftW, MenuView.carPanelH, k: k)

@@ -104,7 +104,7 @@ final class RaceGame: ObservableObject {
             data: data, distanceM: distanceM, duel: duel, cabin: cabin, size: landscape, pixelsPerUnit: landscape.height / RaceScene.viewH * screen.scale, lesson: lesson
         )
         do {
-            sound = try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm)
+            sound = Preferences.sound ? try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm) : nil
         } catch {
             problem = "\(error)"
         }

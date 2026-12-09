@@ -65,6 +65,7 @@ struct RootView: View {
     @State private var engineNode = 0
     @State private var infobook: (copy: InfobookCopy, page: InfoPage, token: Int)?
     @State private var infobookOpened = 0
+    @State private var splash = true
 
     init(data: GameData, wallet: Wallet) {
         _data = State(initialValue: data)
@@ -77,6 +78,7 @@ struct RootView: View {
         case stock
         case rewards
         case campaign
+        case settings
         case engine
         case engineOrder(String, String?)
         case engineShop
@@ -437,6 +439,8 @@ struct RootView: View {
         Group {
             if let failure {
                 FailureText(text: failure)
+            } else if splash {
+                SplashView(texts: data.texts) { splash = false }
             } else if let race {
                 RaceView(game: race) {
                     race.close()
@@ -482,7 +486,7 @@ struct RootView: View {
                 switch place {
                 case .menu:
                     MenuView(
-                        data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards },
+                        data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, settings: { place = .settings },
                         track: openTrack, start: start
                     )
                 case .garage:
@@ -494,6 +498,8 @@ struct RootView: View {
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
                     RewardsView(texts: data.texts, wallet: wallet) { place = .menu }
+                case .settings:
+                    SettingsView(texts: data.texts) { place = .menu }
                 case .engine:
                     EngineView(
                         data: data, wallet: wallet, carIndex: carIndex, selected: $engineNode, back: { place = .garage }, order: { place = .engineOrder($0, $1) },

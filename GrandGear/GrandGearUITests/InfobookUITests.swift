@@ -24,7 +24,8 @@ final class InfobookUITests: XCTestCase {
 
     private func readBook(_ language: String, _ locale: String, names: [String], lamps: String, autoTime: String, sixty: String, sixtyLimit: String, king: String) {
         let app = launch(language: language, locale: locale)
-        app.buttons["infobook"].tap()
+        app.buttons["settings"].tap()
+        app.buttons["settingsInfobook"].tap()
         XCTAssertTrue(app.buttons["infobookBack"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["infobookPage0"].isSelected)
         XCTAssertTrue(label(app, "infobookCar").hasPrefix("Kaze SX-2"), label(app, "infobookCar"))
@@ -49,6 +50,7 @@ final class InfobookUITests: XCTestCase {
         XCTAssertEqual(label(app, "infobookKing0"), king)
         page(app, 7, names[7], "\(language)-book-7")
         app.buttons["infobookBack"].tap()
+        app.buttons["settingsBack"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
@@ -62,7 +64,8 @@ final class InfobookUITests: XCTestCase {
 
     func testEnglishBookShowsTheNumbersOfTheKaze() {
         let app = launch(language: "en", locale: "en_US")
-        app.buttons["infobook"].tap()
+        app.buttons["settings"].tap()
+        app.buttons["settingsInfobook"].tap()
         XCTAssertTrue(app.buttons["infobookBack"].waitForExistence(timeout: 10))
         var names: [String] = []
         for i in 0..<8 {
@@ -75,6 +78,7 @@ final class InfobookUITests: XCTestCase {
         XCTAssertEqual(label(app, "infobookHalfLamps"), "22.05 s")
         XCTAssertEqual(label(app, "infobookHalfAuto"), "22.32 s")
         app.buttons["infobookBack"].tap()
+        app.buttons["settingsBack"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
