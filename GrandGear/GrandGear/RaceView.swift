@@ -111,7 +111,7 @@ struct Controls: View {
     private func key(_ textKey: String, primary: Bool = false, id: String, action: @escaping () -> Void) -> some View {
         Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
             .frame(width: (cabin ? 140 : 150) * k, height: height)
-            .pressable(id: id, label: game.data.texts.get(textKey), selected: primary) { if game.keysArmed { action() } }
+            .pressable(id: id, label: game.data.texts.get(textKey), selected: primary, silent: id == "shiftUp" || id == "shiftDown") { if game.keysArmed { action() } }
     }
 
     var body: some View {

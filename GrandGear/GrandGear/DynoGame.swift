@@ -218,13 +218,15 @@ final class DynoGame: ObservableObject {
     private var acc = 0.0
     private var seen = 0
     private var soundRpm: Double
+    private var cues: RaceCues
     private var last: Date?
 
     init(
         car: CarConfig, texts: Texts, sound: EngineSound? = nil, problem: String? = nil, lesson: Bool = false, auto: Bool = false,
-        compare: DynoCompare? = nil
+        compare: DynoCompare? = nil, turbo: Bool = false
     ) {
         self.car = car
+        cues = RaceCues(turbo: turbo)
         self.lesson = lesson
         self.compare = compare
         words = DynoWords(texts: texts)
@@ -250,9 +252,9 @@ final class DynoGame: ObservableObject {
     convenience init(data: GameData, lesson: Bool = false, auto: Bool = false, compare: DynoCompare? = nil) {
         do {
             let sound = Preferences.sound ? try EngineSound(folder: data.engineSounds, profile: data.engineProfile, redlineRpm: data.car.engine.redlineRpm) : nil
-            self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson, auto: auto, compare: compare)
+            self.init(car: data.car, texts: data.texts, sound: sound, lesson: lesson, auto: auto, compare: compare, turbo: data.turbo)
         } catch {
-            self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson, auto: auto, compare: compare)
+            self.init(car: data.car, texts: data.texts, problem: "\(error)", lesson: lesson, auto: auto, compare: compare, turbo: data.turbo)
         }
     }
 
@@ -323,6 +325,7 @@ final class DynoGame: ObservableObject {
         peakPower = DynoPeak(value: 0, rpm: 0)
         rows = []
         soundRpm = run.rpm
+        cues = RaceCues(turbo: cues.turbo)
     }
 
     func frame(_ date: Date) {
@@ -353,6 +356,7 @@ final class DynoGame: ObservableObject {
             limiter: gas && !run.shifting && run.rpm >= car.engine.redlineRpm - 1,
             shifting: gas && run.shifting
         )
+        Sounds.shared.play(cues.step(started: started, gear: run.gear, finished: run.finished))
     }
 
     private func trackPeaks() {

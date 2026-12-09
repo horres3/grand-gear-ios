@@ -120,7 +120,7 @@ struct FlashBarView: View {
         }
         boardText(game.moveText, FlashBarView.barX, 120, 740, .leading, Theme.muted, id: "flashMove", k: k)
         Plate(label: texts.get("grand_gear_flash_button"), primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
-            .pressable(id: "flashButton", label: texts.get("grand_gear_flash_button"), selected: true, action: game.press)
+            .pressable(id: "flashButton", label: texts.get("grand_gear_flash_button"), selected: true, silent: true, action: game.press)
             .coachTarget("flashButton")
             .at(820, 30, 420, 150, k: k)
         help(k)

@@ -218,6 +218,11 @@ final class MergeGame: ObservableObject {
         if run.finished {
             zone = run.pressed ?? .miss
             result = wallet.merge(part.id, tier, zone)
+            switch result {
+            case .merged: Sounds.shared.play(.mergeUp)
+            case .missed: Sounds.shared.play(.mergeMiss)
+            default: break
+            }
         }
         position = run.position
     }

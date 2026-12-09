@@ -124,7 +124,7 @@
 				AA0000000000000000000001 /* Sources */,
 				A50000000000000000000001 /* Frameworks */,
 				AB0000000000000000000001 /* Resources */,
-				AE0000000000000000000002 /* Convert engine sounds */,
+				AE0000000000000000000002 /* Convert sounds */,
 			);
 			buildRules = (
 			);
@@ -278,21 +278,22 @@
 			shellPath = /bin/sh;
 			shellScript = "set -e\nSHARED=\"$SRCROOT/../shared/grand-gear\"\nOUT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/grand-gear\"\nrm -rf \"$OUT\"\nmkdir -p \"$OUT/sim/golden\" \"$OUT/assets\"\ncp \"$SHARED/sim/golden/races.json\" \"$OUT/sim/golden/\"\ncp -R \"$SHARED/assets/cars\" \"$SHARED/assets/tune\" \"$SHARED/assets/economy\" \"$SHARED/assets/campaign\" \"$OUT/assets/\"\n";
 		};
-		AE0000000000000000000002 /* Convert engine sounds */ = {
+		AE0000000000000000000002 /* Convert sounds */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/../shared/grand-gear/assets/sounds/engine",
+				"$(SRCROOT)/../shared/grand-gear/assets/sounds",
 			);
-			name = "Convert engine sounds";
+			name = "Convert sounds";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/engine-sounds",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/sounds",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nIN=\"$SRCROOT/../shared/grand-gear/assets/sounds/engine\"\nOUT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/engine-sounds\"\nrm -rf \"$OUT\"\nmkdir -p \"$OUT\"\nfor f in \"$IN\"/*.ogg; do\n  /usr/bin/afconvert -f caff -d LEI16 \"$f\" \"$OUT/$(basename \"$f\" .ogg).caf\"\ndone\n";
+			shellScript = "set -e\nIN=\"$SRCROOT/../shared/grand-gear/assets/sounds\"\nRES=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$RES/engine-sounds\" \"$RES/sounds\"\nmkdir -p \"$RES/engine-sounds\"\nfor f in \"$IN\"/engine/*.ogg; do\n  /usr/bin/afconvert -f caff -d LEI16 \"$f\" \"$RES/engine-sounds/$(basename \"$f\" .ogg).caf\"\ndone\nfor d in ui race tune hub; do\n  mkdir -p \"$RES/sounds/$d\"\n  for f in \"$IN\"/$d/*.ogg; do\n    /usr/bin/afconvert -f caff -d LEI16 \"$f\" \"$RES/sounds/$d/$(basename \"$f\" .ogg).caf\"\n  done\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

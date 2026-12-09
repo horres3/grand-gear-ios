@@ -7,6 +7,7 @@ struct CarEntry {
     let config: CarConfig
     let art: CarArt
     let engineProfile: String
+    let turbo: Bool
     let peakTorqueNm: Double
     let shape: EngineShape
 }
@@ -101,6 +102,8 @@ struct GameData {
 
     var engineProfile: String { cars[carIndex].engineProfile }
 
+    var turbo: Bool { cars[carIndex].turbo }
+
     static func load(bundle: Bundle = .main, preferredLanguages: [String] = Locale.preferredLanguages) throws -> GameData {
         guard let assets = bundle.url(forResource: "assets", withExtension: nil) else {
             throw SimError("the assets folder is missing from the app bundle")
@@ -128,6 +131,7 @@ struct GameData {
                 config: config,
                 art: try CarArt(json: try text("cars/art/\(id).json")),
                 engineProfile: try engineProfile(carJson: carJson),
+                turbo: try turbo(carJson: carJson),
                 peakTorqueNm: Dyno.peakTorque(config).value,
                 shape: try EngineShape.fromCarJson(carJson)
             )
@@ -174,6 +178,13 @@ struct GameData {
             infobook: try InfobookLoader.parse(try text("infobook/pages.json")),
             achievements: achievements
         )
+    }
+
+    static func turbo(carJson: String) throws -> Bool {
+        guard let aspiration = try Json.parse(carJson).object?["engine"]?.object?["aspiration"]?.string else {
+            throw SimError("car: engine.aspiration is missing")
+        }
+        return aspiration != "na"
     }
 
     static func engineProfile(carJson: String) throws -> String {

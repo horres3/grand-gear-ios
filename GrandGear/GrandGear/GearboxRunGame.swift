@@ -141,6 +141,7 @@ final class GearboxRunGame: ObservableObject {
             if press {
                 flashT = GearboxRunGame.flashS
                 greyNote = run.attemptsLeft < left
+                Sounds.shared.play(MiniGameSounds.gearbox(run.lastPress, wasted: greyNote))
             }
             if script.isEmpty { pressPending = false }
             acc -= Sim.dt

@@ -222,6 +222,7 @@ struct GarageView: View {
 
     private func confirm(_ offer: BuyOffer) {
         if case .bought(_, let price) = wallet.buy(offer.opId, carId: car.id, partId: offer.part.id) {
+            Sounds.shared.play(.coins)
             spentText = "-" + texts.integer(price)
             spent += 1
         }

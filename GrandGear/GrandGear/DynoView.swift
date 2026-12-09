@@ -222,7 +222,7 @@ struct DynoView: View {
             RoundedRectangle(cornerRadius: 13 * k).fill((upOn ? Theme.track : Theme.panel).color).padding(3 * k)
             gameText(up, FontName.bold, FontSize.ui, upOn ? Theme.text : Theme.muted, k: k)
         }
-        .pressable(id: "dynoUp", label: up, action: game.up)
+        .pressable(id: "dynoUp", label: up, silent: true, action: game.up)
         .disabled(!upOn)
         .at(40, 30, 260, 150, k: k)
 
