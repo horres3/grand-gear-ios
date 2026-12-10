@@ -13,6 +13,7 @@ final class RaceRunner {
 
     var autoShifted: Bool { shifts.auto }
     private var acc = 0.0
+    private var pace = FramePace()
     private var pendingShift = 0
     private var pausedOnce = false
     private let lesson: PrologueStep?
@@ -36,6 +37,8 @@ final class RaceRunner {
 
     var runLog: Result<RunLog, Error> { logError.map { .failure($0) } ?? .success(log) }
 
+    var leftover: Double { started && !race.finished && !holding ? acc : 0 }
+
     func dropLeftover() {
         acc = 0
     }
@@ -43,7 +46,7 @@ final class RaceRunner {
     func advance(delta: Double, gas: Bool) {
         if gas { started = true }
         guard started, !race.finished, !holding else { return }
-        acc += Swift.min(delta, RaceRunner.longestFrameS)
+        if delta > 0 { acc += pace.next(Swift.min(delta, RaceRunner.longestFrameS)) }
         let throttle = gas ? 1.0 : 0.0
         while acc >= Sim.dt, !race.finished {
             if pendingShift == 0, PrologueGuide.pauseForShift(lesson, alreadyPaused: pausedOnce, gear: race.gear, rpm: race.rpm, shiftLightRpm: shiftLightRpm) {

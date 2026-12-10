@@ -75,7 +75,6 @@ enum FontSize {
     static let small: CGFloat = 26
     static let ui: CGFloat = 34
     static let title: CGFloat = 54
-    static let roadMark: CGFloat = 21
 }
 
 extension UIColor {
