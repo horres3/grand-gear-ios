@@ -13,7 +13,7 @@ final class Boot: ObservableObject {
         do {
             let loaded = try GameData.load()
             let wallet = Wallet(
-                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, achievements: loaded.achievements, time: time, store: store, seed: seed, newGame: newGame
+                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, aspirated: loaded.aspirated, achievements: loaded.achievements, time: time, store: store, seed: seed, newGame: newGame
             ) { saves, shop in
                 var probe = loaded
                 try probe.restore(saves, shop)

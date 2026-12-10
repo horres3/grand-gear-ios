@@ -50,7 +50,7 @@ final class EngineStripTests: XCTestCase {
     func testTappingTheHintedFastenerEachTimeStripsEveryWorkInTheTapsOfThePrdTable() throws {
         let expected = [
             "flywheel_light": [15, 15, 15], "flywheel_superlight": [15, 15, 15], "pistons_light": [17, 20, 26], "pistons_short": [17, 20, 26],
-            "crank_balance": [13, 15, 19],
+            "pistons_tall": [17, 20, 26], "crank_balance": [13, 15, 19], "crank_stroke": [13, 15, 19],
         ]
         XCTAssertEqual(Set(expected.keys), Set(try works.works.map(\.id)))
         for (workId, totals) in expected {

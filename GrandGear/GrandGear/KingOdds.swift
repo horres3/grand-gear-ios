@@ -77,7 +77,7 @@ enum KingOddsCalc {
     static func upgrade(_ car: CarConfig, _ now: Shares, _ next: Shares, tune: TuneConfig, suspension: SuspensionConfig) throws -> CarConfig {
         var out = car
         if next.ecu > now.ecu {
-            out.ecu = try ShareBuild.car(car, ecuShare: next.ecu, gearboxShare: 0, suspensionShare: 0, tune: tune, suspension: suspension).ecu
+            out.ecu = try ShareBuild.flashed(car, ecuShare: next.ecu, tune: tune).ecu
         }
         if next.gearbox > now.gearbox { out = try GearboxCheck.withShare(out, share: next.gearbox) }
         if next.suspension > now.suspension { out.suspension = try SuspensionCheck.shareSetup(out, suspension, share: next.suspension) }

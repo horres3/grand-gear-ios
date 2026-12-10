@@ -58,6 +58,15 @@ struct NodeView {
 }
 
 enum EngineNodes {
+    static func swapChoice(_ variants: [String], _ fitted: String?, _ shelf: Set<String>) -> String? {
+        let others = variants.filter { $0 != fitted }
+        return others.first { shelf.contains($0) } ?? others.first
+    }
+
+    static func variants(_ data: GameData, _ carIndex: Int, _ nodeId: String) -> [EngineWork] {
+        (try? data.works.variants(nodeId, aspirated: data.cars[carIndex].config.aspirated)) ?? []
+    }
+
     static func tier(_ config: EngineWorksConfig, _ quality: Double) -> PartTier {
         if quality >= config.share(.purple) { return .epic }
         if quality >= config.share(.blue) { return .rare }

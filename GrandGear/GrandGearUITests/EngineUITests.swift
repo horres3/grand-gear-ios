@@ -63,6 +63,7 @@ final class EngineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["engineSpot1"].isSelected)
         app.buttons["engineAction0"].tap()
         XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["orderCard2"].exists)
         text(app, "orderRow00", w.redline)
         text(app, "orderPrice", w.price)
         text(app, "orderTime", w.time)
@@ -793,6 +794,55 @@ final class EngineUITests: XCTestCase {
         text(again, "balanceTitle", t["title"] ?? "")
     }
 
+    private func aspiratedPistons(_ w: Words, _ prefix: String) {
+        let shop = "\"workshop\":{\"cars\":{\"zephyr_37\":{\"fitted\":{\"pistons_light\":0.55},\"shelf\":{\"pistons_tall\":0.7}}},"
+            + "\"orders\":[],\"placed\":0,\"stripped\":[]}"
+        let city = ["yard", "docks", "ring", "boss"]
+        let app = launch(language: w.language, locale: w.locale, save: save(won: city, kits: 0, owned: "\"kaze_sx2\",\"zephyr_37\"", workshop: shop))
+        app.buttons["garage"].tap()
+        app.buttons["garageNext"].tap()
+        app.buttons["garageNext"].tap()
+        openEngine(app)
+        app.buttons["engineSpot1"].tap()
+        XCTAssertTrue(app.buttons["engineSpot1"].isSelected)
+        XCTAssertTrue(app.buttons["engineAction1"].exists)
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["orderCard2"].exists)
+        XCTAssertTrue(app.buttons["orderCard0"].isSelected)
+        text(app, "orderPrice", w.language == "ru" ? "400 кр., комплект не нужен" : "400 cr., no kit needed")
+        XCTAssertFalse(app.buttons["orderTier0"].exists)
+        XCTAssertTrue(app.buttons["orderGo"].isEnabled)
+        let gain = app.staticTexts["orderMile2"]
+        XCTAssertTrue(gain.wait(until: { $0.label != w.counting }, timeout: 120), gain.label)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-tall-0-refine-three-pistons")
+        app.buttons["orderBack"].tap()
+        app.buttons["engineAction1"].tap()
+        XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["orderCard2"].isSelected)
+        text(app, "orderPrice", w.language == "ru" ? "без комплекта и платы" : "no kit, no fee")
+        XCTAssertFalse(app.buttons["orderTier0"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-tall-1-swap-from-shelf")
+        app.buttons["orderBack"].tap()
+        app.buttons["engineSpot2"].tap()
+        XCTAssertTrue(app.buttons["engineSpot2"].isSelected)
+        app.buttons["engineAction0"].tap()
+        XCTAssertTrue(app.buttons["orderGo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["orderCard1"].exists)
+        XCTAssertFalse(app.buttons["orderCard2"].exists)
+        app.buttons["orderCard1"].tap()
+        XCTAssertTrue(app.buttons["orderTier0"].exists)
+        keep(XCUIScreen.main.screenshot(), "\(prefix)-tall-2-stroker-crank")
+    }
+
+    func testRussianAnAspiratedCarGetsThreePistonsAndRefinesWithoutAKit() {
+        aspiratedPistons(.russian, "ru")
+    }
+
+    func testEnglishAnAspiratedCarGetsThreePistonsAndRefinesWithoutAKit() {
+        aspiratedPistons(.english, "en")
+    }
+
     func testRussianThePracticeShotRepeatsAfterBackPausesAndIsSkippedOnce() {
         rayPractice(.russian, EngineUITests.rayRu)
     }
@@ -917,7 +967,7 @@ private struct Words {
         redline: "+400 rpm", price: "1 kit + 800 cr.", time: "In the shop: 2 h 00 min", counting: "counting", noKit: "No kit of this rarity",
         lightInShop: "Light set · in the shop 1:59:", balanceAfter: "4,200", crankQueue: "Balancing · in the queue",
         working: "Kaze SX-2 · Pistons and rods · Light set", queued: "Kaze SX-2 · Crankshaft · Balancing", cancelled: "Order cancelled: the kit and the fee are back",
-        shelfNone: "SHELF · READY: 0", apexSubtitle: "Apex Ultra · J30TT · 3.0 L, inline six, twin turbo", soon: "SOON", halfGain: "half mile -0.09 s", mileGain: "mile -0.16 s",
+        shelfNone: "SHELF · READY: 0", apexSubtitle: "Apex Ultra · J30TT · 3.0 L, inline six, twin turbo", soon: "SOON", halfGain: "half mile -0.15 s", mileGain: "mile -0.27 s",
         noKits: "No crank kits: buy one", buyKit: "BUY A KIT 1,300", order: "ORDER", lightReady: "Light set · READY",
         stripKaze: "Kaze SX-2 · fitting: Light set", stepOne: "STEP 1 of 5", guide: "Tap the fasteners and the parts", zeroOfFour: "0 of 4", twoOfFour: "2 of 4", waits: "waits",
         firstPan: "First: oil pan", stripped: "STRIPPED", finished: "The engine is stripped, the new part is in", gameReady: "Engine stripped. Fitting is next",
@@ -936,7 +986,7 @@ private struct Words {
         redline: "+400 об/мин", price: "1 компл. + 800 кр.", time: "В цехе: 2 ч 00 мин", counting: "считаем", noKit: "Нет комплекта этой редкости",
         lightInShop: "Лёгкий комплект · в цехе 1:59:", balanceAfter: "4 200", crankQueue: "Балансировка · в очереди",
         working: "Kaze SX-2 · Поршни и шатуны · Лёгкий комплект", queued: "Kaze SX-2 · Коленвал · Балансировка", cancelled: "Заказ отменён: комплект и плата возвращены",
-        shelfNone: "ПОЛКА · ГОТОВО: 0", apexSubtitle: "Apex Ultra · J30TT · 3,0 л, рядная шестёрка, две турбины", soon: "СКОРО", halfGain: "полмили -0,09 с", mileGain: "миля -0,16 с",
+        shelfNone: "ПОЛКА · ГОТОВО: 0", apexSubtitle: "Apex Ultra · J30TT · 3,0 л, рядная шестёрка, две турбины", soon: "СКОРО", halfGain: "полмили -0,15 с", mileGain: "миля -0,27 с",
         noKits: "Комплектов КШМ нет: купите", buyKit: "КУПИТЬ КОМПЛЕКТ 1 300", order: "ЗАКАЗАТЬ", lightReady: "Лёгкий комплект · ГОТОВО",
         stripKaze: "Kaze SX-2 · ставим: Лёгкий комплект", stepOne: "ШАГ 1 из 5", guide: "Нажимайте на крепёж и детали", zeroOfFour: "0 из 4", twoOfFour: "2 из 4", waits: "ждёт",
         firstPan: "Сначала: поддон", stripped: "РАЗОБРАНО", finished: "Мотор разобран, новая деталь на месте", gameReady: "Мотор разобран. Дальше установка",

@@ -12,6 +12,31 @@ struct CarEntry {
     let shape: EngineShape
 }
 
+final class LampMemo {
+    private static let size = 16
+    private let lock = NSLock()
+    private var entries: [(car: CarConfig, lit: CarConfig)] = []
+
+    func lit(_ car: CarConfig, _ suspension: SuspensionConfig) -> CarConfig {
+        lock.lock()
+        let hit = entries.first { $0.car == car }?.lit
+        lock.unlock()
+        if let hit { return hit }
+        let lit: CarConfig
+        do {
+            lit = try ShiftSearch.lit(car, suspension: suspension)
+        } catch {
+            NSLog("Engine: the shift light of %@ stays where it was: %@", car.id, "\(error)")
+            lit = car
+        }
+        lock.lock()
+        entries.append((car, lit))
+        if entries.count > Self.size { entries.removeFirst() }
+        lock.unlock()
+        return lit
+    }
+}
+
 struct GameData {
     static let carIds = ["kaze_sx2", "apex_ultra", "zephyr_37", "horizon_gtx", "vanguard_v8"]
 
@@ -42,6 +67,7 @@ struct GameData {
     var tuned: [String: Suspension] = [:]
     var gears: [String: TransmissionSpec] = [:]
     var gearShare: [String: Double] = [:]
+    let lamps = LampMemo()
 
     var factoryCar: CarConfig { cars[carIndex].config }
 
@@ -52,8 +78,10 @@ struct GameData {
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
         if let transmission = gears[car.id] { car.transmission = transmission }
-        return car
+        return lamps.lit(car, suspension)
     }
+
+    var aspirated: Set<String> { Set(cars.map(\.config).filter(\.aspirated).map(\.id)) }
 
     var carArt: CarArt { cars[carIndex].art }
 
@@ -142,8 +170,9 @@ struct GameData {
         let campaign = try CampaignLoader.fromJson(campaignText)
         let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
         for car in cars { try works.check(car.config) }
-        try Workshop(works).check(economy)
-        try campaign.check(cars: Set(carIds), works: works)
+        let aspirated = Set(cars.map(\.config).filter(\.aspirated).map(\.id))
+        try Workshop(works, aspirated: aspirated).check(economy)
+        try campaign.check(cars: Set(carIds), works: works, aspirated: aspirated)
         guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
         let look = try CampaignLooks.parse(campaignText).only(campaign)
         let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))
