@@ -98,8 +98,8 @@ final class RaceWorld {
         for i in labelsUsed..<labels.count where !labels[i].isHidden { labels[i].isHidden = true }
     }
 
-    private func range(_ first: Int, _ last: Int) -> ClosedRange<Int> {
-        first...Swift.max(first - 1, last)
+    private func range(_ first: Int, _ last: Int) -> Range<Int> {
+        first..<Swift.max(first, last + 1)
     }
 
     private func rail() {
@@ -112,7 +112,7 @@ final class RaceWorld {
         for i in posts { s.rect(Theme.accent2, px(Double(i) * step), railY + RaceWorld.railPostH - RaceWorld.reflectorH, RaceWorld.railPostW, RaceWorld.reflectorH) }
     }
 
-    private func boardRange() -> ClosedRange<Int> {
+    private func boardRange() -> Range<Int> {
         range(RaceRoad.first(leftM, step: RaceRoad.boardStepM, length: boardHalfM), RaceRoad.last(rightM + boardHalfM, step: RaceRoad.boardStepM))
     }
 
