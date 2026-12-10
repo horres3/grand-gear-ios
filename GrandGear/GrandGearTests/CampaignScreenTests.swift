@@ -197,6 +197,7 @@ final class CampaignScreenTests: XCTestCase {
         let marks = try XCTUnwrap(cabin.marks)
         cabin.showRival(share: 0.5, gap: -12.6, started: false, texts: texts)
         XCTAssertTrue(marks.label.isHidden)
+        XCTAssertTrue(cabin.gapPlate.isHidden)
         XCTAssertEqual(marks.diamond.position, CGPoint(x: CabinNode.infoW / 2, y: 13))
         cabin.showRival(share: 0.5, gap: -12.6, started: true, texts: texts)
         XCTAssertFalse(marks.label.isHidden)
@@ -205,6 +206,13 @@ final class CampaignScreenTests: XCTestCase {
         let right = marks.label.position.x + marks.label.frame.width
         XCTAssertEqual(left + right, CabinNode.infoW, accuracy: 0.001)
         XCTAssertEqual(marks.mark.position.y, -23)
+        XCTAssertFalse(cabin.gapPlate.isHidden)
+        let plate = cabin.gapPlate.calculateAccumulatedFrame()
+        XCTAssertEqual(plate.midX, CabinNode.infoW / 2, accuracy: 1.5)
+        XCTAssertEqual(plate.width, DuelMarks.labelGap + marks.label.frame.width + 28, accuracy: 1.5)
+        XCTAssertEqual(plate.minY, -40, accuracy: 1.5)
+        XCTAssertEqual(plate.maxY, -4, accuracy: 1.5)
+        XCTAssertTrue(plate.minX < left && plate.maxX > right)
         XCTAssertNil(CabinNode(art: data.cockpit, car: data.car, texts: texts, duel: false, visible: 1560, pixelsPerUnit: 1).marks)
     }
 
