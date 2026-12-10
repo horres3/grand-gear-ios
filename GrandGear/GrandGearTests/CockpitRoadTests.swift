@@ -159,6 +159,19 @@ final class CockpitRoadTests: XCTestCase {
         for i in stride(from: 0, to: moved.count, by: 2) { XCTAssertEqual(moved[i], points(ground)[i] - road.shift(moved[i + 1]), accuracy: 1e-3) }
     }
 
+    func testBrokenRoadLayersAreAnErrorAndNotACrash() throws {
+        func without(_ mark: String, _ change: ([String: JsonValue]) -> [String: JsonValue]) -> [[String: JsonValue]] {
+            back.map { CockpitRoad.mark($0) == mark ? change($0) : $0 }
+        }
+        let build = { (layers: [[String: JsonValue]]) in try CockpitRoad.build(centreX: self.road.centreX, horizonY: self.road.horizonY, lane: self.road.lane, back: layers) }
+        XCTAssertThrowsError(try build(without(CockpitRoad.dash) { var l = $0; l["p"] = .array([]); return l }))
+        XCTAssertThrowsError(try build(without(CockpitRoad.lamp) { var l = $0; l["l"] = .array([.number(700)]); l["p"] = .array([.number(1)]); return l }))
+        XCTAssertThrowsError(try build(without(CockpitRoad.sill) { var l = $0; l["p"] = .array([.number(0), .number(0), .number(5), .number(0)]); return l }))
+        XCTAssertThrowsError(try build(without(CockpitRoad.ground) { var l = $0; l["p"] = .array([.string("x")]); l["l"] = .array([]); return l }))
+        XCTAssertThrowsError(try build(back.filter { CockpitRoad.mark($0) != CockpitRoad.sill }))
+        XCTAssertNoThrow(try build(back))
+    }
+
     func testThePhaseStartsAtTheDrawingAndWrapsEveryStep() {
         XCTAssertEqual(CockpitRoad.phase(0, CockpitRoad.dashStepM), 0)
         XCTAssertEqual(CockpitRoad.phase(2, CockpitRoad.dashStepM), 0.5, accuracy: 1e-6)

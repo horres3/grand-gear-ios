@@ -131,9 +131,13 @@ enum CockpitRoad {
         return glintMax * Swift.min(Swift.max(speedMs / glintFullMs, 0), 1) * across
     }
 
-    private static func floats(_ layer: [String: JsonValue], _ key: String) throws -> [CGFloat] {
+    private static func floats(_ layer: [String: JsonValue], _ key: String, atLeast: Int = 4) throws -> [CGFloat] {
         guard let list = layer[key]?.array else { throw SimError("cockpit road: a \(mark(layer) ?? "") layer has no \(key)") }
-        return list.compactMap(\.number).map { CGFloat($0) }
+        let values = list.compactMap(\.number).map { CGFloat($0) }
+        guard values.count == list.count, values.count % 2 == 0, values.count >= atLeast else {
+            throw SimError("cockpit road: \(key) of a \(mark(layer) ?? "") layer needs \(atLeast / 2) or more points")
+        }
+        return values
     }
 
     private static func low(_ values: [CGFloat], _ from: Int) -> CGFloat {
@@ -178,6 +182,7 @@ enum CockpitRoad {
         }
         let outline = try floats(sillLayer, "p")
         let edge = (0..<outline.count / 2).filter { outline[$0 * 2 + 1] > 0 }.sorted { outline[$0 * 2] < outline[$1 * 2] }
+        guard edge.count >= 2 else { throw SimError("cockpit road: the sill needs two or more points above the floor") }
         let sillLine = (0..<edge.count * 2).map { outline[edge[$0 / 2] * 2 + $0 % 2] }
         let lamps = left.count
         let near = lamps - 1
