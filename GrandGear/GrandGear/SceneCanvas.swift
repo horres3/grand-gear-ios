@@ -42,6 +42,17 @@ final class SceneCanvas {
         s.position = CGPoint(x: x, y: y)
     }
 
+    func line(_ color: UIColor, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ width: CGFloat) {
+        let dx = x2 - x1
+        let dy = y2 - y1
+        let length = (dx * dx + dy * dy).squareRoot()
+        if length == 0 { return }
+        let s = next(color, alpha: 1, texture: nil)
+        s.size = CGSize(width: length, height: width)
+        s.position = CGPoint(x: x1 + dy / length * width / 2, y: y1 - dx / length * width / 2)
+        s.zRotation = atan2(dy, dx)
+    }
+
     func image(_ texture: SKTexture, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
         let s = next(.white, alpha: 1, texture: texture)
         s.colorBlendFactor = 0
@@ -96,6 +107,7 @@ final class SceneCanvas {
             node.addChild(s)
         }
         used += 1
+        if s.zRotation != 0 { s.zRotation = 0 }
         if s.texture !== texture { s.texture = texture }
         s.colorBlendFactor = texture == nil ? 0 : 1
         var a: CGFloat = 1

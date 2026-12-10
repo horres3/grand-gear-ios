@@ -21,6 +21,7 @@ enum Theme {
     static let star = Palette.star
     static let lampSpot = Palette.lampSpot
     static let lampGlow = Palette.lampGlow
+    static let lampGlint = Palette.lampGlint
     static let tireSmoke = Palette.tireSmoke
     static let tireMark = Palette.tireMark
     static let tireMarkFar = Palette.tireMarkFar

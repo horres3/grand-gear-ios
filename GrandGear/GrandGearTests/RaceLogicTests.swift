@@ -223,13 +223,14 @@ final class RaceLogicTests: XCTestCase {
         for visible in [1280.0, 1386.0, 1560.0] as [CGFloat] {
             let frame = CabinFrame(visible: visible, art: art.cluster.size)
             XCTAssertLessThanOrEqual(frame.bottom, 0, "\(visible)")
+            XCTAssertEqual(frame.left, (visible - Board.w) / 2, "\(visible)")
             XCTAssertGreaterThanOrEqual(frame.bottom + art.cluster.size.height * frame.k, Board.h, "\(visible)")
             for dial in [art.cluster.tach, art.cluster.speed] {
                 XCTAssertTrue(frame.shows(artY: dial.centre.y - 80) && frame.shows(artY: dial.centre.y + 80), "\(visible)")
             }
             XCTAssertTrue(frame.shows(artY: knob.midY - art.knobLift) && frame.shows(artY: knob.maxY + art.knobLift), "\(visible)")
         }
-        XCTAssertEqual(CabinFrame(visible: Board.w, art: art.cluster.size).bottom, 0)
+        XCTAssertEqual(CabinFrame(visible: Board.w, art: art.cluster.size).bottom, -CockpitRoad.drop)
     }
 
     func testBrokenCockpitArtIsAnError() throws {

@@ -35,7 +35,7 @@ final class ClusterNode: SKNode {
 
     init(
         art: ClusterArt, car: CarConfig, texts: Texts, pixelsPerUnit: CGFloat,
-        scale k: CGFloat = ClusterNode.sideScale, framed: Bool = true, extra: (CGContext) -> Void = { _ in }
+        scale k: CGFloat = ClusterNode.sideScale, framed: Bool = true, road: SKNode? = nil, extra: (CGContext) -> Void = { _ in }
     ) {
         self.art = art
         tachMax = Gauges.tachMaxRpm(redlineRpm: car.engine.redlineRpm)
@@ -71,12 +71,18 @@ final class ClusterNode: SKNode {
         let faceSprite = SKSpriteNode(texture: SKTexture(image: face), size: art.size)
         faceSprite.anchorPoint = .zero
         body.addChild(faceSprite)
+        let over: CGFloat = road == nil ? 0 : 10
+        if let road {
+            road.zPosition = 1
+            body.addChild(road)
+        }
 
         for x in art.lampX {
             let lamp = SKShapeNode(circleOfRadius: art.lampRadius)
             lamp.position = CGPoint(x: x, y: art.lampY)
             lamp.strokeColor = .clear
             lamp.fillColor = Theme.shade2
+            lamp.zPosition = over
             body.addChild(lamp)
             lamps.append(lamp)
         }
@@ -86,6 +92,7 @@ final class ClusterNode: SKNode {
         gearLabel.horizontalAlignmentMode = .center
         gearLabel.position = art.gearCentre
         gearLabel.fontColor = art.gearInk
+        gearLabel.zPosition = over
         body.addChild(gearLabel)
 
         let needleBox = Art.bounds(art.needle)
@@ -95,9 +102,11 @@ final class ClusterNode: SKNode {
         for (dial, turning) in [(art.tach, tachNeedle), (art.speed, speedNeedle)] {
             turning.position = dial.centre
             turning.addChild(ClusterNode.sprite(needleTexture, needleBox))
+            turning.zPosition = over
             body.addChild(turning)
             let hub = ClusterNode.sprite(hubTexture, hubBox)
             hub.position = dial.centre
+            hub.zPosition = over
             body.addChild(hub)
         }
         update(rpm: car.engine.idleRpm, speedMs: 0, gear: 0, shifting: false, lampsShown: 0)

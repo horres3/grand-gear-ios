@@ -59,6 +59,8 @@ struct CockpitArt {
     let knobLift: CGFloat
     let labels: [Label]
     let words: [Word]
+    let road: CockpitRoadArt
+    let front: [ArtLayer]
 
     init(json text: String) throws {
         guard let root = try Json.parse(text).object else { throw SimError("cockpit art: the root must be an object") }
@@ -66,7 +68,22 @@ struct CockpitArt {
             guard let value = root[key]?.array else { throw SimError("cockpit art: \(key) is missing") }
             return value
         }
-        cluster = try ClusterArt(root: root)
+        let back = try list("back").map { item in
+            guard let layer = item.object else { throw SimError("cockpit art: a back layer must be an object") }
+            return layer
+        }
+        guard let horizon = root["horizon"]?.object, let horizonX = horizon["x"]?.number, let horizonY = horizon["y"]?.number else {
+            throw SimError("cockpit art: horizon is missing")
+        }
+        guard let lane = root["lane"]?.number else { throw SimError("cockpit art: lane is missing") }
+        let built = try CockpitRoad.build(centreX: CGFloat(horizonX), horizonY: CGFloat(horizonY), lane: CGFloat(lane), back: back)
+        road = built
+        let still = back.filter { !CockpitRoad.moves($0) }.map { CockpitRoad.mark($0) == CockpitRoad.ground ? built.sheared($0) : $0 }
+        let behind = back[..<(back.lastIndex(where: CockpitRoad.moves) ?? 0)].filter { !CockpitRoad.moves($0) }.count
+        var stillRoot = root
+        stillRoot["back"] = .array(still.map { .object($0) })
+        cluster = try ClusterArt(root: stillRoot)
+        front = Array(cluster.back[behind...])
         lever = try list("lever").map { try Art.layers($0, "cockpit art: lever") }
         knob = try Art.layers(root["knob"], "cockpit art: knob")
         let step = try list("knobStep").compactMap(\.number)
@@ -98,16 +115,18 @@ struct CockpitArt {
 
 struct CabinFrame {
     let k: CGFloat
+    let left: CGFloat
     let bottom: CGFloat
 
     init(visible: CGFloat, art: CGSize) {
-        k = Swift.max(Board.w, visible) / art.width
-        bottom = Board.h - art.width * Board.h / Board.w * k
+        k = Board.w / art.width
+        left = (Swift.max(Board.w, visible) - Board.w) / 2
+        bottom = -CockpitRoad.drop
     }
 
     func shows(artY: CGFloat) -> Bool {
         let y = bottom + artY * k
-        return y > 0 && y < Board.h
+        return y >= 0 && y <= Board.h
     }
 }
 
@@ -128,9 +147,15 @@ final class CabinNode: SKNode {
     private static let diamondR: CGFloat = 8
     private static let gapY: CGFloat = -23
     private static let gapTop: CGFloat = -10
+    private static let gapPlateH: CGFloat = 36
+    private static let gapPlatePad: CGFloat = 28
+    private static let overZ: CGFloat = 20
 
     private let art: CockpitArt
     private let picture: ClusterNode
+    private let road: CockpitRoadNode
+    let gapPlate = SKNode()
+    let pillars = [SKSpriteNode(color: Theme.bg, size: .zero), SKSpriteNode(color: Theme.bg, size: .zero)]
     private let lever = SKSpriteNode()
     private var leverTextures: [SKTexture] = []
     private let hint = SKNode()
@@ -151,13 +176,16 @@ final class CabinNode: SKNode {
     init(art: CockpitArt, car: CarConfig, texts: Texts, duel: Bool, visible: CGFloat, pixelsPerUnit: CGFloat) {
         self.art = art
         marks = duel ? DuelMarks(radius: CabinNode.diamondR, labelTop: CabinNode.gapTop) : nil
-        let density = pixelsPerUnit * CabinFrame(visible: visible, art: art.cluster.size).k
+        let k = CabinFrame(visible: visible, art: art.cluster.size).k
+        let density = pixelsPerUnit * k
         gearNames = car.transmission.gearRatios.indices.map { String($0 + 1) }
-        picture = ClusterNode(art: art.cluster, car: car, texts: texts, pixelsPerUnit: density, scale: 1, framed: false) { ctx in
+        let words: (CGContext) -> Void = { ctx in
             for word in art.words {
                 Art.text(texts.get(word.textKey), centre: word.centre, lineHeight: word.size * ClusterNode.fontScale, fontName: FontName.regular, color: word.color, in: ctx)
             }
         }
+        road = CockpitRoadNode(art: art, k: k, pixelsPerUnit: density, words: words)
+        picture = ClusterNode(art: art.cluster, car: car, texts: texts, pixelsPerUnit: density, scale: 1, framed: false, road: road, extra: words)
         let valueTop = CabinNode.infoH - 34
         func value(_ x: CGFloat, _ color: UIColor = Theme.text) -> SKLabelNode {
             RaceScene.label(FontName.bold, FontSize.ui, color, x: x, top: valueTop)
@@ -170,6 +198,11 @@ final class CabinNode: SKNode {
         super.init()
 
         addChild(picture)
+        for pillar in pillars {
+            pillar.anchorPoint = .zero
+            pillar.zPosition = CabinNode.overZ
+            addChild(pillar)
+        }
         buildLever(gearCount: gearNames.count, pixelsPerUnit: density)
         buildInfo(texts)
         buildHint(texts.get("grand_gear_race_hint_start"))
@@ -203,6 +236,7 @@ final class CabinNode: SKNode {
         lever.size = box.size
         lever.anchorPoint = .zero
         lever.position = box.origin
+        lever.zPosition = CabinNode.overZ
         picture.addChild(lever)
     }
 
@@ -231,15 +265,24 @@ final class CabinNode: SKNode {
             info.addChild(title)
             info.addChild(column.2)
         }
+        if marks != nil { info.addChild(gapPlate) }
         marks?.add(to: info)
+        info.zPosition = CabinNode.overZ
         addChild(info)
     }
 
     func showRival(share: Double, gap: Double, started: Bool, texts: Texts) {
         guard let marks else { return }
         marks.diamond.position = CGPoint(x: CabinNode.barInset + (CabinNode.infoW - CabinNode.barInset * 2) * CGFloat(share), y: CabinNode.barY + CabinNode.barH / 2)
+        gapPlate.isHidden = !started
         guard marks.show(gap: gap, started: started, texts: texts) else { return }
-        let start = CabinNode.infoW / 2 - (DuelMarks.labelGap + marks.label.frame.width) / 2
+        let gapW = DuelMarks.labelGap + marks.label.frame.width
+        let plateW = gapW + CabinNode.gapPlatePad
+        let plateY = -CabinNode.gapPlateH - 4
+        gapPlate.removeAllChildren()
+        gapPlate.addChild(CabinNode.plate(CGRect(x: CabinNode.infoW / 2 - plateW / 2, y: plateY, width: plateW, height: CabinNode.gapPlateH), 10, Theme.shade2))
+        gapPlate.addChild(CabinNode.plate(CGRect(x: CabinNode.infoW / 2 - plateW / 2 + 2, y: plateY + 2, width: plateW - 4, height: CabinNode.gapPlateH - 4), 8, Theme.panel))
+        let start = CabinNode.infoW / 2 - gapW / 2
         marks.mark.position = CGPoint(x: start, y: CabinNode.gapY)
         marks.label.position.x = start + DuelMarks.labelGap
     }
@@ -267,18 +310,23 @@ final class CabinNode: SKNode {
         hint.addChild(CabinNode.plate(CGRect(x: -w / 2, y: CabinNode.hintTop - 58, width: w, height: 76), 12, Theme.shade2))
         hint.addChild(CabinNode.plate(CGRect(x: -w / 2 + 2, y: CabinNode.hintTop - 56, width: w - 4, height: 72), 10, Theme.panel))
         hint.addChild(label)
+        hint.zPosition = CabinNode.overZ
         addChild(hint)
     }
 
     func layout(visible: CGFloat) {
         let frame = CabinFrame(visible: visible, art: art.cluster.size)
         picture.setScale(frame.k)
-        picture.position = CGPoint(x: 0, y: frame.bottom)
+        picture.position = CGPoint(x: frame.left, y: frame.bottom)
+        pillars[0].position = .zero
+        pillars[1].position = CGPoint(x: frame.left + Board.w, y: 0)
+        for pillar in pillars { pillar.size = CGSize(width: frame.left, height: Board.h) }
         info.position = CGPoint(x: (visible - CabinNode.infoW) / 2, y: CabinNode.infoY)
         hint.position = CGPoint(x: visible / 2, y: 0)
     }
 
-    func update(rpm: Double, speedMs: Double, gear: Int, shifting: Bool, lampsShown: Int, progress: Double, started: Bool) {
+    func update(rpm: Double, speedMs: Double, gear: Int, shifting: Bool, lampsShown: Int, progress: Double, started: Bool, pathM: Double, framePathM: Double) {
+        road.update(pathM: pathM, framePathM: framePathM, speedMs: speedMs)
         picture.update(rpm: rpm, speedMs: speedMs, gear: gear, shifting: shifting, lampsShown: lampsShown)
         let slot = GearLever.slot(gearIndex: gear, shifting: shifting)
         if slot != shownSlot {

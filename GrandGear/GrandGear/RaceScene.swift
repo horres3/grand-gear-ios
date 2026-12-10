@@ -489,7 +489,8 @@ final class RaceScene: SKScene {
         if cabinOn {
             cabin?.update(
                 rpm: race.rpm, speedMs: race.speed, gear: race.gear, shifting: race.shifting,
-                lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds), progress: progress, started: runner.started
+                lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds), progress: progress, started: runner.started,
+                pathM: shownM, framePathM: framePathM
             )
         }
         drawRival()
