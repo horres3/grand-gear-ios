@@ -98,7 +98,10 @@ final class RaceScene: SKScene {
     private static let hintTop: CGFloat = 450
     private static let edge: CGFloat = 24
     private static let minProgress = 0.03
-    private static let rivalScale: CGFloat = 0.6
+    private static let arrowInset: CGFloat = 20
+    private static let arrowW: CGFloat = 22
+    private static let arrowH: CGFloat = 30
+    private static let arrowLift: CGFloat = 34
     static let gapLevelM = 0.5
     private static let gapY: CGFloat = 435
     private static let diamondY: CGFloat = 600
@@ -146,6 +149,10 @@ final class RaceScene: SKScene {
     private var cameraPathM = 0.0
     private var tireForce: CGFloat = 0
     private var fx: RaceEffects
+    private var rivalFx: RaceEffects?
+    private var duelCamera = RaceDuelCamera()
+    private var frameZoom: CGFloat = 1
+    private let arrow = SKShapeNode()
     private var infoRoom: CGFloat = RaceScene.infoW
     private var lastTime: TimeInterval?
     private var shownSeconds = 0.0
@@ -170,9 +177,10 @@ final class RaceScene: SKScene {
             car: data.car, distanceM: distanceM, autoShift: RaceGame.autoShift(duel: duel, lesson: lesson), suspension: data.suspension, rival: duel?.opponent, lesson: lesson,
             lights: data.shiftLights
         )
-        rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceScene.rivalScale) }
+        rivalCar = duel.map { CarNode(art: $0.art, pixelsPerUnit: pixelsPerUnit * RaceWorld.rivalScale) }
         roadside = RaceWorld(distanceM: distanceM, farLane: duel != nil)
         fx = RaceScene.effects(data)
+        rivalFx = duel.map(RaceScene.rivalEffects)
         soundRpm = data.car.engine.idleRpm
         cues = RaceCues(turbo: data.turbo)
         knockPulses = PulseTimer(KnockHaptics(spec: data.tune.haptics))
@@ -223,9 +231,19 @@ final class RaceScene: SKScene {
         roadside.smoke.node.zPosition = 11
         world.addChild(roadside.smoke.node)
         if let rivalCar {
-            rivalCar.setScale(RaceScene.rivalScale)
+            rivalCar.setScale(RaceWorld.rivalScale)
             rivalCar.zPosition = 9
             world.addChild(rivalCar)
+            let h = RaceScene.arrowH / 2
+            let path = CGMutablePath()
+            path.addLines(between: [.zero, CGPoint(x: -RaceScene.arrowW, y: h), CGPoint(x: -RaceScene.arrowW, y: -h)])
+            path.closeSubpath()
+            arrow.path = path
+            arrow.fillColor = Theme.accent2
+            arrow.strokeColor = .clear
+            arrow.zPosition = 12
+            arrow.isHidden = true
+            world.addChild(arrow)
         }
         car.setScale(RaceScene.carScale)
         car.zPosition = 10
@@ -329,6 +347,9 @@ final class RaceScene: SKScene {
         cameraM = 0
         cameraPathM = 0
         fx = RaceScene.effects(data)
+        rivalFx = duel.map(RaceScene.rivalEffects)
+        duelCamera = RaceDuelCamera()
+        frameZoom = 1
         soundRpm = data.car.engine.idleRpm
         cues = RaceCues(turbo: data.turbo)
         knockPulses = PulseTimer(KnockHaptics(spec: data.tune.haptics))
@@ -398,14 +419,28 @@ final class RaceScene: SKScene {
         )
     }
 
+    private static func rivalEffects(_ duel: Duel) -> RaceEffects {
+        RaceEffects(
+            drivetrain: duel.opponent.body.drivetrain,
+            rearM: Double((CarArt.length - duel.art.rearX) * RaceWorld.rivalScale / RaceCamera.ppm),
+            frontM: Double((CarArt.length - duel.art.frontX) * RaceWorld.rivalScale / RaceCamera.ppm)
+        )
+    }
+
     private func frameEffects(_ delta: CGFloat) {
         let race = runner.race
         let speed = CGFloat(race.speed)
         let running = runner.started && !race.finished && !runner.holding
-        let zoom = RaceCamera.zoom(race.speed)
-        fx.frame(delta, noseM: shownM, speedMs: speed, accelMs2: CGFloat(shownAccel), smoke: runner.holding ? 0 : tireForce, running: running, screenSpeed: RaceCamera.screenSpeed(race.speed), span: visible)
+        let speedZoom = RaceCamera.zoom(race.speed)
+        let rival = runner.rival
+        if rival != nil { duelCamera.frame(delta, gapM: rivalShownM - shownM, speedZoom: speedZoom, homeX: noseX + fx.leadPx, running: running, lo: 0, hi: visible) }
+        frameZoom = duelCamera.zoom(speedZoom)
+        fx.frame(delta, noseM: shownM, speedMs: speed, accelMs2: CGFloat(shownAccel), smoke: runner.holding ? 0 : tireForce, running: running, screenSpeed: RaceCamera.screenSpeed(race.speed) * duelCamera.zoomShare, span: visible)
+        if let rival, let rivalFx {
+            rivalFx.trail(delta, noseM: rivalShownM, smoke: runner.holding ? 0 : RaceDuel.rivalSmoke(started: runner.started, finished: rival.finished, gear: rival.gear, shifting: rival.shifting, speedMs: rival.speed))
+        }
         let cameraBefore = cameraM
-        cameraM = RaceFx.cameraM(before: cameraM, noseM: shownM, leadPx: fx.leadPx, zoom: zoom)
+        cameraM = RaceFx.cameraM(before: cameraM, noseM: shownM, leadPx: fx.leadPx + duelCamera.shiftPx, zoom: frameZoom)
         cameraPathM = cameraM - cameraBefore
     }
 
@@ -413,10 +448,10 @@ final class RaceScene: SKScene {
         let race = runner.race
         let texts = data.texts
         if !cabinOn {
-            let zoom = RaceCamera.zoom(race.speed)
+            let zoom = frameZoom
             world.setScale(zoom)
             world.position = CGPoint(x: noseX, y: RaceCamera.groundY * (1 - zoom) - fx.shakePx)
-            roadside.draw(carM: cameraM, zoom: zoom, noseX: noseX, visible: visible, smearM: RaceRoad.smear(cameraPathM), fx: fx, rivalFx: nil)
+            roadside.draw(carM: cameraM, zoom: zoom, noseX: noseX, visible: visible, smearM: RaceRoad.smear(cameraPathM), fx: fx, rivalFx: rivalFx)
             car.position.x = roadside.px(shownM) - CarArt.length * RaceScene.carScale
         }
         let wheelRadius = data.carArt.wheelY * RaceScene.carScale
@@ -497,11 +532,18 @@ final class RaceScene: SKScene {
     private func drawRival() {
         guard let duel, let rival = runner.rival, let rivalCar else { return }
         let race = runner.race
-        let rivalX = roadside.px(rivalShownM)
-        let rivalLength = CarArt.length * RaceScene.rivalScale
-        rivalCar.isHidden = !roadside.shows(rivalX - rivalLength, rivalX)
-        rivalCar.position = CGPoint(x: rivalX - rivalLength, y: RaceWorld.roadTop + RaceWorld.farLaneH - RaceCamera.carSink * RaceScene.rivalScale)
-        let rivalRadius = duel.art.wheelY * RaceScene.rivalScale
+        let rivalNoseX = RaceCamera.screenX(rivalShownM - cameraM, zoom: frameZoom, noseX: noseX)
+        let side = RaceDuel.arrowSide(tailX: rivalNoseX - RaceDuel.rivalLength * frameZoom, noseX: rivalNoseX, lo: 0, hi: visible)
+        rivalCar.isHidden = side != 0
+        rivalCar.position = CGPoint(x: roadside.px(rivalShownM) - RaceDuel.rivalLength, y: RaceWorld.rivalGroundY)
+        arrow.isHidden = side == 0
+        if side != 0 {
+            let tip = side > 0 ? visible - insetRight / stage.xScale - RaceScene.arrowInset : insetLeft / stage.xScale + RaceScene.arrowInset
+            arrow.position = CGPoint(x: (tip - noseX) / frameZoom, y: RaceWorld.rivalGroundY + RaceScene.arrowLift)
+            arrow.xScale = CGFloat(side) / frameZoom
+            arrow.yScale = 1 / frameZoom
+        }
+        let rivalRadius = duel.art.wheelY * RaceWorld.rivalScale
         rivalCar.update(wheelAngle: RaceCamera.wheelAngle(rivalShownM, wheelRadius: rivalRadius), pitchDeg: 0, spinArc: RaceFx.spinArc(rivalFramePathM, wheelRadius: rivalRadius))
         let share = Swift.min(Swift.max(rival.x / distanceM, 0), 1)
         marks.diamond.position = CGPoint(x: RaceScene.infoX + RaceScene.infoW * CGFloat(share), y: RaceScene.diamondY)
