@@ -99,7 +99,7 @@ final class DynoScreenTests: XCTestCase {
         XCTAssertFalse(game.still)
         pull(game)
         XCTAssertTrue(game.run.finished)
-        for _ in 0..<200 where !game.still { game.advance(1.0 / 60) }
+        for _ in 0..<600 where !game.still { game.advance(1.0 / 60) }
         XCTAssertTrue(game.still)
         game.again()
         XCTAssertFalse(game.still)

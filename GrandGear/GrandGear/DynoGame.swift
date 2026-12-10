@@ -196,7 +196,7 @@ struct DynoWords {
 
 final class DynoGame: ObservableObject {
     static let maxFrameS = 0.1
-    static let stillRpm = 1.0
+    static let stillRpm = 10.0
 
     let car: CarConfig
     let words: DynoWords
