@@ -7,6 +7,7 @@ enum RaceCamera {
     static let groundY: CGFloat = 316
     static let carSink: CGFloat = 14
     static let viewW: CGFloat = 1280
+    static let viewH: CGFloat = 720
     private static let zoomFromMs = 60.0 / 3.6
     private static let zoomSpanMs = 200.0 / 3.6
     private static let zoomOut = 0.3

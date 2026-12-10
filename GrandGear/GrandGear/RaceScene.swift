@@ -103,6 +103,9 @@ final class RaceScene: SKScene {
     private static let gapY: CGFloat = 435
     private static let diamondY: CGFloat = 600
     private static let diamondR: CGFloat = 10
+    private static let plateTop: CGFloat = 713
+    private static let plateY: CGFloat = 455
+    private static let plateGapY: CGFloat = 423
 
     weak var game: RaceGame?
     private let data: GameData
@@ -128,6 +131,9 @@ final class RaceScene: SKScene {
     private let pace: SKLabelNode
     private let hint: SKLabelNode
     private let bar = SKShapeNode()
+    private let plateRim = SKShapeNode()
+    private let plate = SKShapeNode()
+    private var plateKey: Bool?
     private var insetLeft: CGFloat = 0
     private var insetRight: CGFloat = 0
     private var noseX: CGFloat = RaceCamera.carX
@@ -216,6 +222,11 @@ final class RaceScene: SKScene {
         hud.zPosition = 20
         stage.addChild(hud)
 
+        for (node, color) in [(plateRim, Theme.shade2), (plate, Theme.panel)] {
+            node.fillColor = color
+            node.strokeColor = .clear
+            hud.addChild(node)
+        }
         cluster.position = CGPoint(x: RaceScene.clusterX, y: RaceScene.clusterY)
         hud.addChild(cluster)
         let trackBar = SKShapeNode(rect: CGRect(x: RaceScene.infoX, y: RaceScene.barY, width: RaceScene.infoW, height: RaceScene.barH), cornerRadius: RaceScene.barH / 2)
@@ -406,6 +417,7 @@ final class RaceScene: SKScene {
             )
         }
         drawRival()
+        showPlate(tall: duel != nil && runner.started)
         let width = (RaceScene.infoW * CGFloat(progress)).rounded()
         if Int(width) != barKey {
             barKey = Int(width)
@@ -414,6 +426,17 @@ final class RaceScene: SKScene {
                 cornerWidth: RaceScene.barH / 2, cornerHeight: RaceScene.barH / 2, transform: nil
             )
         }
+    }
+
+    private func showPlate(tall: Bool) {
+        guard plateKey != tall else { return }
+        plateKey = tall
+        let y = tall ? RaceScene.plateGapY : RaceScene.plateY
+        let x = RaceScene.infoX - 16
+        let w = RaceScene.infoW + 32
+        let h = RaceScene.plateTop - y
+        plateRim.path = CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: 12, cornerHeight: 12, transform: nil)
+        plate.path = CGPath(roundedRect: CGRect(x: x + 2, y: y + 2, width: w - 4, height: h - 4), cornerWidth: 10, cornerHeight: 10, transform: nil)
     }
 
     static func gapKey(_ gapM: Double) -> Int {

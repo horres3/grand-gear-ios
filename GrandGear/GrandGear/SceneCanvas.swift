@@ -42,6 +42,25 @@ final class SceneCanvas {
         s.position = CGPoint(x: x, y: y)
     }
 
+    func image(_ texture: SKTexture, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+        let s = next(.white, alpha: 1, texture: texture)
+        s.colorBlendFactor = 0
+        s.size = CGSize(width: w, height: h)
+        s.position = CGPoint(x: x, y: y)
+    }
+
+    static func gradient(bottom: UIColor, top: UIColor) -> SKTexture {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 256), format: format).image { ctx in
+            for row in 0..<256 {
+                top.mixed(bottom, CGFloat(row) / 255).setFill()
+                ctx.fill(CGRect(x: 0, y: row, width: 4, height: 1))
+            }
+        }
+        return SKTexture(image: image)
+    }
+
     func ellipse(_ color: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, alpha: CGFloat = 1) {
         let s = next(color, alpha: alpha, texture: SceneCanvas.oval)
         s.size = CGSize(width: w, height: h)
@@ -77,10 +96,8 @@ final class SceneCanvas {
             node.addChild(s)
         }
         used += 1
-        if s.texture !== texture {
-            s.texture = texture
-            s.colorBlendFactor = texture == nil ? 0 : 1
-        }
+        if s.texture !== texture { s.texture = texture }
+        s.colorBlendFactor = texture == nil ? 0 : 1
         var a: CGFloat = 1
         color.getRed(nil, green: nil, blue: nil, alpha: &a)
         s.color = a < 1 ? color.withAlphaComponent(1) : color
