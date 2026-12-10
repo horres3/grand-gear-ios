@@ -92,6 +92,29 @@ final class RaceScreenUITests: XCTestCase {
         try drive(language: "ru", locale: "ru_RU", timeFormat: "%@ с", carSteps: 1, carName: "Apex Ultra", mile: false, goldenId: "apex_ultra.half.auto_suspension", cabin: true)
     }
 
+    func testEveryCarDrivesTheRoadBehindTheWindshieldAndKeepsItAfterTheBackground() throws {
+        for step in 0..<5 {
+            let app = launch(language: "ru", locale: "ru_RU")
+            for _ in 0..<step { app.buttons["carNext"].tap() }
+            app.buttons["start"].tap()
+            setView(app, cabin: true)
+            app.buttons["gas"].press(forDuration: 5)
+            keep(XCUIScreen.main.screenshot(), "ru-cockpit-car-\(step)-road")
+            if step == 0 {
+                XCUIDevice.shared.press(.home)
+                app.activate()
+                XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["view"].isSelected)
+                keep(XCUIScreen.main.screenshot(), "ru-cockpit-car-0-back-from-home")
+            }
+            app.buttons["gas"].press(forDuration: 30)
+            XCTAssertTrue(app.staticTexts["resultTime"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.staticTexts["problem"].exists)
+            keep(XCUIScreen.main.screenshot(), "ru-cockpit-car-\(step)-result")
+            app.terminate()
+        }
+    }
+
     func testCockpitViewIsKeptBetweenRacesAndLaunches() throws {
         var app = launch(language: "en", locale: "en_US")
         app.buttons["carPrev"].tap()
