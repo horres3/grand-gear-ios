@@ -204,12 +204,15 @@ final class CockpitRoadTests: XCTestCase {
     }
 
     func testTheKnobStaysInTheFrameInEveryGear() {
-        let knob = Art.bounds(art.knob)
+        let knob = art.knob.flatMap { $0.polygon.isEmpty ? $0.line : $0.polygon }
+        let left = knob.map(\.x).min()!
+        let right = knob.map(\.x).max()!
+        let bottom = knob.map(\.y).min()!
         for slot in 0..<GearLever.slots {
             let dx = CGFloat(GearLever.column(slot)) * art.knobReach
             let dy = CGFloat(GearLever.row(slot)) * art.knobLift
-            XCTAssertTrue((knob.minY + 1 + dy) * k - CockpitRoad.drop >= 0, "slot \(slot) bottom")
-            XCTAssertTrue((knob.minX + 1 + dx) * k >= 0 && (knob.maxX - 1 + dx) * k <= Board.w, "slot \(slot) sides")
+            XCTAssertTrue((bottom + dy) * k - CockpitRoad.drop >= 0, "slot \(slot) bottom")
+            XCTAssertTrue((left + dx) * k >= 0 && (right + dx) * k <= Board.w, "slot \(slot) sides")
         }
     }
 
