@@ -177,4 +177,25 @@ final class CockpitRivalTests: XCTestCase {
         XCTAssertTrue(node.isHidden)
         XCTAssertEqual(Set(data.rears.keys), Set(GameData.carIds))
     }
+
+    func testEveryRivalDrawsBehindTheGlassNearMidAndFar() throws {
+        let data = try GameData.load(preferredLanguages: ["ru"])
+        let view = SKView(frame: CGRect(x: 0, y: 0, width: Board.w, height: Board.h))
+        for id in CockpitRivalTests.cars {
+            let paint = CockpitRival.paint(try CarArt(json: try text("cars/art/\(id).json")))
+            let look = RivalLook(art: try XCTUnwrap(data.rears[id]), paint: paint)
+            for gapM in [5.0, 12.0, 40.0] {
+                let scene = SKScene(size: CGSize(width: Board.w, height: Board.h))
+                scene.backgroundColor = Theme.bg
+                let cabin = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: true, visible: Board.w, pixelsPerUnit: 2, rival: look)
+                scene.addChild(cabin)
+                cabin.update(rpm: 5000, speedMs: 30, gear: 2, shifting: false, lampsShown: 0, progress: 0.3, started: true, pathM: 80, framePathM: 0.5, rivalGapM: gapM)
+                let texture = try XCTUnwrap(view.texture(from: scene), "\(id) \(gapM)")
+                let shot = XCTAttachment(image: UIImage(cgImage: texture.cgImage()))
+                shot.name = "rival-\(id)-\(Int(gapM))m"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+    }
 }
