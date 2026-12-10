@@ -190,7 +190,7 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(RaceScene.gapKey(0.2), RaceScene.gapKey(-0.3))
     }
 
-    func testTheCabinCentresTheGapUnderTheInfoPlateAndPutsTheDiamondOnTheBar() throws {
+    func testTheCabinPutsTheGapOnItsPlateRightOfTheRoadAndTheDiamondOnTheBar() throws {
         let data = try data()
         let texts = data.texts
         let cabin = CabinNode(art: data.cockpit, car: data.car, texts: texts, duel: true, visible: 1560, pixelsPerUnit: 1)
@@ -204,11 +204,11 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(marks.label.text, texts.format("grand_gear_campaign_gap_behind", "13"))
         let left = marks.mark.position.x
         let right = marks.label.position.x + marks.label.frame.width
-        XCTAssertEqual(left + right, CabinNode.infoW, accuracy: 0.001)
+        XCTAssertEqual(left, CabinNode.gapPlateX + 14, accuracy: 0.001)
         XCTAssertEqual(marks.mark.position.y, -23)
         XCTAssertFalse(cabin.gapPlate.isHidden)
         let plate = cabin.gapPlate.calculateAccumulatedFrame()
-        XCTAssertEqual(plate.midX, CabinNode.infoW / 2, accuracy: 1.5)
+        XCTAssertEqual(plate.minX, CabinNode.gapPlateX, accuracy: 1.5)
         XCTAssertEqual(plate.width, DuelMarks.labelGap + marks.label.frame.width + 28, accuracy: 1.5)
         XCTAssertEqual(plate.minY, -40, accuracy: 1.5)
         XCTAssertEqual(plate.maxY, -4, accuracy: 1.5)
