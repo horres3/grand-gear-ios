@@ -240,5 +240,7 @@ final class CockpitRoadTests: XCTestCase {
         let cabin = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: false, visible: 1560, pixelsPerUnit: 1)
         cabin.update(rpm: 3000, speedMs: 30, gear: 1, shifting: false, lampsShown: 0, progress: 0.2, started: true, pathM: 120, framePathM: 0.5)
         XCTAssertEqual(cabin.info.zPosition, 20)
+        let frame = CabinFrame(visible: 1560, art: data.cockpit.cluster.size)
+        XCTAssertEqual(cabin.pillars.map(\.frame), [CGRect(x: 0, y: 0, width: frame.left, height: Board.h), CGRect(x: frame.left + Board.w, y: 0, width: frame.left, height: Board.h)])
     }
 }

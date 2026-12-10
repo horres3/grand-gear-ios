@@ -155,6 +155,7 @@ final class CabinNode: SKNode {
     private let picture: ClusterNode
     private let road: CockpitRoadNode
     let gapPlate = SKNode()
+    let pillars = [SKSpriteNode(color: Theme.bg, size: .zero), SKSpriteNode(color: Theme.bg, size: .zero)]
     private let lever = SKSpriteNode()
     private var leverTextures: [SKTexture] = []
     private let hint = SKNode()
@@ -197,6 +198,11 @@ final class CabinNode: SKNode {
         super.init()
 
         addChild(picture)
+        for pillar in pillars {
+            pillar.anchorPoint = .zero
+            pillar.zPosition = CabinNode.overZ
+            addChild(pillar)
+        }
         buildLever(gearCount: gearNames.count, pixelsPerUnit: density)
         buildInfo(texts)
         buildHint(texts.get("grand_gear_race_hint_start"))
@@ -312,6 +318,9 @@ final class CabinNode: SKNode {
         let frame = CabinFrame(visible: visible, art: art.cluster.size)
         picture.setScale(frame.k)
         picture.position = CGPoint(x: frame.left, y: frame.bottom)
+        pillars[0].position = .zero
+        pillars[1].position = CGPoint(x: frame.left + Board.w, y: 0)
+        for pillar in pillars { pillar.size = CGSize(width: frame.left, height: Board.h) }
         info.position = CGPoint(x: (visible - CabinNode.infoW) / 2, y: CabinNode.infoY)
         hint.position = CGPoint(x: visible / 2, y: 0)
     }
