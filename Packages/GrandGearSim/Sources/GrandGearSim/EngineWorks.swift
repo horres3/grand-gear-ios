@@ -3,7 +3,7 @@ import Foundation
 private let curveStepRpm = 100.0
 private let boundEps = 1e-9
 private let msPerMinute: Int64 = 60_000
-private let workKeys: Set<String> = ["id", "kits", "fee", "minutes", "scaled", "fixed", "strip"]
+private let workKeys: Set<String> = ["id", "kits", "fee", "minutes", "scaled", "fixed", "strip", "aspiratedOnly"]
 private let stripKeys: Set<String> = ["id", "taps", "perCylinder", "after"]
 private let effectKeys: Set<String> = ["inertia", "redlineRpm", "highTorque", "torque", "knockMargin", "launchGrip", "launchRpm"]
 
@@ -97,8 +97,9 @@ public struct EngineWork: Equatable {
     public let scaled: WorkEffect
     public let fixed: WorkEffect
     public let strip: StripPlan?
+    public let aspiratedOnly: Bool
 
-    public init(id: String, kits: Int, fee: Int, minutes: Int, scaled: WorkEffect, fixed: WorkEffect = .none, strip: StripPlan? = nil) throws {
+    public init(id: String, kits: Int, fee: Int, minutes: Int, scaled: WorkEffect, fixed: WorkEffect = .none, strip: StripPlan? = nil, aspiratedOnly: Bool = false) throws {
         try require(!id.trimmingCharacters(in: .whitespaces).isEmpty, "engine works: a work needs an id")
         try requirePlain(id)
         try require(kits >= 0 && fee >= 0 && minutes > 0, "engine works: \(id) has a negative price or no duration")
@@ -113,11 +114,16 @@ public struct EngineWork: Equatable {
         self.scaled = scaled
         self.fixed = fixed
         self.strip = strip
+        self.aspiratedOnly = aspiratedOnly
         _ = try effect(quality: 1.0)
     }
 
     public func effect(quality: Double) throws -> WorkEffect {
         try scaled.times(quality).plus(fixed)
+    }
+
+    public func fits(aspirated: Bool) -> Bool {
+        aspirated || !aspiratedOnly
     }
 }
 
@@ -159,9 +165,11 @@ public struct ShopRules: Equatable {
     public let retryMs: Int64
     public let raceCutMs: Int64
     public let raceCutShare: Double
+    public let refineKits: Int
 
-    public init(waiting: Int, refineShare: Double, swapMs: Int64, retryMs: Int64, raceCutMs: Int64, raceCutShare: Double) throws {
+    public init(waiting: Int, refineShare: Double, swapMs: Int64, retryMs: Int64, raceCutMs: Int64, raceCutShare: Double, refineKits: Int) throws {
         try require(waiting >= 0, "engine works: the queue cannot be negative")
+        try require(refineKits >= 0, "engine works: a refinement cannot take a negative number of kits")
         try require(refineShare > 0 && refineShare <= 1, "engine works: the refine share must be in (0, 1]")
         try require(swapMs > 0 && retryMs >= 0 && raceCutMs >= 0, "engine works: shop times must not be negative")
         try require(swapMs <= WorkLimits.maxMs, "engine works: the swap is over the limits of the save: \(WorkLimits.maxMs / msPerMinute) minutes")
@@ -172,6 +180,7 @@ public struct ShopRules: Equatable {
         self.retryMs = retryMs
         self.raceCutMs = raceCutMs
         self.raceCutShare = raceCutShare
+        self.refineKits = refineKits
     }
 }
 
@@ -238,6 +247,11 @@ public struct EngineWorksConfig: Equatable {
         return node
     }
 
+    public func variants(_ nodeId: String, aspirated: Bool) throws -> [EngineWork] {
+        guard let node = nodes.first(where: { $0.id == nodeId }) else { throw SimError("engine works: unknown node \(nodeId)") }
+        return node.works.filter { $0.fits(aspirated: aspirated) }
+    }
+
     public func kitOf(_ workId: String) throws -> String {
         guard let kit = kitOfWork[workId] else { throw SimError("engine works: unknown work \(workId)") }
         return kit
@@ -274,7 +288,7 @@ public struct EngineWorksConfig: Equatable {
         var highMargin = e.knockMargin
         var lowRedline = e.redlineRpm
         for node in nodes {
-            var ends = try node.works.flatMap { [try $0.effect(quality: 0.0), try $0.effect(quality: 1.0)] }
+            var ends = try node.works.filter { $0.fits(aspirated: car.aspirated) }.flatMap { [try $0.effect(quality: 0.0), try $0.effect(quality: 1.0)] }
             ends.append(.none)
             lowMargin += ends.map(\.knockMargin).min()!
             highMargin += ends.map(\.knockMargin).max()!
@@ -313,6 +327,8 @@ public enum EngineBuild {
     }
 
     public static func car(_ car: CarConfig, _ cfg: EngineWorksConfig, _ setup: EngineSetup) throws -> CarConfig {
+        let alien = setup.quality.keys.filter { id in cfg.works.contains { $0.id == id && !$0.fits(aspirated: car.aspirated) } }.sorted()
+        try require(alien.isEmpty, "engine setup: \(kotlinList(alien)) do not fit the engine of \(car.id)")
         let engine = try engine(car.factoryEngine, cfg, setup)
         let moved = engine.redlineRpm - car.factoryEngine.redlineRpm
         return try car.withEngine(engine, shiftLightRpm: car.factoryShiftLightRpm + moved, shiftRpm: car.factoryShiftRpm.map { $0 + moved })
@@ -379,6 +395,11 @@ public enum EngineWorksLoader {
             try require(v == v.rounded(.toNearestOrEven), "engine works: \(key) must be a whole number")
             return javaInt(v)
         }
+        func flag(_ m: [String: JsonValue], _ key: String) throws -> Bool {
+            guard let value = m[key] else { return false }
+            guard let flag = value.bool else { throw SimError("engine works: \(key) must be true or false") }
+            return flag
+        }
         func label(_ work: [String: JsonValue]) -> String {
             work["id"]?.string ?? "null"
         }
@@ -429,7 +450,7 @@ public enum EngineWorksLoader {
                             works: try list(node, "works").map { work in
                                 try EngineWork(
                                     id: str(work, "id"), kits: int(work, "kits"), fee: int(work, "fee"), minutes: int(work, "minutes"),
-                                    scaled: effect(work, "scaled"), fixed: effect(work, "fixed"), strip: strip(work)
+                                    scaled: effect(work, "scaled"), fixed: effect(work, "fixed"), strip: strip(work), aspiratedOnly: flag(work, "aspiratedOnly")
                                 )
                             }
                         )
@@ -449,7 +470,8 @@ public enum EngineWorksLoader {
                 swapMs: Int64(try int(shop, "swapMinutes")) * msPerMinute,
                 retryMs: Int64(try int(shop, "retryMinutes")) * msPerMinute,
                 raceCutMs: Int64(try int(shop, "raceCutMinutes")) * msPerMinute,
-                raceCutShare: num(shop, "raceCutShare")
+                raceCutShare: num(shop, "raceCutShare"),
+                refineKits: int(shop, "refineKits")
             )
         )
     }
@@ -460,6 +482,8 @@ public enum ShiftSearch {
     private static let shareStep = 0.005
     private static let shareSteps = 40
     private static let launchGuardS = 0.05
+    private static let autoShareMax = 0.995
+    private static let lampGapRpm = 50.0
 
     public static func handTime(_ car: CarConfig, distanceM: Double, shiftRpm: Double, suspension: SuspensionConfig? = nil) throws -> Double? {
         let race = try Race(car: car, distanceM: distanceM, input: RaceInput(autoShift: false), suspension: suspension)
@@ -471,11 +495,35 @@ public enum ShiftSearch {
     }
 
     public static func bestTime(_ car: CarConfig, distanceM: Double, suspension: SuspensionConfig? = nil) throws -> Double? {
-        var best: Double?
+        try best(car, distanceM, suspension)?.time
+    }
+
+    public static func bestRpm(_ car: CarConfig, distanceM: Double, suspension: SuspensionConfig? = nil) throws -> Double? {
+        try best(car, distanceM, suspension)?.rpm
+    }
+
+    private static func best(_ car: CarConfig, _ distanceM: Double, _ suspension: SuspensionConfig?) throws -> (rpm: Double, time: Double)? {
+        var best: (rpm: Double, time: Double)?
         for i in 0...shareSteps {
-            guard let time = try handTime(car, distanceM: distanceM, shiftRpm: car.engine.redlineRpm * (shareFrom + Double(i) * shareStep), suspension: suspension) else { continue }
-            if best == nil || time < best! { best = time }
+            let rpm = car.engine.redlineRpm * (shareFrom + Double(i) * shareStep)
+            guard let time = try handTime(car, distanceM: distanceM, shiftRpm: rpm, suspension: suspension) else { continue }
+            if best == nil || time < best!.time { best = (rpm, time) }
         }
         return best
+    }
+
+    public static func lit(_ car: CarConfig, suspension: SuspensionConfig? = nil) throws -> CarConfig {
+        if car.engine == car.factoryEngine { return try car.withEngine(car.engine, shiftLightRpm: car.factoryShiftLightRpm, shiftRpm: car.factoryShiftRpm) }
+        let gap = javaMin(car.factoryEngine.redlineRpm - car.factoryShiftLightRpm, lampGapRpm)
+        guard let bestRpm = try bestRpm(car, distanceM: Sim.mileM, suspension: suspension) else { return car }
+        let lamp = try coerceIn(bestRpm, car.engine.idleRpm + 1.0, car.engine.redlineRpm - gap)
+        let factoryAuto = car.factoryShiftRpm ?? (car.factoryEngine.redlineRpm * Sim.autoShare)
+        let auto = try coerceIn(factoryAuto + lamp - car.factoryShiftLightRpm, car.engine.idleRpm + 1.0, car.engine.redlineRpm * autoShareMax)
+        return try car.withEngine(car.engine, shiftLightRpm: lamp, shiftRpm: auto)
+    }
+
+    private static func coerceIn(_ value: Double, _ low: Double, _ high: Double) throws -> Double {
+        try require(low <= high, "Cannot coerce value to an empty range: maximum \(high) is less than minimum \(low).")
+        return coerce(value, low, high)
     }
 }

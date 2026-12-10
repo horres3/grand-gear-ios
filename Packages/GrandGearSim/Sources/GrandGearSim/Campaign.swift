@@ -195,13 +195,15 @@ public struct CampaignConfig: Equatable {
         return try CampaignConfig(playerCar: playerCar, races: races.filter { ids.contains($0.id) }, heat: heat, maps: kept)
     }
 
-    public func check(cars: Set<String>, works: EngineWorksConfig) throws {
+    public func check(cars: Set<String>, works: EngineWorksConfig, aspirated: Set<String> = []) throws {
         try require(cars.contains(playerCar), "campaign: the player car \(playerCar) is unknown")
         for race in races {
             for car in [race.carId, race.prizeCar, race.onlyCar].compactMap({ $0 }) {
                 try require(cars.contains(car), "campaign: race \(race.id) names an unknown car \(car)")
             }
             _ = try works.change(race.engine)
+            let alien = try race.engine.quality.keys.sorted().filter { !(try works.work($0).fits(aspirated: aspirated.contains(race.carId))) }
+            try require(alien.isEmpty, "campaign: the works \(kotlinList(alien)) of race \(race.id) do not fit the engine of \(race.carId)")
         }
     }
 
@@ -297,12 +299,15 @@ public enum ShareBuild {
     public static func car(
         _ base: CarConfig, ecuShare: Double, gearboxShare: Double, suspensionShare: Double, tune: TuneConfig, suspension: SuspensionConfig
     ) throws -> CarConfig {
+        var geared = try GearboxCheck.withShare(try flashed(base, ecuShare: ecuShare, tune: tune), share: gearboxShare)
+        geared.suspension = try SuspensionCheck.shareSetup(geared, suspension, share: suspensionShare)
+        return try ShiftSearch.lit(geared, suspension: suspension)
+    }
+
+    public static func flashed(_ base: CarConfig, ecuShare: Double, tune: TuneConfig) throws -> CarConfig {
         var factory = base
         factory.ecu = .neutral
-        let flashed = ecuShare > 0.0 ? try TuneCheck.withTune(factory, tune, try TuneCheck.shareTune(factory, tune, share: ecuShare)) : factory
-        var geared = try GearboxCheck.withShare(flashed, share: gearboxShare)
-        geared.suspension = try SuspensionCheck.shareSetup(geared, suspension, share: suspensionShare)
-        return geared
+        return ecuShare > 0.0 ? try TuneCheck.withTune(factory, tune, try TuneCheck.shareTune(factory, tune, share: ecuShare)) : factory
     }
 
     public static func opponent(
@@ -322,8 +327,11 @@ public enum ShareBuild {
     public static func opponentTime(
         _ race: CampaignRace, cars: [String: CarConfig], tune: TuneConfig, suspension: SuspensionConfig, works: EngineWorksConfig? = nil
     ) throws -> Double {
-        let car = try opponent(race, cars: cars, tune: tune, suspension: suspension, works: works)
-        guard let time = try simulate(car, RaceInput(), distanceM: race.distance.meters, suspension: suspension).timeFinish else {
+        try time(try opponent(race, cars: cars, tune: tune, suspension: suspension, works: works), race, suspension: suspension)
+    }
+
+    public static func time(_ opponent: CarConfig, _ race: CampaignRace, suspension: SuspensionConfig) throws -> Double {
+        guard let time = try simulate(opponent, RaceInput(), distanceM: race.distance.meters, suspension: suspension).timeFinish else {
             throw SimError("campaign: the opponent of \(race.id) never finishes")
         }
         return time

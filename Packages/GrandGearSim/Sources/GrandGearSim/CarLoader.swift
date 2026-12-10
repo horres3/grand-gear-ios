@@ -1,4 +1,6 @@
 public enum CarLoader {
+    private static let aspiratedName = "na"
+
     public static func fromJson(_ text: String) throws -> CarConfig {
         guard let root = try Json.parse(text).object else { throw SimError("car: the root must be an object") }
         guard let id = root["id"]?.string else { throw SimError("car: id is missing") }
@@ -69,7 +71,8 @@ public enum CarLoader {
             suspension: suspension,
             shiftRpm: root["shiftRpm"]?.number,
             bestGears: GearSet(gearRatios: try doubles(best, "gearRatios", id), finalDrive: try num(best, "finalDrive", id)),
-            shiftLightRpm: shiftLightRpm
+            shiftLightRpm: shiftLightRpm,
+            aspirated: engine["aspiration"]?.string == aspiratedName
         )
     }
 

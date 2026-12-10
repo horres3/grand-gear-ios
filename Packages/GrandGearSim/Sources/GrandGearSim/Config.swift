@@ -2,6 +2,7 @@ public enum Sim {
     public static let dt = 1.0 / 120.0
     public static let knockMarginMin = -0.02
     public static let knockMarginMax = 0.04
+    public static let autoShare = 0.97
     public static let feet60M = 18.288
     public static let eighthMileM = 201.168
     public static let quarterMileM = 402.336
@@ -192,6 +193,7 @@ public struct CarConfig: Equatable {
     public let factoryEngine: EngineSpec
     public let factoryShiftLightRpm: Double
     public let factoryShiftRpm: Double?
+    public let aspirated: Bool
 
     public init(
         id: String,
@@ -203,7 +205,8 @@ public struct CarConfig: Equatable {
         suspension: Suspension = .standard,
         shiftRpm: Double? = nil,
         bestGears: GearSet? = nil,
-        shiftLightRpm: Double? = nil
+        shiftLightRpm: Double? = nil,
+        aspirated: Bool = false
     ) throws {
         let light = shiftLightRpm ?? engine.redlineRpm
         try require(light > engine.idleRpm && light <= engine.redlineRpm, "car \(id): shiftLightRpm must be between idle and the redline")
@@ -222,10 +225,11 @@ public struct CarConfig: Equatable {
         self.factoryEngine = engine
         self.factoryShiftLightRpm = light
         self.factoryShiftRpm = shiftRpm
+        self.aspirated = aspirated
     }
 
     public var autoShiftRpm: Double {
-        shiftRpm ?? (engine.redlineRpm * 0.97)
+        shiftRpm ?? (engine.redlineRpm * Sim.autoShare)
     }
 
     public var stockCar: CarConfig {
