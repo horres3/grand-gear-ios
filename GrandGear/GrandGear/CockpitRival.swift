@@ -86,7 +86,10 @@ enum RearArts {
                 return CGFloat(number)
             }
         }
-        func pairs(_ values: [CGFloat]) -> [CGPoint] { stride(from: 0, to: values.count - 1, by: 2).map { CGPoint(x: values[$0], y: values[$0 + 1]) } }
+        func pairs(_ values: [CGFloat]) throws -> [CGPoint] {
+            guard values.count % 2 == 0 else { throw SimError("rear art: points come in pairs, \(values.count) numbers given") }
+            return stride(from: 0, to: values.count, by: 2).map { CGPoint(x: values[$0], y: values[$0 + 1]) }
+        }
         let layers = try shapes.map { item -> RearLayer in
             guard let shape = item.object, let ink = shape["c"]?.string else { throw SimError("rear art: a shape has no ink") }
             guard inks.contains(ink) else { throw SimError("rear art: unknown ink \(ink)") }
@@ -99,7 +102,7 @@ enum RearArts {
             }
             let points: [CGPoint]
             if shape["p"] != nil {
-                points = pairs(try floats(shape["p"]))
+                points = try pairs(try floats(shape["p"]))
             } else if shape["r"] != nil {
                 let r = try floats(shape["r"])
                 guard r.count == 4 else { throw SimError("rear art: r needs x, y, width and height") }
@@ -121,7 +124,7 @@ enum RearArts {
         guard root["outline"] != nil else { throw SimError("rear art: outline is missing") }
         let outline = try floats(root["outline"])
         guard outline.count >= 6, outline.count % 2 == 0 else { throw SimError("rear art: the outline needs three or more points") }
-        return RearArt(layers: layers, outline: pairs(outline))
+        return RearArt(layers: layers, outline: try pairs(outline))
     }
 
     private static func round(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> [CGPoint] {

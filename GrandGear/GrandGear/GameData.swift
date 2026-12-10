@@ -186,6 +186,7 @@ struct GameData {
         let campaign = try CampaignLoader.fromJson(campaignText)
         let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
         for car in cars { try works.check(car.config) }
+        guard works.nodes.contains(where: { EngineSpot.of($0.id) != nil }) else { throw SimError("engine works: no node of the engine cutaway") }
         let aspirated = Set(cars.map(\.config).filter(\.aspirated).map(\.id))
         try Workshop(works, aspirated: aspirated).check(economy)
         try campaign.check(cars: Set(carIds), works: works, aspirated: aspirated)

@@ -115,6 +115,17 @@ final class CampaignScreenTests: XCTestCase {
         }
     }
 
+    func testAMapDrawingFewerStopsThanItHasRacesIsAnError() throws {
+        let data = try data()
+        let look = try CampaignLooks.parse(try SharedData.text("assets/campaign/campaign.json"))
+        XCTAssertNoThrow(try look.only(data.campaign))
+        var maps = look.maps
+        let first = maps[0]
+        maps[0] = MapLook(id: first.id, road: first.road, stops: Array(first.stops.dropLast()), labels: Array(first.labels.dropLast()))
+        let short = CampaignLook(sources: look.sources, paints: look.paints, sizes: look.sizes, maps: maps)
+        XCTAssertThrowsError(try short.only(data.campaign)) { XCTAssertTrue("\($0)".contains(first.id)) }
+    }
+
     func testABrokenLookIsRefused() throws {
         let text = try SharedData.text("assets/campaign/campaign.json")
         XCTAssertThrowsError(try CampaignLooks.parse(text.replacingOccurrences(of: "\"paint\": \"ruby\"", with: "\"paint\": \"pink\"")))

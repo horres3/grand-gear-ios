@@ -22,7 +22,13 @@ public enum CompareKind: CaseIterable, Equatable {
     public var relative: Bool { self == .topPower || self == .knockMargin }
 }
 
-private func roundToLong(_ value: Double) -> Int64 { Int64((value + 0.5).rounded(.down)) }
+private func roundToLong(_ value: Double) -> Int64 {
+    let rounded = (value + 0.5).rounded(.down)
+    if rounded.isNaN { return 0 }
+    if rounded >= 0x1p63 { return .max }
+    if rounded < -0x1p63 { return .min }
+    return Int64(rounded)
+}
 
 public struct CompareRow: Equatable {
     public let kind: CompareKind

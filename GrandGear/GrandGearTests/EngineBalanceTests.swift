@@ -287,4 +287,22 @@ final class EngineBalanceTests: XCTestCase {
         XCTAssertTrue(game.run.hits.isEmpty)
         XCTAssertEqual(game.run.attemptsLeft, 2)
     }
+
+    func testAnEndlessTurnTimeIsADataErrorAndNotACrash() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "assets", withExtension: nil)).appendingPathComponent("tune/balance.json")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        for turnS in [1e30, 1e9] {
+            var broken = root
+            broken["turnS"] = turnS
+            let json = String(decoding: try JSONSerialization.data(withJSONObject: broken), as: UTF8.self)
+            XCTAssertThrowsError(try BalanceLoader.fromJson(json), "\(turnS)")
+        }
+    }
+
+    func testCompareRowsSaturateInsteadOfCrashing() {
+        XCTAssertTrue(CompareRow(kind: .redline, was: 7000, now: .infinity).changed)
+        XCTAssertFalse(CompareRow(kind: .redline, was: .nan, now: .nan).changed)
+        XCTAssertTrue(CompareRow(kind: .redline, was: -1e300, now: 7000).changed)
+    }
 }
