@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct SuspensionRigView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let floorY: CGFloat = 300
     private static let carX: CGFloat = 190
     private static let carScale: CGFloat = 1.2
@@ -20,6 +21,7 @@ struct SuspensionRigView: View {
     @ObservedObject var game: SuspensionRigGame
     let art: CarArt
     let leave: () -> Void
+    var practiceGo: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
     @State private var dragging: Int?
 
@@ -148,10 +150,18 @@ struct SuspensionRigView: View {
         let rx = r.maxX - 70
         let bw = r.width - 56
         canvas(k, draw)
-        boardText(texts.format("grand_gear_rig_title", game.car.name), 300, 686, 600, .center, Theme.text, size: FontSize.ui, id: "rigTitle", k: k)
-        boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "rigBack", k: k, action: game.back)
-        right(texts.get("grand_gear_rig_launches"), 1150, 676, Theme.muted, id: "rigLaunchesLabel", k: k)
-        right(game.launchesText, 1246, 682, Theme.accent2, size: FontSize.ui, id: "rigLaunches", k: k)
+        boardText(
+            game.practice ? texts.get("grand_gear_coach_practice_title") : texts.format("grand_gear_rig_title", game.car.name), 300, 686, 600, .center, Theme.text,
+            size: FontSize.ui, id: "rigTitle", k: k
+        )
+        boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "rigBack", k: k, action: game.practice ? leave : game.back)
+        if game.practice && !game.covered {
+            boardKey(texts.get("grand_gear_coach_skip_lesson"), 860, 640, 310, 56, size: FontSize.small, id: "skipLesson", k: k, action: practiceGo)
+        }
+        if !game.practice {
+            right(texts.get("grand_gear_rig_launches"), 1150, 676, Theme.muted, id: "rigLaunchesLabel", k: k)
+            right(game.launchesText, 1246, 682, Theme.accent2, size: FontSize.ui, id: "rigLaunches", k: k)
+        }
         boardText(texts.get("grand_gear_rig_travel"), SuspensionRigView.gaugeX - 91, SuspensionRigView.gaugeY + SuspensionRigView.gaugeH + 30, 200, .center, Theme.muted, id: "rigTravel", k: k)
         boardText(texts.get("grand_gear_rig_stop_mark"), 34, SuspensionRigView.gaugeY - 8, 300, .leading, Theme.stateRisk, id: "rigStopMark", k: k)
         boardText(game.message, 40, SuspensionRigView.floorY - 26, 690, .leading, game.bottomed && game.hasReading ? Theme.stateRisk : Theme.text, id: "rigMessage", k: k)
@@ -194,7 +204,11 @@ struct SuspensionRigView: View {
         Plate(label: launchLabel, primary: game.canLaunch, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: game.canLaunch)
             .pressable(id: "rigLaunch", label: launchLabel, selected: game.canLaunch, action: game.launch)
             .at(960, 104, 290, 116, k: k)
-        boardKey(texts.get("grand_gear_rig_button_install"), 960, 30, 290, 64, primary: game.installMain, id: "rigInstall", k: k, action: game.install)
+        coachSpot("rigLaunch", 960, 104, 290, 116, k: k)
+        if !game.practice {
+            boardKey(texts.get("grand_gear_rig_button_install"), 960, 30, 290, 64, primary: game.installMain, id: "rigInstall", k: k, action: game.install)
+        }
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -237,13 +251,23 @@ struct SuspensionRigView: View {
         boardKey(texts.get("grand_gear_tune_fail_button"), 440, 156, 400, 60, primary: true, id: "rigExit", k: k, action: leave)
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.suspension) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "rig", k: k, resume: game.touch)
+            help(k)
         } else if game.leaving {
             leaving(k)
+        } else if game.practiced {
+            practiceCover(texts, zone: nil, badge: false, line: game.practiceText, done: "grand_gear_coach_rig_done", go: "grand_gear_coach_rig_go", k: k, action: practiceGo)
         } else {
             result(k)
+            help(k)
         }
     }
 
@@ -252,6 +276,7 @@ struct SuspensionRigView: View {
             BoardScreen(covered: game.covered, content: board, cover: cover)
                 .onChange(of: frame.date) { game.frame($0) }
         }
+        .coachPoint(game.point, texts: texts) {}
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
     }

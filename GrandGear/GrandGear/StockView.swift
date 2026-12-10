@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct MergeView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let scaleX: CGFloat = 140
     private static let scaleW: CGFloat = 1000
     private static let scaleY: CGFloat = 300
@@ -76,6 +77,9 @@ struct MergeView: View {
         Plate(label: action, primary: true, fontName: FontName.bold, fontSize: FontSize.title, k: k)
             .pressable(id: "mergeAction", label: action, action: act)
             .at(830, 60, 400, 130, k: k)
+        if openInfobook.allowed && (!game.started || run.finished) {
+            HelpKey(k: k) { openInfobook(.parts) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
         if let result = game.result {
             let lines = words.mergeResult(result)
             ZoneMark(zone: game.zone).at(MergeView.scaleX, 150, ZoneMark.side, ZoneMark.side, k: k)
@@ -231,9 +235,11 @@ struct StockView: View {
     var body: some View {
         if let merging {
             MergeView(texts: texts, wallet: wallet, part: merging.part, tier: merging.tier) { self.merging = nil }
+                .rayOnce(.merge, .mergeLine, wallet: wallet, texts: texts)
         } else {
             BoardScreen(covered: false, content: board, cover: { _ in EmptyView() })
                 .onReceive(second) { _ in wallet.tick() }
+                .rayOnce(.stock, .stockLine, wallet: wallet, texts: texts)
                 .task(id: noted) {
                     guard !note.isEmpty else { return }
                     try? await Task.sleep(nanoseconds: StockView.noteNs)

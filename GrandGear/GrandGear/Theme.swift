@@ -24,6 +24,12 @@ enum Theme {
     static let tierCommon = Palette.tierCommon
     static let tierRare = Palette.tierRare
     static let tierEpic = Palette.tierEpic
+    static let mentorSkin = UIColor(hex: "D9A888")
+    static let mentorSkinShade = Palette.mentorSkinShade
+    static let mentorMouth = UIColor(hex: "8D5E44")
+    static let mentorOveralls = Palette.mentorOveralls
+    static let mentorBeard = Palette.mentorBeard
+    static let mentorCap = Palette.mentorCap
 
     static func tier(_ tier: PartTier) -> UIColor {
         switch tier {

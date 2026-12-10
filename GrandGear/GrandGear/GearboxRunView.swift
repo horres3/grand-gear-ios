@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct GearboxRunView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let tachX: CGFloat = 40
     private static let tachY: CGFloat = 300
     private static let tachW: CGFloat = 1200
@@ -19,6 +20,7 @@ struct GearboxRunView: View {
 
     @ObservedObject var game: GearboxRunGame
     let leave: () -> Void
+    var practiceGo: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
 
     private var texts: Texts { game.texts }
@@ -93,8 +95,14 @@ struct GearboxRunView: View {
     @ViewBuilder private func board(_ k: CGFloat) -> some View {
         let tachX = GearboxRunView.tachX
         canvas(k, draw)
-        boardText(texts.format("grand_gear_gearbox_title", game.car.name), 240, 686, 800, .center, Theme.text, size: FontSize.ui, id: "gearboxTitle", k: k)
-        boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "gearboxBack", k: k, action: game.back)
+        boardText(
+            game.practice ? texts.get("grand_gear_coach_practice_title") : texts.format("grand_gear_gearbox_title", game.car.name), 240, 686, 800, .center, Theme.text,
+            size: FontSize.ui, id: "gearboxTitle", k: k
+        )
+        boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "gearboxBack", k: k, action: game.practice ? leave : game.back)
+        if game.practice && !game.covered {
+            boardKey(texts.get("grand_gear_coach_skip_lesson"), 930, 640, 320, 56, size: FontSize.small, id: "skipLesson", k: k, action: practiceGo)
+        }
         boardText(texts.get("grand_gear_gearbox_hint"), tachX, 610, GearboxRunView.tachW, .leading, Theme.text, id: "gearboxHint", k: k)
         ForEach(GearboxRunView.legendKeys.indices, id: \.self) { index in
             boardText(
@@ -125,6 +133,8 @@ struct GearboxRunView: View {
             texts.get(game.started ? "grand_gear_gearbox_button_shift" : "grand_gear_gearbox_button_start"), 820, 30, 420, 150, primary: true,
             size: FontSize.title, id: "gearboxButton", k: k, action: game.press
         )
+        coachSpot("gearboxButton", 820, 30, 420, 150, k: k)
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -173,13 +183,26 @@ struct GearboxRunView: View {
         }
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.gearbox) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "gearbox", k: k, resume: game.touch)
+            help(k)
         } else if game.leaving {
             leaving(k)
+        } else if game.practiced {
+            practiceCover(
+                texts, zone: game.run.lastPress, badge: true, line: game.practiceText, done: "grand_gear_coach_gearbox_done", go: "grand_gear_coach_gearbox_go", k: k,
+                action: practiceGo
+            )
         } else {
             result(k)
+            help(k)
         }
     }
 
@@ -188,6 +211,7 @@ struct GearboxRunView: View {
             BoardScreen(covered: game.covered, content: board, cover: cover)
                 .onChange(of: frame.date) { game.frame($0) }
         }
+        .coachPoint(game.point, texts: texts) {}
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
     }

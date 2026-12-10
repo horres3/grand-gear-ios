@@ -136,10 +136,71 @@ final class CampaignSideMapTests: XCTestCase {
         XCTAssertEqual(e.balance, before + dynoRace.bonus)
     }
 
-    func testARivalWithWorksNeedsTheEngineWorksCatalogue() throws {
+    private func kaze(_ ecu: Double, _ gearbox: Double, _ suspension: Double, _ quality: Double = 0.0) throws -> CarConfig {
+        let base = try XCTUnwrap(world.cars[Self.kaze])
+        let engine = quality == 0.0 ? base : try EngineBuild.car(base, world.works, try EngineSetup(quality: Dictionary(uniqueKeysWithValues: Self.threeWorks.map { ($0, quality) })))
+        return try ShareBuild.car(engine, ecuShare: ecu, gearboxShare: gearbox, suspensionShare: suspension, tune: world.tune, suspension: world.suspension)
+    }
+
+    private func onLights(_ car: CarConfig) throws -> Double { try world.lights(car, dynoRace) }
+
+    private func onAuto(_ car: CarConfig) throws -> Double { try world.auto(car, dynoRace) }
+
+    private func atBestRpm(_ car: CarConfig) throws -> Double { try world.bestHand(car, dynoRace) }
+
+    func testARivalWithWorksRunsABuiltEngineWithTheSameEcuShare() throws {
+        let factory = try XCTUnwrap(world.cars[Self.kaze])
+        let rival = try ShareBuild.opponent(dynoRace, cars: world.cars, tune: world.tune, suspension: world.suspension, works: world.works)
+        XCTAssertEqual(rival.engine.redlineRpm, factory.engine.redlineRpm + 600 * 0.55, accuracy: 1e-9)
+        XCTAssertEqual(rival.factoryEngine, factory.engine)
+        let share = try TuneCheck.shareTune(rival, world.tune, share: dynoRace.ecuShare)
+        XCTAssertEqual(try TuneCheck.check(rival, world.tune, share).score, dynoRace.ecuShare, accuracy: 1e-3)
+        XCTAssertEqual(try world.tune.maps(share), rival.ecu)
+        let plain = try ShareBuild.opponentTime(try dynoRace.with(works: [:]), cars: world.cars, tune: world.tune, suspension: world.suspension)
+        let built = try ShareBuild.opponentTime(dynoRace, cars: world.cars, tune: world.tune, suspension: world.suspension, works: world.works)
+        XCTAssertNotEqual(plain, built)
+        XCTAssertEqual(try ShareBuild.opponentTime(dynoRace, cars: world.cars, tune: world.tune, suspension: world.suspension, works: world.works), built)
         let reason = refusal { _ = try ShareBuild.opponent(self.dynoRace, cars: self.world.cars, tune: self.world.tune, suspension: self.world.suspension) }
         XCTAssertEqual(reason, "campaign: race club_dyno needs the engine works catalogue")
-        XCTAssertNoThrow(try ShareBuild.opponent(try dynoRace.with(works: [:]), cars: world.cars, tune: world.tune, suspension: world.suspension))
+    }
+
+    func testTheKingOfTheDynoFallsToThreeBlueWorksOnTheLightsOnly() throws {
+        let rival = try world.time(dynoRace)
+        XCTAssertTrue((33.94...33.96).contains(rival), "dyno \(rival)")
+        let plain = try kaze(0.5, 0.5, 0.5)
+        XCTAssertGreaterThan(try onLights(plain), rival)
+        XCTAssertGreaterThan(try atBestRpm(plain), rival)
+        let blue = try kaze(0.5, 0.5, 0.5, 0.55)
+        XCTAssertGreaterThanOrEqual(rival - (try onLights(blue)), 0.10)
+        XCTAssertGreaterThan(try onAuto(blue), rival)
+        XCTAssertGreaterThan(try onLights(try kaze(0.3, 0.3, 0.3, 1.0)), rival)
+    }
+
+    func testTheKingOfTheClubAsksForTheWorksAndASharperFlash() throws {
+        let rival = try world.time(kingRace)
+        XCTAssertTrue((33.78...33.81).contains(rival), "king \(rival)")
+        XCTAssertGreaterThan(try onLights(try kaze(0.5, 0.5, 0.5, 0.55)), rival)
+        XCTAssertGreaterThan(try onLights(try kaze(0.7, 0.5, 0.5)), rival)
+        let winner = try kaze(0.7, 0.5, 0.5, 0.55)
+        XCTAssertGreaterThanOrEqual(rival - (try onLights(winner)), 0.10)
+        XCTAssertGreaterThan(try onAuto(winner), rival)
+    }
+
+    func testTheConfigIsCheckedAgainstTheCarsAndTheWorksCatalogue() throws {
+        let cars = Set(world.cars.keys)
+        try withClub.check(cars: cars, works: world.works)
+        try released.check(cars: cars, works: world.works)
+        func withDyno(_ race: CampaignRace) throws -> CampaignConfig {
+            try withClub.with(races: withClub.races.map { $0.id == self.dynoRace.id ? race : $0 })
+        }
+        XCTAssertTrue(refusal { try withDyno(try self.dynoRace.with(onlyCar: "no_such_car")).check(cars: cars, works: self.world.works) }.contains("unknown car no_such_car"))
+        XCTAssertTrue(refusal { try withDyno(try self.dynoRace.with(works: ["no_such_work": 0.5])).check(cars: cars, works: self.world.works) }.contains("unknown works"))
+        XCTAssertTrue(refusal {
+            try withDyno(try self.dynoRace.with(works: ["flywheel_light": 0.5, "flywheel_superlight": 0.5])).check(cars: cars, works: self.world.works)
+        }.contains("only one work fits"))
+        var fewer = cars
+        fewer.remove("horizon_gtx")
+        XCTAssertTrue(refusal { try self.withClub.check(cars: fewer, works: self.world.works) }.contains("unknown car horizon_gtx"))
     }
 
     func testTheFileHoldsTheKazeClubAsTheSecondMap() throws {
@@ -159,6 +220,7 @@ final class CampaignSideMapTests: XCTestCase {
         XCTAssertEqual([dynoRace.bonus, dynoRace.repeatReward, kingRace.bonus, kingRace.repeatReward], [800, 200, 1200, 300])
         XCTAssertEqual([dynoRace.paint, kingRace.paint], ["amber", "cobalt"])
         XCTAssertEqual(withClub.playerCar, Self.kaze)
+        try withClub.check(cars: Set(world.cars.keys), works: world.works)
     }
 
     func testTheLoaderReadsTheSideMapAndTheOneMakeRule() throws {

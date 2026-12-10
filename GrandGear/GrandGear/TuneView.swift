@@ -2,6 +2,7 @@ import GrandGearSim
 import SwiftUI
 
 struct TuneView: View {
+    @Environment(\.openInfobook) private var openInfobook
     private static let stand = CGRect(x: 40, y: 300, width: 800, height: 320)
     private static let ground: CGFloat = 372
     private static let carScale: CGFloat = 1.1
@@ -421,6 +422,7 @@ struct TuneView: View {
         if let problem = game.problem {
             boardText(problem, 950, 680, 310, .trailing, Theme.text, id: "problem", k: k)
         }
+        if !game.covered { help(k) }
     }
 
     @ViewBuilder private func leaving(_ k: CGFloat) -> some View {
@@ -482,6 +484,12 @@ struct TuneView: View {
         key("grand_gear_tune_result_flash", 650, 90, 330, 64, primary: true, id: "tuneFlash", k: k) { leave(game.maps()) }
     }
 
+    @ViewBuilder private func help(_ k: CGFloat) -> some View {
+        if openInfobook.allowed && game.helpShown {
+            HelpKey(k: k) { openInfobook(.ecu) }.at(HelpKey.x, HelpKey.y, HelpKey.side, HelpKey.side, k: k)
+        }
+    }
+
     @ViewBuilder private func cover(_ k: CGFloat) -> some View {
         if game.frozen {
             PausedCover(texts: texts, prefix: "tune", k: k, resume: game.touch)
@@ -489,8 +497,10 @@ struct TuneView: View {
             leaving(k)
         } else if game.phase == .fail {
             failed(k)
+            help(k)
         } else {
             result(k)
+            help(k)
         }
     }
 

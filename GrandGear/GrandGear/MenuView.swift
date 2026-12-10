@@ -48,12 +48,16 @@ extension View {
             .position(x: (x + w / 2) * k, y: (Board.h - y - h / 2) * k)
     }
 
-    func pressable(id: String, label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        modifier(OnPress { if $0 { action() } })
+    func pressable(id: String, label: String, selected: Bool = false, silent: Bool = false, action: @escaping () -> Void) -> some View {
+        let press = {
+            if !silent { Sounds.shared.play(.click) }
+            action()
+        }
+        return modifier(OnPress { if $0 { press() } })
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(.default, action)
+            .accessibilityAction(.default, press)
             .accessibilityIdentifier(id)
     }
 }
@@ -148,10 +152,22 @@ struct MenuView: View {
     @Binding var mile: Bool
     let garage: () -> Void
     let rewards: () -> Void
+    let settings: () -> Void
     let track: () -> Void
     let start: () -> Void
+    @State private var keys = CoachShow(.keys, prologuePart: PrologueGuide.part(.keys), top: true, skip: true)
 
     private var texts: Texts { data.texts }
+
+    private var cue: CoachPoint? {
+        guard let step = wallet.prologueStep, let hub = PrologueGuide.hub(step) else { return nil }
+        return CoachPoint(target: hub.target == .track ? "track" : "garage", key: hub.key, part: PrologueGuide.part(step))
+    }
+
+    private func nextKeys() {
+        var show = keys
+        if show.next() { wallet.onboardingEvent(.sceneDone) } else { keys = show }
+    }
 
     private func text(_ string: String, _ font: String, _ size: CGFloat, _ color: UIColor, k: CGFloat) -> some View {
         Text(string)
@@ -219,6 +235,8 @@ struct MenuView: View {
         return ZStack {
             text(texts.get("grand_gear_menu_title"), FontName.bold, FontSize.title, Theme.text, k: k)
                 .at(MenuView.leftX, 632, MenuView.leftW, 64, k: k, alignment: .leading)
+            GearKey(k: k, label: texts.get("grand_gear_settings_title"), action: settings)
+                .at(MenuView.leftX + MenuView.leftW - HelpKey.side, 636, HelpKey.side, HelpKey.side, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.carPanelY, MenuView.leftW, MenuView.carPanelH, k: k)
             head("grand_gear_menu_section_car", top: MenuView.carPanelY + MenuView.carPanelH, k: k)
@@ -235,9 +253,11 @@ struct MenuView: View {
 
             Plate(label: trackLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "track", label: trackLabel, action: track)
+                .coachTarget("track")
                 .at(MenuView.stageX, 636, 150, 60, k: k)
             Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garage", label: garageLabel, action: garage)
+                .coachTarget("garage")
                 .at(MenuView.stageX + 162, 636, 150, 60, k: k)
             Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "rewards", label: rewardsLabel, action: rewards)
@@ -293,7 +313,16 @@ struct MenuView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(edges: .vertical)
         }
+        .coachPoint(cue, texts: texts) { wallet.onboardingEvent(.skip) }
+        .overlay {
+            if wallet.prologueStep == .keys {
+                CoachLayer(show: keys, texts: texts, skip: { wallet.onboardingEvent(.skip) }, next: nextKeys)
+            }
+        }
         .background(Theme.bg.color.ignoresSafeArea())
-        .onAppear { wallet.tick() }
+        .onAppear {
+            wallet.tick()
+            if wallet.prologueStep != nil, let i = GameData.carIds.firstIndex(of: wallet.campaign.config.playerCar) { carIndex = i }
+        }
     }
 }

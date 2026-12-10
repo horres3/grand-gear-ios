@@ -42,10 +42,14 @@ final class SuspensionRigGame: ObservableObject {
     private(set) var installed: Suspension?
     private(set) var problem: String?
     @Published private(set) var paused = false
+    let practice: Bool
+    private(set) var practiced = false
+    private(set) var practiceText = ""
     private var last: Date?
 
-    init(car: CarConfig, cfg: SuspensionConfig, rig: SuspensionRigConfig, texts: Texts, tier: PartTier, seed: Int64) {
+    init(car: CarConfig, cfg: SuspensionConfig, rig: SuspensionRigConfig, texts: Texts, tier: PartTier, seed: Int64, practice: Bool = false) {
         self.car = car
+        self.practice = practice
         self.cfg = cfg
         self.texts = texts
         run = SuspensionRigRun(rig, seed: seed, tier: tier)
@@ -56,9 +60,16 @@ final class SuspensionRigGame: ObservableObject {
 
     var animating: Bool { animT > 0 }
 
-    var covered: Bool { frozen || leaving || done }
+    var covered: Bool { frozen || leaving || done || practiced }
 
-    var canLaunch: Bool { run.launchesLeft > 0 && !animating }
+    var helpShown: Bool { !leaving && !practiced && !animating }
+
+    var canLaunch: Bool { run.launchesLeft > 0 && !animating && !(practice && !run.launches.isEmpty) }
+
+    var point: CoachPoint? {
+        guard practice, !covered, !animating else { return nil }
+        return CoachPoint(target: "rigLaunch", key: "grand_gear_coach_rig_practice", arg: texts.get("grand_gear_rig_button_launch"), part: 0, mode: .hint, skip: false)
+    }
 
     var installMain: Bool { run.launchesLeft == 0 && !animating }
 
@@ -126,10 +137,14 @@ final class SuspensionRigGame: ObservableObject {
         return hint.size == .near ? texts.format("grand_gear_rig_hint_slightly", word) : word
     }
 
+    static let thumpSoundS = 0.35
+
     func launch() {
         guard canLaunch, !covered else { return }
         do {
             let reading = try run.launch(spring: values[0], damper: values[1])
+            Sounds.shared.play(.tires)
+            Sounds.shared.play(.thump, after: SuspensionRigGame.thumpSoundS)
             let tuned = try candidate(reading.share)
             let half = try simulate(tuned, RaceInput(), distanceM: Sim.halfMileM, suspension: cfg)
             let mile = try simulate(tuned, RaceInput(), distanceM: Sim.mileM, suspension: cfg)
@@ -158,6 +173,10 @@ final class SuspensionRigGame: ObservableObject {
 
     private func reveal() {
         hasReading = true
+        if practice {
+            practiced = true
+            practiceText = texts.format("grand_gear_coach_rig_reading", springWord, damperWord)
+        }
         if bottomed {
             message = texts.get("grand_gear_rig_msg_bottom")
         } else if run.launchesLeft > 0 {

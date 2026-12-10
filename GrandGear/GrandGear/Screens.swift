@@ -312,3 +312,29 @@ struct ProgressRing: View {
         }
     }
 }
+
+@ViewBuilder
+func practiceCover(_ texts: Texts, zone: FlashZone?, badge: Bool, line: String, done: String, go: String, k: CGFloat, action: @escaping () -> Void) -> some View {
+    let r = CGRect(x: 260, y: 240, width: 760, height: 240)
+    let top = r.maxY
+    let textX = badge ? r.minX + 100 : r.minX + 40
+    boardSheet(r.minX, r.minY, r.width, r.height, k: k)
+    if badge, let zone {
+        Canvas { ctx, size in
+            Sketch(ctx: ctx, u: size.height / Board.h, mid: CGPoint(x: 0, y: size.height)).flashBadge(zone, r.minX + 40, top - 86)
+        }
+        .allowsHitTesting(false)
+        .at(0, 0, Board.w, Board.h, k: k)
+    }
+    boardText(texts.get("grand_gear_coach_practice_title"), r.minX, top - 16, r.width, .center, Theme.text, size: FontSize.ui, id: "practiceTitle", k: k)
+    boardText(line, textX, top - 54, r.maxX - 40 - textX, .leading, Theme.text, id: "practiceText", k: k)
+    boardText(
+        texts.format("grand_gear_coach_says", texts.get("grand_gear_coach_ray"), texts.get(done)), r.minX + 40, top - 110, r.width - 80, .leading, Theme.accent,
+        id: "practiceDone", k: k
+    )
+    boardKey(texts.get(go), 440, 270, 400, 60, primary: true, id: "practiceGo", k: k, action: action)
+}
+
+func coachSpot(_ id: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, k: CGFloat) -> some View {
+    Color.clear.allowsHitTesting(false).coachTarget(id).at(x, y, w, h, k: k)
+}

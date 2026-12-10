@@ -5,6 +5,7 @@ import SwiftUI
 struct RaceView: View {
     @ObservedObject var game: RaceGame
     let leave: () -> Void
+    var toGarage: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -16,7 +17,13 @@ struct RaceView: View {
                     .ignoresSafeArea()
                 if let result = game.result {
                     Theme.dim.color.ignoresSafeArea()
-                    ResultPanel(game: game, result: result, k: k, leave: leave)
+                    ResultPanel(game: game, result: result, k: k, leave: leave, toGarage: toGarage)
+                        .opacity(game.breakdownOpen ? 0 : 1)
+                        .allowsHitTesting(!game.breakdownOpen)
+                        .accessibilityHidden(game.breakdownOpen)
+                    if game.breakdownOpen, let copy = game.breakdown {
+                        BreakdownPanelView(copy: copy, texts: game.data.texts, carIndex: game.data.carIndex, k: k) { game.breakdownOpen = false }
+                    }
                     if game.asking {
                         Theme.dim.color.ignoresSafeArea()
                         HeatDialog(
@@ -24,6 +31,9 @@ struct RaceView: View {
                             wait: { game.asking = false }, race: game.acceptHeat
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    if let show = game.coach {
+                        CoachLayer(show: show, texts: game.data.texts) { game.coachNext() }
                     }
                 } else {
                     Controls(game: game, k: k, bottomInset: insets.bottom)
@@ -43,6 +53,7 @@ struct RaceView: View {
             .onAppear { game.scene.setInsets(left: insets.leading, right: insets.trailing) }
             .onChange(of: insets) { game.scene.setInsets(left: $0.leading, right: $0.trailing) }
         }
+        .coachPoint(game.point, texts: game.data.texts) {}
         .background(Theme.bg.color.ignoresSafeArea())
         .onChange(of: scenePhase) { game.setActive($0 == .active) }
         .defersSystemGestures(on: .bottom)
@@ -100,20 +111,23 @@ struct Controls: View {
     private func key(_ textKey: String, primary: Bool = false, id: String, action: @escaping () -> Void) -> some View {
         Plate(label: game.data.texts.get(textKey), primary: primary, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
             .frame(width: (cabin ? 140 : 150) * k, height: height)
-            .pressable(id: id, label: game.data.texts.get(textKey), selected: primary) { if game.keysArmed { action() } }
+            .pressable(id: id, label: game.data.texts.get(textKey), selected: primary, silent: id == "shiftUp" || id == "shiftDown") { if game.keysArmed { action() } }
     }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: (cabin ? 14 : 20) * k) {
-            key("grand_gear_race_button_down", id: "shiftDown") { game.pendingShift = -1 }
-            key("grand_gear_race_button_up", id: "shiftUp") { game.pendingShift = 1 }
-            if game.duel?.manualOnly == true {
+            if game.gearsShown {
+                key("grand_gear_race_button_down", id: "shiftDown") { game.pendingShift = -1 }
+                key("grand_gear_race_button_up", id: "shiftUp") { game.pendingShift = 1 }
+                    .coachTarget("shiftUp")
+            }
+            if game.autoShown, game.duel?.manualOnly == true {
                 Plate(label: game.data.texts.get("grand_gear_race_button_manual"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: false)
                     .frame(width: (cabin ? 140 : 150) * k, height: height)
                     .accessibilityElement()
                     .accessibilityLabel(game.data.texts.get("grand_gear_race_button_manual"))
                     .accessibilityIdentifier("manual")
-            } else {
+            } else if game.autoShown {
                 key("grand_gear_race_button_auto", primary: game.autoShift, id: "auto") { game.autoShift.toggle() }
             }
             Spacer(minLength: 0)
@@ -124,6 +138,7 @@ struct Controls: View {
                 .accessibilityLabel(game.data.texts.get("grand_gear_race_button_gas"))
                 .accessibilityAddTraits(game.gasHeld ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("gas")
+                .coachTarget("gas")
         }
         .padding(.horizontal, edge)
         .padding(.bottom, bottom - bottomInset)
@@ -199,6 +214,7 @@ struct ResultPanel: View {
     let result: RaceResult
     let k: CGFloat
     let leave: () -> Void
+    let toGarage: () -> Void
     @State private var armed = false
 
     private var texts: Texts { game.data.texts }
@@ -337,35 +353,65 @@ struct ResultPanel: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 16 * k) {
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    let left = game.coolLeftMs()
-                    Button(action: { if armed { game.again() } }) {
-                        if left > 0 {
-                            CoolingPlate(label: texts.get("grand_gear_race_button_retry"), leftMs: left, texts: texts, k: k)
-                        } else {
-                            Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("retry")
-                }
-                .frame(width: 374 * k, height: 76 * k)
-                Button(action: { if armed { leave() } }) {
-                    Plate(
-                        label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
-                        primary: game.coolLeftMs() > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
-                    )
+            if !game.hintLine.isEmpty {
+                Text(game.hintLine)
+                    .font(.custom(FontName.regular, fixedSize: FontSize.small * k))
+                    .foregroundColor(Theme.text.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16 * k)
+                    .frame(width: (820 - 60) * k, height: 66 * k, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10 * k).fill(Theme.bg.color))
+                    .overlay(RoundedRectangle(cornerRadius: 11 * k).stroke(Theme.stateEdge.color, lineWidth: 2 * k))
+                    .accessibilityIdentifier("hintLine")
+                    .padding(.leading, 30 * k)
+                    .padding(.bottom, 8 * k)
+            }
+
+            if game.garageNext {
+                Button(action: { if armed { toGarage() } }) {
+                    Plate(label: texts.get("grand_gear_coach_to_garage"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 }
                 .buttonStyle(.plain)
                 .frame(width: 374 * k, height: 76 * k)
-                .accessibilityIdentifier("toMenu")
+                .accessibilityIdentifier("toGarage")
+                .padding(.leading, (28 + 374 + 16) * k)
+                .padding(.bottom, 24 * k)
+            } else {
+                HStack(spacing: 16 * k) {
+                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                        let left = game.coolLeftMs()
+                        Button(action: { if armed { game.again() } }) {
+                            if left > 0 {
+                                CoolingPlate(label: texts.get("grand_gear_race_button_retry"), leftMs: left, texts: texts, k: k)
+                            } else {
+                                Plate(label: texts.get("grand_gear_race_button_retry"), primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("retry")
+                    }
+                    .frame(width: 374 * k, height: 76 * k)
+                    Button(action: { if armed { leave() } }) {
+                        Plate(
+                            label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
+                            primary: game.coolLeftMs() > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 374 * k, height: 76 * k)
+                    .accessibilityIdentifier("toMenu")
+                }
+                .padding(.leading, 28 * k)
+                .padding(.bottom, 24 * k)
             }
-            .padding(.leading, 28 * k)
-            .padding(.bottom, 24 * k)
         }
         .frame(width: 820 * k, height: 680 * k)
         .overlay(alignment: .topLeading) { rewardBlock }
+        .overlay {
+            if let copy = game.breakdown, game.hintLine.isEmpty {
+                BreakdownStrip(copy: copy, texts: texts, k: k) { if armed { game.breakdownOpen = true } }
+            }
+        }
         .background(Theme.panel.color)
         .clipShape(RoundedRectangle(cornerRadius: 14 * k))
         .overlay(RoundedRectangle(cornerRadius: 14 * k).stroke(Theme.shade2.color, lineWidth: 2 * k))

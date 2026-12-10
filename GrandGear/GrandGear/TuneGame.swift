@@ -190,6 +190,7 @@ final class TuneGame: ObservableObject {
     }
 
     static func vibrate(_ amplitude: Int) {
+        guard Preferences.vibration else { return }
         motor.impactOccurred(intensity: CGFloat(amplitude) / 255)
     }
 
@@ -198,6 +199,15 @@ final class TuneGame: ObservableObject {
     var backShown: Bool { phase != .fail && !checked }
 
     var covered: Bool { frozen || leaving || phase == .fail || checked }
+
+    var helpShown: Bool {
+        guard !leaving, !frozen else { return false }
+        switch phase {
+        case .intro, .probeDone, .fail, .tune: return true
+        case .check: return run?.finished == true
+        case .countdown, .warmup, .probe: return false
+        }
+    }
 
     var knocking: Bool { phase == .probe && probe.knocking }
 
@@ -441,7 +451,10 @@ final class TuneGame: ObservableObject {
                 phase = probe.outcome == .failed ? .fail : .probeDone
             } else {
                 let amplitude = pulses.tick(delta * 1000, probe.severity)
-                if amplitude > 0 { pulse(amplitude) }
+                if amplitude > 0 {
+                    pulse(amplitude)
+                    Sounds.shared.play(.knock)
+                }
             }
         case .tune:
             cycle += delta

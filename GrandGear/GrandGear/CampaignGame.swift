@@ -8,11 +8,13 @@ final class CampaignRivals {
     private let factory: [String: CarConfig]
     private let tune: TuneConfig
     private let suspension: SuspensionConfig
+    private let works: EngineWorksConfig
     private var opponents: [Int: CarConfig] = [:]
     private var times: [Int: Double] = [:]
 
-    init(races: [CampaignRace], cars: [String: CarEntry], look: CampaignLook, tune: TuneConfig, suspension: SuspensionConfig) throws {
+    init(races: [CampaignRace], cars: [String: CarEntry], look: CampaignLook, tune: TuneConfig, suspension: SuspensionConfig, works: EngineWorksConfig) throws {
         self.races = races
+        self.works = works
         self.tune = tune
         self.suspension = suspension
         factory = cars.mapValues(\.config)
@@ -24,14 +26,14 @@ final class CampaignRivals {
 
     func opponent(_ race: Int) throws -> CarConfig {
         if let car = opponents[race] { return car }
-        let car = try ShareBuild.opponent(races[race], cars: factory, tune: tune, suspension: suspension)
+        let car = try ShareBuild.opponent(races[race], cars: factory, tune: tune, suspension: suspension, works: works)
         opponents[race] = car
         return car
     }
 
     func time(_ race: Int) throws -> Double {
         if let time = times[race] { return time }
-        let time = try ShareBuild.opponentTime(races[race], cars: factory, tune: tune, suspension: suspension)
+        let time = try ShareBuild.opponentTime(races[race], cars: factory, tune: tune, suspension: suspension, works: works)
         times[race] = time
         return time
     }
@@ -115,6 +117,9 @@ struct CampaignCard {
     let rows: [String]
     let yourCar: String
     let swapHint: String
+    let oneMake: Bool
+    let engine: String
+    let garageNote: String
     let shares: [Double]
     let lockedText: String
     let playerIndex: Int
@@ -129,11 +134,47 @@ struct CampaignSheet {
     let pips: [StopState]
     let mapName: String
     let mapLine: String
+    let side: Bool
+    let prizeTitle: String
     let prizeName: String
     let prizeArt: CarArt
     let prizeWon: Bool
     let prizeState: String
     let card: CampaignCard
+    let strip: KingStrip
+}
+
+struct KingStrip {
+    let task: Bool
+    let head: String
+    let labels: [String]
+    let values: [String]
+    let gaps: [Double]
+    let noAuto: Bool
+
+    static let levelM = 0.5
+
+    static func words(_ texts: Texts, _ m: Double) -> String {
+        if m >= levelM { return texts.format("grand_gear_strip_ahead", texts.number(m, digits: 0)) }
+        if m <= -levelM { return texts.format("grand_gear_strip_behind", texts.number(-m, digits: 0)) }
+        return texts.get("grand_gear_strip_level")
+    }
+}
+
+final class KingBooks {
+    private var books: [Int: (RayTask?, KingOddsBook)] = [:]
+
+    func book(_ data: GameData, _ index: Int, wins: Int, shares: [Double]) throws -> (RayTask?, KingOddsBook) {
+        if let known = books[index] { return known }
+        let purple = Double(ShareBands.purplePercent) / 100.0
+        let task = RayTasks.current(wins: wins, ecu: shares[0], gearbox: shares[1], suspension: shares[2], purple: purple)
+        let now = Shares(ecu: shares[0], gearbox: shares[1], suspension: shares[2])
+        let book = try KingOddsBook(
+            data.built(index), now: now, next: KingOddsCalc.nextShares(task, now, purple: purple), tune: data.tune, suspension: data.suspension
+        )
+        books[index] = (task, book)
+        return (task, book)
+    }
 }
 
 final class CampaignGame: ObservableObject {
@@ -145,6 +186,7 @@ final class CampaignGame: ObservableObject {
     let banner: String
     private let menuCar: Int
     private let look: CampaignLook
+    private let books: KingBooks
     private(set) var legs: [DriveLeg]
     @Published private(set) var leg = -1
     private(set) var legStart = Date()
@@ -153,8 +195,15 @@ final class CampaignGame: ObservableObject {
     private(set) var arrivedStop = -1
     private(set) var arrivedAt: Date?
     @Published private(set) var sheet: CampaignSheet
-    @Published var asking = false
+    @Published var asking = false {
+        didSet { refreshCoach() }
+    }
+    @Published private(set) var coach: CoachShow?
     private var timer: Timer?
+    private var chapterScene: CoachScene?
+    private var storyScene: CoachScene?
+    private var clubDue: Bool
+    private var heatDue: Bool
 
     private var campaign: Campaign { wallet.campaign }
     private var config: CampaignConfig { wallet.campaign.config }
@@ -171,10 +220,78 @@ final class CampaignGame: ObservableObject {
         parked = try CampaignRoute.park(look, config, campaign.carStop)
         carMap = try config.mapOfRace(campaign.carStop)
         legs = try CampaignRoute.legs(look, config, campaign.carStop, target)
-        let selected = legs.isEmpty ? (focus ?? target) : campaign.carStop
+        let sideFocus = try focus.flatMap { config.maps[try config.mapOfRace($0)].side ? $0 : nil }
+        let selected = legs.isEmpty ? sideFocus ?? target : campaign.carStop
         banner = legs.count > 1 ? data.texts.format("grand_gear_campaign_new_map", CampaignTexts.map(data.texts, look.maps[legs[legs.count - 1].map].id)) : ""
-        sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: carIndex, view: try config.mapOfRace(selected), selected: selected, hideTarget: !legs.isEmpty)
+        let books = KingBooks()
+        self.books = books
+        sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: carIndex, view: try config.mapOfRace(selected), selected: selected, hideTarget: !legs.isEmpty)
+        chapterScene = ChapterGuide.mapScene(wallet.onboarding, wins: campaign.wins)
+        storyScene = try MapStories.mapScene(wallet.onboarding, campaign)
+        clubDue = ChapterGuide.lessonDue(wallet.onboarding, .clubLine)
+        heatDue = ChapterGuide.lessonDue(wallet.onboarding, .heatLine)
         if !legs.isEmpty { beginLeg(0) }
+        refreshCoach()
+    }
+
+    func clubFresh(_ map: Int) -> Bool {
+        (try? ClubGuide.fresh(wallet.onboarding, campaign, map: map)) == true
+    }
+
+    private func refreshCoach() {
+        guard coach == nil else { return }
+        if let scene = chapterScene {
+            var note = ""
+            if ChapterGuide.giftDue(wallet.onboarding, scene) {
+                switch wallet.giveRayGear() {
+                case let .paid(credits)?: note = texts.format("grand_gear_coach_gift_paid", texts.integer(credits))
+                case .placed?: note = texts.get("grand_gear_coach_gift_placed")
+                default: note = ""
+                }
+            }
+            let price = wallet.economy.config.parts.first { $0.slot == "suspension" }?.price ?? 0
+            coach = CoachShow(scene, arg: texts.integer(price), note: note)
+            return
+        }
+        if asking, heatDue {
+            coach = CoachShow(.heat)
+            return
+        }
+        if driving { return }
+        if let scene = storyScene {
+            coach = CoachShow(scene)
+            return
+        }
+        guard sheet.side, clubFresh(sheet.view) else { return }
+        if wallet.onboarding == nil {
+            wallet.clubSeen()
+        } else if clubDue {
+            coach = CoachShow(.club)
+        }
+    }
+
+    func coachNext() {
+        guard var show = coach else { return }
+        guard show.next() else {
+            coach = show
+            return
+        }
+        coach = nil
+        let scene = show.scene
+        if scene == chapterScene {
+            wallet.onboardingSeen { ChapterGuide.seenOnMap($0, scene) }
+            chapterScene = nil
+        } else if scene == storyScene {
+            wallet.storySeen(scene)
+            storyScene = nil
+        } else if scene == .club {
+            wallet.onboardingSeen { $0.mark(.clubLine) }
+            clubDue = false
+        } else if scene == .heat {
+            wallet.onboardingSeen { $0.mark(.heatLine) }
+            heatDue = false
+        }
+        refreshCoach()
     }
 
     deinit {
@@ -193,6 +310,7 @@ final class CampaignGame: ObservableObject {
     }
 
     func traveled(at now: Date) -> Float {
+        if sheet.side { return 0 }
         if sheet.view < carMap { return sheet.road.length }
         if sheet.view > carMap { return 0 }
         return carDistance(at: now)
@@ -224,7 +342,7 @@ final class CampaignGame: ObservableObject {
             if leg == legs.count - 1 { return try arrive() }
             beginLeg(leg + 1)
             let target = campaign.targetStop()
-            sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: menuCar, view: carMap, selected: target, hideTarget: true)
+            sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: carMap, selected: target, hideTarget: true)
         } catch {
             NSLog("Campaign: %@", "\(error)")
         }
@@ -239,7 +357,8 @@ final class CampaignGame: ObservableObject {
         wallet.carArrived()
         parked = try CampaignRoute.park(look, config, campaign.carStop)
         carMap = try config.mapOfRace(campaign.carStop)
-        sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: menuCar, view: carMap, selected: campaign.carStop, hideTarget: false)
+        sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: carMap, selected: campaign.carStop, hideTarget: false)
+        refreshCoach()
     }
 
     func browse(_ step: Int) throws {
@@ -247,15 +366,16 @@ final class CampaignGame: ObservableObject {
         guard view >= 0, view < campaign.mapCount else { return }
         let range = try config.racesOfMap(view)
         let pick = range[CampaignRoute.pick(try range.map { try shownState($0) })]
-        sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: menuCar, view: view, selected: pick, hideTarget: driving)
+        sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: view, selected: pick, hideTarget: driving)
+        refreshCoach()
     }
 
     func select(_ race: Int) throws {
-        sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: menuCar, view: sheet.view, selected: race, hideTarget: driving)
+        sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: sheet.view, selected: race, hideTarget: driving)
     }
 
     func refresh() throws {
-        sheet = try CampaignGame.build(data: data, wallet: wallet, menuCar: menuCar, view: sheet.view, selected: sheet.card.race, hideTarget: driving)
+        sheet = try CampaignGame.build(data: data, wallet: wallet, books: books, menuCar: menuCar, view: sheet.view, selected: sheet.card.race, hideTarget: driving)
     }
 
     private func shownState(_ race: Int) throws -> StopState {
@@ -288,7 +408,7 @@ final class CampaignGame: ObservableObject {
         ]
     }
 
-    static func build(data: GameData, wallet: Wallet, menuCar: Int, view: Int, selected: Int, hideTarget: Bool) throws -> CampaignSheet {
+    static func build(data: GameData, wallet: Wallet, books: KingBooks, menuCar: Int, view: Int, selected: Int, hideTarget: Bool) throws -> CampaignSheet {
         let texts = data.texts
         let campaign = wallet.campaign
         let config = campaign.config
@@ -327,15 +447,35 @@ final class CampaignGame: ObservableObject {
                 "grand_gear_campaign_map_open", String(view + 1), String(campaign.mapCount), String(try campaign.mapWins(view)), String(range.count)
             )
         }
-        guard let prize = config.races[range[range.count - 1]].prizeCar, let prizeEntry = data.cars.first(where: { $0.config.id == prize }) else {
-            throw SimError("campaign: the boss of map \(shown.id) has no prize car")
+        let side = config.maps[view].side
+        let prizeTitle: String
+        let prizeName: String
+        let prizeArt: CarArt
+        if side {
+            guard let only = config.races[first].onlyCar, let entry = data.cars.first(where: { $0.config.id == only }) else {
+                throw SimError("campaign: the side map \(shown.id) names no car")
+            }
+            prizeTitle = texts.get("grand_gear_campaign_one_make")
+            prizeName = texts.format("grand_gear_campaign_one_make_only", entry.config.name)
+            prizeArt = entry.art
+        } else {
+            guard let prize = config.races[range[range.count - 1]].prizeCar, let entry = data.cars.first(where: { $0.config.id == prize }) else {
+                throw SimError("campaign: the boss of map \(shown.id) has no prize car")
+            }
+            prizeTitle = texts.get("grand_gear_campaign_prize_title")
+            prizeName = entry.config.name
+            prizeArt = entry.art
         }
         let race = config.races[selected]
         let carIds = data.cars.map(\.config.id)
         let owns = { (id: String) in wallet.economy.owns(id) }
-        let playerIndex = CampaignCar.index(carIds, menuCar, owns: owns, startCar: config.playerCar)
-        guard data.cars.indices.contains(playerIndex) else { throw SimError("campaign: the player car \(config.playerCar) is missing") }
+        let picked = CampaignCar.index(carIds, menuCar, owns: owns, startCar: config.playerCar)
+        let playerIndex = CampaignCar.index(carIds, menuCar, owns: owns, startCar: config.playerCar, onlyCar: race.onlyCar)
+        guard data.cars.indices.contains(playerIndex), data.cars.indices.contains(picked) else {
+            throw SimError("campaign: the player car \(race.onlyCar ?? config.playerCar) is missing")
+        }
         let player = data.cars[playerIndex].config
+        let oneMake = race.onlyCar != nil
         let state = try shownState(campaign, selected, hideTarget: hideTarget)
         let realState = try campaign.state(selected)
         let number = String(selected - first + 1)
@@ -365,6 +505,37 @@ final class CampaignGame: ObservableObject {
         } else {
             lockedText = texts.format("grand_gear_campaign_locked_hint", String(selected - first))
         }
+        let opponentTime = try data.rivals.time(selected)
+        let playerShares = shares(data, playerIndex)
+        let strip: KingStrip
+        do {
+            strip = try { () throws -> KingStrip in
+                let (task, book) = try books.book(data, playerIndex, wins: campaign.wins, shares: playerShares)
+                let odds = try book.odds(distance: race.distance.meters, opponentTime: try data.rivals.time(selected))
+                let nextLabel: String
+                switch task {
+                case .yard?: nextLabel = texts.format("grand_gear_strip_next_ecu", String(KingOddsCalc.tuneStepPercent))
+                case .gearbox?: nextLabel = texts.format("grand_gear_strip_next_gearbox", String(KingOddsCalc.tuneStepPercent))
+                case .suspension?: nextLabel = texts.format("grand_gear_strip_next_suspension", String(KingOddsCalc.tuneStepPercent))
+                case .purple?: nextLabel = texts.format("grand_gear_strip_next_purple", String(ShareBands.purplePercent))
+                default: nextLabel = ""
+                }
+                let noAuto = try config.isBoss(selected)
+                let gaps = [odds.auto, odds.lights] + (odds.next.map { [$0] } ?? [])
+                var values = gaps.map { KingStrip.words(texts, $0) }
+                if noAuto { values[0] = "" }
+                return KingStrip(
+                    task: task != nil,
+                    head: task.map { texts.get($0.titleKey) } ?? texts.format("grand_gear_strip_car", player.name.uppercased(with: locale)),
+                    labels: Array([
+                        texts.get(noAuto ? "grand_gear_strip_manual_only" : "grand_gear_strip_auto"), texts.get("grand_gear_strip_lights"), nextLabel,
+                    ].prefix(gaps.count)),
+                    values: values, gaps: gaps, noAuto: noAuto
+                )
+            }()
+        } catch {
+            strip = KingStrip(task: false, head: "\(error)", labels: [], values: [], gaps: [], noAuto: false)
+        }
         let card = CampaignCard(
             race: selected,
             head: texts.format(
@@ -377,23 +548,28 @@ final class CampaignGame: ObservableObject {
             chips: CampaignTexts.chips(texts, race),
             labels: [texts.get("grand_gear_campaign_opponent_time"), texts.get("grand_gear_campaign_best"), bonusLabel],
             rows: [
-                CampaignTexts.time(texts, try data.rivals.time(selected)),
+                CampaignTexts.time(texts, opponentTime),
                 campaign.best(selected).map { CampaignTexts.time(texts, $0) } ?? texts.get("grand_gear_campaign_best_none"),
                 bonus,
             ],
             yourCar: texts.format("grand_gear_campaign_your_car", player.name.uppercased(with: locale)),
-            swapHint: CampaignCar.canSwap(carIds, owns: owns) ? texts.get("grand_gear_campaign_change_car") : "",
-            shares: shares(data, playerIndex),
+            swapHint: oneMake ? texts.get("grand_gear_campaign_one_make") : CampaignCar.canSwap(carIds, owns: owns) ? texts.get("grand_gear_campaign_change_car") : "",
+            oneMake: oneMake,
+            engine: race.engine.factory ? "" : texts.get("grand_gear_campaign_rival_engine"),
+            garageNote: oneMake && picked != playerIndex
+                ? texts.format("grand_gear_campaign_one_make_garage", data.cars[picked].config.name, player.name) : "",
+            shares: playerShares,
             lockedText: lockedText,
             playerIndex: playerIndex,
             challenge: texts.get(CampaignTexts.challengeKey(race.id))
         )
         return CampaignSheet(
             view: view, first: first, road: road, stops: stops, pips: pips,
-            mapName: CampaignTexts.map(texts, shown.id).uppercased(with: locale), mapLine: mapLine,
-            prizeName: prizeEntry.config.name, prizeArt: prizeEntry.art, prizeWon: mapState == .won,
-            prizeState: texts.get(mapState == .won ? "grand_gear_campaign_prize_won" : "grand_gear_campaign_prize_ahead"),
-            card: card
+            mapName: CampaignTexts.map(texts, shown.id).uppercased(with: locale), mapLine: mapLine, side: side, prizeTitle: prizeTitle,
+            prizeName: prizeName, prizeArt: prizeArt, prizeWon: !side && mapState == .won,
+            prizeState: side ? "" : texts.get(mapState == .won ? "grand_gear_campaign_prize_won" : "grand_gear_campaign_prize_ahead"),
+            card: card,
+            strip: strip
         )
     }
 }

@@ -125,6 +125,9 @@ final class CabinNode: SKNode {
     private static let columnGap: CGFloat = 12
     private static let hintTop: CGFloat = 560
     private static let hintPad: CGFloat = 56
+    private static let diamondR: CGFloat = 8
+    private static let gapY: CGFloat = -23
+    private static let gapTop: CGFloat = -10
 
     private let art: CockpitArt
     private let picture: ClusterNode
@@ -143,9 +146,11 @@ final class CabinNode: SKNode {
     private let kmhValue: SKLabelNode
     private let mphValue: SKLabelNode
     let info = SKNode()
+    let marks: DuelMarks?
 
-    init(art: CockpitArt, car: CarConfig, texts: Texts, visible: CGFloat, pixelsPerUnit: CGFloat) {
+    init(art: CockpitArt, car: CarConfig, texts: Texts, duel: Bool, visible: CGFloat, pixelsPerUnit: CGFloat) {
         self.art = art
+        marks = duel ? DuelMarks(radius: CabinNode.diamondR, labelTop: CabinNode.gapTop) : nil
         let density = pixelsPerUnit * CabinFrame(visible: visible, art: art.cluster.size).k
         gearNames = car.transmission.gearRatios.indices.map { String($0 + 1) }
         picture = ClusterNode(art: art.cluster, car: car, texts: texts, pixelsPerUnit: density, scale: 1, framed: false) { ctx in
@@ -226,7 +231,17 @@ final class CabinNode: SKNode {
             info.addChild(title)
             info.addChild(column.2)
         }
+        marks?.add(to: info)
         addChild(info)
+    }
+
+    func showRival(share: Double, gap: Double, started: Bool, texts: Texts) {
+        guard let marks else { return }
+        marks.diamond.position = CGPoint(x: CabinNode.barInset + (CabinNode.infoW - CabinNode.barInset * 2) * CGFloat(share), y: CabinNode.barY + CabinNode.barH / 2)
+        guard marks.show(gap: gap, started: started, texts: texts) else { return }
+        let start = CabinNode.infoW / 2 - (DuelMarks.labelGap + marks.label.frame.width) / 2
+        marks.mark.position = CGPoint(x: start, y: CabinNode.gapY)
+        marks.label.position.x = start + DuelMarks.labelGap
     }
 
     func show(distance: String) {

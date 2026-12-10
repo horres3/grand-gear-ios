@@ -7,7 +7,9 @@ struct CarEntry {
     let config: CarConfig
     let art: CarArt
     let engineProfile: String
+    let turbo: Bool
     let peakTorqueNm: Double
+    let shape: EngineShape
 }
 
 struct GameData {
@@ -30,6 +32,11 @@ struct GameData {
     let look: CampaignLook
     let carTop: [ArtLayer]
     let rivals: CampaignRivals
+    let works: EngineWorksConfig
+    let balance: BalanceConfig
+    let infobook: [InfobookPageSpec]
+    let achievements: AchievementConfig
+    var engines: [String: CarConfig] = [:]
     var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
     var tuned: [String: Suspension] = [:]
@@ -41,7 +48,7 @@ struct GameData {
     var car: CarConfig { built(carIndex) }
 
     func built(_ index: Int) -> CarConfig {
-        var car = cars[index].config
+        var car = engines[cars[index].config.id] ?? cars[index].config
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
         if let transmission = gears[car.id] { car.transmission = transmission }
@@ -50,7 +57,52 @@ struct GameData {
 
     var carArt: CarArt { cars[carIndex].art }
 
+    func progress(_ owns: (String) -> Bool) -> [CarProgress] {
+        cars.indices.map { i in
+            let car = built(i)
+            return CarProgress(
+                carId: car.id, owned: owns(car.id), ecuPercent: ShareBands.percent(flashShare[car.id] ?? 0), gearPercent: ShareBands.percent(gearShare[car.id] ?? 0),
+                suspensionPercent: ShareBands.percent(Swift.min(Swift.max(SuspensionModel.share(car, suspension), 0), 1))
+            )
+        }
+    }
+
+    func carSaves() -> [String: CarSave] {
+        Dictionary(uniqueKeysWithValues: cars.indices.map { i in
+            let car = built(i)
+            let s = car.suspension
+            return (
+                car.id,
+                CarSave(
+                    flashShare: flashShare[car.id] ?? 0, fuel: car.ecu.fuel.cells, ignition: car.ecu.ignition.cells,
+                    suspension: [s.stiffnessNPerM, s.dampingNsPerM, s.clearanceM], gearShare: gearShare[car.id] ?? 0
+                )
+            )
+        })
+    }
+
+    mutating func restore(_ saves: [String: CarSave], _ shop: Workshop) throws {
+        var next = self
+        next.engines = [:]
+        for entry in cars {
+            let setup = try shop.setup(entry.config.id)
+            let car = setup.factory ? entry.config : try EngineBuild.car(entry.config, works, setup)
+            if !setup.factory { next.engines[car.id] = car }
+            guard let save = saves[car.id] else { continue }
+            let suspension = try Suspension(stiffnessNPerM: save.suspension[0], dampingNsPerM: save.suspension[1], clearanceM: save.suspension[2])
+            try self.suspension.check(suspension)
+            next.gears[car.id] = try GearboxCheck.shareGears(car, share: save.gearShare)
+            next.flashed[car.id] = EcuMaps(fuel: try EcuMap(cells: save.fuel), ignition: try EcuMap(cells: save.ignition))
+            next.tuned[car.id] = suspension
+            next.flashShare[car.id] = save.flashShare
+            next.gearShare[car.id] = save.gearShare
+        }
+        self = next
+    }
+
     var engineProfile: String { cars[carIndex].engineProfile }
+
+    var turbo: Bool { cars[carIndex].turbo }
 
     static func load(bundle: Bundle = .main, preferredLanguages: [String] = Locale.preferredLanguages) throws -> GameData {
         guard let assets = bundle.url(forResource: "assets", withExtension: nil) else {
@@ -79,19 +131,29 @@ struct GameData {
                 config: config,
                 art: try CarArt(json: try text("cars/art/\(id).json")),
                 engineProfile: try engineProfile(carJson: carJson),
-                peakTorqueNm: Dyno.peakTorque(config).value
+                turbo: try turbo(carJson: carJson),
+                peakTorqueNm: Dyno.peakTorque(config).value,
+                shape: try EngineShape.fromCarJson(carJson)
             )
         }
         let economy = try EconomyLoader.fromJson(try text("economy/economy.json"), try text("economy/parts.json"))
         guard economy.daily.count == Days.streak else { throw SimError("the daily table must hold \(Days.streak) days") }
         let campaignText = try text("campaign/campaign.json")
-        let campaign = try CampaignLoader.fromJson(campaignText).mainMaps()
-        let strangers = (campaign.races.flatMap { [$0.carId, $0.prizeCar].compactMap { $0 } } + [campaign.playerCar]).filter { !carIds.contains($0) }
-        guard strangers.isEmpty else { throw SimError("the campaign names unknown cars: \(strangers)") }
+        let campaign = try CampaignLoader.fromJson(campaignText)
+        let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
+        for car in cars { try works.check(car.config) }
+        try Workshop(works).check(economy)
+        try campaign.check(cars: Set(carIds), works: works)
         guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
         let look = try CampaignLooks.parse(campaignText).only(campaign)
         let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))
         let suspension = try SuspensionLoader.fromJson(try text("tune/suspension.json"))
+        guard let excellent = tune.ratingBounds.last else { throw SimError("tune: rating bounds are missing") }
+        let achievements = try AchievementLoader.fromJson(try text("achievements/achievements.json"), masterShare: excellent)
+        let unknownKings = achievements.kings.keys.filter { id in !campaign.races.contains { $0.id == id } }.sorted()
+        guard unknownKings.isEmpty else { throw SimError("achievements name unknown campaign races: \(unknownKings)") }
+        let unknownCars = achievements.records.map(\.carId).filter { !carIds.contains($0) }
+        guard unknownCars.isEmpty else { throw SimError("achievement records name unknown cars: \(unknownCars)") }
         return GameData(
             engineSounds: bundle.bundleURL.appendingPathComponent("engine-sounds"),
             texts: Texts(language: language, table: table, fallback: english),
@@ -109,9 +171,20 @@ struct GameData {
             look: look,
             carTop: try Art.layers(topRoot["layers"], "car top: layers"),
             rivals: try CampaignRivals(
-                races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension
-            )
+                races: campaign.races, cars: Dictionary(uniqueKeysWithValues: cars.map { ($0.config.id, $0) }), look: look, tune: tune, suspension: suspension, works: works
+            ),
+            works: works,
+            balance: try BalanceLoader.fromJson(try text("tune/balance.json")),
+            infobook: try InfobookLoader.parse(try text("infobook/pages.json")),
+            achievements: achievements
         )
+    }
+
+    static func turbo(carJson: String) throws -> Bool {
+        guard let aspiration = try Json.parse(carJson).object?["engine"]?.object?["aspiration"]?.string else {
+            throw SimError("car: engine.aspiration is missing")
+        }
+        return aspiration != "na"
     }
 
     static func engineProfile(carJson: String) throws -> String {

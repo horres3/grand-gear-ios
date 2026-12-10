@@ -31,8 +31,12 @@ final class ThemePaletteTests: XCTestCase {
             ("tierCommon", Theme.tierCommon, UIColor(hex: "9AA5A0")),
             ("tierRare", Theme.tierRare, UIColor(hex: "3F7BFF")),
             ("tierEpic", Theme.tierEpic, UIColor(hex: "B36BFF")),
+            ("mentorSkinShade", Theme.mentorSkinShade, UIColor(hex: "C99878")),
+            ("mentorOveralls", Theme.mentorOveralls, UIColor(hex: "34405E")),
+            ("mentorBeard", Theme.mentorBeard, UIColor(hex: "AEBBB4")),
+            ("mentorCap", Theme.mentorCap, UIColor(hex: "1D2A23")),
         ]
-        XCTAssertEqual(expected.count, 20)
+        XCTAssertEqual(expected.count, 24)
         for (name, actual, old) in expected {
             XCTAssertEqual(rgba(actual), rgba(old), name)
         }

@@ -20,8 +20,8 @@ final class TestWorld {
         GameTime(elapsedMs: { self.elapsed }, wallMs: { self.wall })
     }
 
-    func wallet(_ data: GameData, seed: Int64 = 7) -> Wallet {
-        Wallet(config: data.economy, campaign: data.campaign, time: time(), store: store, seed: seed)
+    func wallet(_ data: GameData, seed: Int64 = 7, newGame: Onboarding = .told) -> Wallet {
+        Wallet(config: data.economy, campaign: data.campaign, works: data.works, achievements: data.achievements, time: time(), store: store, seed: seed, newGame: newGame)
     }
 
     func pass(_ ms: Int64) {
@@ -76,13 +76,15 @@ final class RewardsLogicTests: XCTestCase {
         _ = wallet.buy(wallet.nextOp("buy"), carId: "kaze_sx2", partId: "ecu_connector")
         let economy = try EconomySave.toJson(wallet.economy.snapshot())
         let android = "{\"version\":1,\"opSeq\":41,\"economy\":\(economy),\"cars\":{\"kaze_sx2\":{\"flash\":0.5,\"fuel\":[1.0],\"ignition\":[2.0],"
-            + "\"suspension\":[1.0,2.0,3.0],\"gear\":0.3}},\"campaign\":{\"won\":[\"yard\"],\"best\":{},\"carStop\":1,\"heat\":{}},\"onboarding\":{\"step\":\"DONE\"}}"
+            + "\"suspension\":[1.0,2.0,3.0],\"gear\":0.3}},\"campaign\":{\"won\":[\"yard\"],\"best\":{},\"carStop\":1,\"heat\":{}},\"onboarding\":{\"step\":\"rematch\",\"marks\":[\"docks_scene\"]},\"achievements\":{\"counts\":{\"lights\":3},\"done\":[\"rematch\"]},\"future\":{}}"
         let state = try GameSave.decode(android)
         XCTAssertEqual(state.opSeq, 41)
         XCTAssertEqual(state.economy.balance, 250)
         XCTAssertEqual(state.economy, wallet.economy.snapshot())
         XCTAssertEqual(state.campaign?.won, ["yard"])
         XCTAssertEqual(state.campaign?.carStop, 1)
+        XCTAssertEqual(state.onboarding, Onboarding(step: .rematch, marks: [.docksScene]))
+        XCTAssertEqual(state.achievements, AchievementState(counts: [.lights: 3], done: [.rematch]))
     }
 
     func testABadSaveIsRefusedWithItsReason() {

@@ -29,6 +29,11 @@ enum CampaignLayout {
     static let bannerH: CGFloat = 72
     static let stripY = mapY + mapH + stripGap
     static let stripPad: CGFloat = 16
+    static let stripSplit: CGFloat = 330
+    static let stripRow: CGFloat = 30
+    static let stripMark: CGFloat = 22
+    static let stripMarkGap: CGFloat = 16
+    static let free = CGRect(x: 764, y: 640, width: 280, height: 56)
     static let cardX: CGFloat = 828
     static let cardY: CGFloat = 30
     static let cardW: CGFloat = 412
@@ -42,6 +47,9 @@ enum CampaignLayout {
     static let chipPad: CGFloat = 12
     static let chipGap: CGFloat = 8
     static let cardCarScale: CGFloat = 0.72
+    static let cardCarScaleBuilt: CGFloat = 0.6
+    static let oneMakeMark: CGFloat = 30
+    static let swapGap: CGFloat = 14
     static let barW: CGFloat = 190
     static let barX: CGFloat = 130
     static let barGap: CGFloat = 10
@@ -71,6 +79,12 @@ extension Sketch {
     func check(_ cx: CGFloat, _ cy: CGFloat, _ size: CGFloat, _ color: Color, _ width: CGFloat) {
         line(cx - size * 0.5, cy, cx - size * 0.12, cy - size * 0.4, width, color)
         line(cx - size * 0.12, cy - size * 0.4, cx + size * 0.55, cy + size * 0.45, width, color)
+    }
+
+    func oneMake(_ cx: CGFloat, _ cy: CGFloat) {
+        circle(cx, cy, 11, Theme.accent2.color)
+        rect(cx - 6, cy + 1.5, 12, 3, Theme.bg.color)
+        rect(cx - 6, cy - 4.5, 12, 3, Theme.bg.color)
     }
 
     func lock(_ cx: CGFloat, _ cy: CGFloat, _ k: CGFloat, _ color: Color) {
@@ -298,7 +312,11 @@ struct CampaignView: View {
             case .open: s.polygon([(cx - 5, y - 7), (cx - 5, y + 7), (cx + 7, y)], Theme.accent.color)
             case .locked: s.lock(cx, y, 0.7, Theme.muted.color)
             }
-            if m == sheet.view { s.rect(cx - L.pip / 2, y - 14, L.pip, 3, Theme.text.color) }
+            if m == sheet.view {
+                s.rect(cx - L.pip / 2, y - 14, L.pip, 3, Theme.text.color)
+            } else if game.clubFresh(m) {
+                s.circle(cx + L.pip / 2, y + L.pip / 2, 5, Theme.accent2.color)
+            }
             cx += L.pip + L.pipGap
         }
         s.rect(1060, 640, 190, 52, Theme.shade2.color, radius: 26)
@@ -308,6 +326,59 @@ struct CampaignView: View {
         s.circle(1090, 666, 2.86, Theme.accent2.color)
         s.rect(L.mapX, L.stripY, L.mapW, L.stripH, Theme.accent.color, radius: 14)
         s.rect(L.mapX + 2, L.stripY + 2, L.mapW - 4, L.stripH - 4, Theme.panel.color, radius: 12)
+        drawStrip(s)
+    }
+
+    private var stripTop: CGFloat { L.stripY + L.stripH - L.stripPad }
+
+    private var stripX: CGFloat { L.mapX + L.stripSplit + L.stripPad }
+
+    private var stripRight: CGFloat { L.mapX + L.mapW - L.stripPad }
+
+    private var chipWidth: CGFloat { Measure.width(texts.get("grand_gear_task_chip")) }
+
+    private func gapColor(_ m: Double) -> UIColor {
+        if m >= KingStrip.levelM { return Theme.accent }
+        if m <= -KingStrip.levelM { return Theme.stateRisk }
+        return Theme.muted
+    }
+
+    private func drawStrip(_ s: Sketch) {
+        let strip = game.sheet.strip
+        s.rect(L.mapX + L.stripSplit, L.stripY + L.stripPad, 2, L.stripH - 2 * L.stripPad, Theme.shade2.color)
+        if strip.task { s.rect(stripX, stripTop - 30, chipWidth + 16, 28, Theme.accent.color, radius: 6) }
+        for r in strip.gaps.indices where r > 0 || !strip.noAuto {
+            let cy = stripTop - 50 - CGFloat(r) * L.stripRow
+            let cx = stripRight - Measure.width(strip.values[r]) - L.stripMark
+            let m = strip.gaps[r]
+            if m >= KingStrip.levelM {
+                s.check(cx, cy, 16, Theme.accent.color, 3)
+            } else if m <= -KingStrip.levelM {
+                s.line(cx - 6, cy - 6, cx + 6, cy + 6, 3, Theme.stateRisk.color)
+                s.line(cx - 6, cy + 6, cx + 6, cy - 6, 3, Theme.stateRisk.color)
+            } else {
+                s.rect(cx - 6, cy - 1.5, 12, 3, Theme.muted.color)
+            }
+        }
+    }
+
+    private func stripTexts(k: CGFloat) -> some View {
+        let strip = game.sheet.strip
+        let chip = chipWidth
+        return ZStack {
+            if strip.task {
+                boardText(texts.get("grand_gear_task_chip"), stripX + 8, stripTop - 4, chip, .leading, Theme.bg, id: "stripChip", k: k)
+                boardText(strip.head, stripX + chip + 26, stripTop - 4, stripRight - stripX - chip - 26, .leading, Theme.text, id: "stripHead", k: k)
+            } else {
+                boardText(strip.head, stripX, stripTop - 4, stripRight - stripX, .leading, Theme.muted, id: "stripHead", k: k)
+            }
+            ForEach(strip.gaps.indices, id: \.self) { r in
+                let y = stripTop - 40 - CGFloat(r) * L.stripRow
+                let markX = stripRight - Measure.width(strip.values[r]) - L.stripMark
+                boardText(strip.labels[r], stripX, y, Swift.max(markX - L.stripMarkGap - stripX, 1), .leading, Theme.muted, id: "stripLabel\(r)", k: k)
+                boardText(strip.values[r], stripX, y, stripRight - stripX, .trailing, gapColor(strip.gaps[r]), id: "stripValue\(r)", k: k)
+            }
+        }
     }
 
     private func drawPrize(_ s: Sketch) {
@@ -316,6 +387,7 @@ struct CampaignView: View {
         s.rect(L.sideX + 2, L.prizeY + 2, L.sideW - 4, L.prizeH - 4, Theme.bg.color, radius: 10)
         s.car(sheet.prizeArt, at: L.sideX + (L.sideW - CarArt.length * L.prizeCarScale) / 2, L.prizeY + 78, scale: L.prizeCarScale)
         if sheet.prizeWon { s.check(L.sideX + 20, L.prizeY + 24, 14, Theme.accent.color, 3) }
+        if sheet.side { s.oneMake(L.sideX + 22, L.prizeY + L.prizeH - 20) }
     }
 
     private func bars() -> TuneBarSpan {
@@ -330,6 +402,13 @@ struct CampaignView: View {
         ChipRow.fit(game.sheet.card.chips.map { Measure.width($0) + L.chipPad * 2 }, gap: L.chipGap, room: L.cardW - 36)
     }
 
+    private func swapWidth() -> CGFloat {
+        let card = game.sheet.card
+        let right = L.cardX + L.cardW - 30
+        let room = right - (L.cardX + 30 + Measure.width(card.yourCar) + L.swapGap) - (card.oneMake ? L.oneMakeMark : 0)
+        return Swift.min(Measure.width(card.swapHint), Swift.max(room, 0))
+    }
+
     private func drawCard(_ s: Sketch) {
         let card = game.sheet.card
         let x = L.cardX
@@ -339,7 +418,8 @@ struct CampaignView: View {
         s.rect(x + 2, top - L.cardHead - 2, L.cardW - 4, L.cardHead, Theme.track.color, radius: 12)
         s.rect(x + 2, top - L.cardHead - 2, L.cardW - 4, 14, Theme.track.color)
         s.rect(x + 50, 398, L.cardW - 100, 10, Theme.bg.color)
-        s.car(card.art, at: x + (L.cardW - CarArt.length * L.cardCarScale) / 2, 402, scale: L.cardCarScale)
+        let artScale = card.engine.isEmpty ? L.cardCarScale : L.cardCarScaleBuilt
+        s.car(card.art, at: x + (L.cardW - CarArt.length * artScale) / 2, 402, scale: artScale)
         var chipX = x + 18
         for w in chipWidths() {
             s.rect(chipX, 342, w, 34, Theme.track.color, radius: 17)
@@ -355,6 +435,7 @@ struct CampaignView: View {
             s.rect(span.x + span.width * CGFloat(ShareBands.bluePercent) / 100 - 1, y - 3, 2, 16, Theme.muted.color)
             s.rect(span.x + span.width * CGFloat(ShareBands.purplePercent) / 100 - 1, y - 3, 2, 16, Theme.muted.color)
         }
+        if card.oneMake { s.oneMake(x + L.cardW - 30 - swapWidth() - 16, 217) }
         if card.state == .locked { s.rect(L.start.minX, L.start.minY, L.start.width, L.start.height, Theme.track.color, radius: 12) }
     }
 
@@ -377,7 +458,7 @@ struct CampaignView: View {
         let x = L.cardX
         let top = L.cardY + L.cardH
         let widths = chipWidths()
-        let swapW = Swift.min(Measure.width(card.swapHint), Swift.max(x + L.cardW - 30 - (x + 30 + Measure.width(card.yourCar) + 14), 0))
+        let swapW = swapWidth()
         return ZStack {
             boardText(card.head, x + 18, top - 12, L.cardW / 2, .leading, Theme.muted, id: "cardHead", k: k)
             boardText(
@@ -386,6 +467,9 @@ struct CampaignView: View {
             )
             boardText(card.king, x + 18, top - L.cardHead - 14, L.cardW - 36, .leading, Theme.text, size: FontSize.ui, id: "cardKing", k: k)
             boardText(card.car, x + 18, top - L.cardHead - 54, L.cardW - 36, .leading, Theme.muted, id: "cardCar", k: k)
+            if !card.engine.isEmpty {
+                boardText(card.engine, x + 18, top - L.cardHead - 82, L.cardW - 36, .leading, Theme.accent2, id: "cardEngine", k: k)
+            }
             ForEach(Array(card.chips.enumerated()), id: \.offset) { i, chip in
                 let chipX = x + 18 + widths[0..<i].reduce(0, +) + CGFloat(i) * L.chipGap
                 gameText(chip, k: k).at(chipX + L.chipPad, 342, Swift.max(widths[i] - L.chipPad * 2, 1), 34, k: k)
@@ -397,7 +481,7 @@ struct CampaignView: View {
             }
             boardText(card.yourCar, x + 30, 228, L.cardW - 60, .leading, Theme.muted, id: "yourCar", k: k)
             if !card.swapHint.isEmpty {
-                boardText(card.swapHint, x + L.cardW - 30 - swapW, 228, swapW, .trailing, Theme.muted, id: "swapHint", k: k)
+                boardText(card.swapHint, x + L.cardW - 30 - swapW, 228, swapW, .trailing, card.oneMake ? Theme.accent2 : Theme.muted, id: "swapHint", k: k)
             }
             ForEach(0..<3, id: \.self) { r in
                 let y = 200 - CGFloat(r) * 24
@@ -457,6 +541,7 @@ struct CampaignView: View {
                 }
             }
             boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "back", k: k, action: back)
+            boardKey(texts.get("grand_gear_campaign_free_race"), L.free.minX, L.free.minY, L.free.width, L.free.height, size: FontSize.small, id: "freeRace", k: k, action: back)
             Plate(label: "<", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: sheet.view > 0)
                 .pressable(id: "mapPrev", label: "<") { act { try game.browse(-1) } }
                 .at(L.switchLeft, L.arrowY, L.arrow, L.arrow, k: k)
@@ -472,7 +557,14 @@ struct CampaignView: View {
                 .minimumScaleFactor(0.4)
                 .accessibilityIdentifier("balance")
                 .at(1112, 644, 130, 44, k: k, alignment: .leading)
-            boardText(texts.get("grand_gear_campaign_prize_title"), L.sideX + 10, L.prizeY + L.prizeH - 8, L.sideW - 20, .leading, Theme.muted, id: "prizeTitle", k: k)
+            if sheet.side {
+                boardText(sheet.prizeTitle, L.sideX + 40, L.prizeY + L.prizeH - 8, L.sideW - 50, .leading, Theme.accent2, id: "prizeTitle", k: k)
+            } else {
+                boardText(sheet.prizeTitle, L.sideX + 10, L.prizeY + L.prizeH - 8, L.sideW - 20, .leading, Theme.muted, id: "prizeTitle", k: k)
+            }
+            if !sheet.card.garageNote.isEmpty {
+                boardText(sheet.card.garageNote, L.mapX + 20, L.mapY + L.mapH - 14, L.mapW - 150, .leading, Theme.accent2, id: "garageNote", k: k)
+            }
             boardText(sheet.prizeName, L.sideX + 10, L.prizeY + 70, L.sideW - 20, .leading, Theme.text, id: "prizeName", k: k)
             if sheet.prizeWon {
                 boardText(sheet.prizeState, L.sideX + 34, L.prizeY + 36, L.sideW - 44, .leading, Theme.accent, id: "prizeState", k: k)
@@ -481,13 +573,14 @@ struct CampaignView: View {
             }
             boardText(
                 CampaignTexts.king(texts, game.data.campaign.races[sheet.card.race].id).uppercased(with: texts.locale), L.mapX + L.stripPad,
-                L.stripY + L.stripH - L.stripPad, L.mapW - 2 * L.stripPad, .leading, Theme.accent2, id: "stripKing", k: k
+                L.stripY + L.stripH - L.stripPad, L.stripSplit - 2 * L.stripPad, .leading, Theme.accent2, id: "stripKing", k: k
             )
             gameText(sheet.card.challenge, k: k)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
                 .accessibilityIdentifier("stripLine")
-                .at(L.mapX + L.stripPad, L.stripY + L.stripPad, L.mapW - 2 * L.stripPad, L.stripH - 2 * L.stripPad - 34, k: k, alignment: .topLeading)
+                .at(L.mapX + L.stripPad, L.stripY + L.stripPad, L.stripSplit - 2 * L.stripPad, L.stripH - 2 * L.stripPad - 34, k: k, alignment: .topLeading)
+            stripTexts(k: k)
             stopKeys(k: k)
             cardTexts(k: k)
             startArea(k: k)
@@ -515,6 +608,15 @@ struct CampaignView: View {
     }
 
     var body: some View {
+        ZStack {
+            screen
+            if let show = game.coach {
+                CoachLayer(show: show, texts: texts) { game.coachNext() }
+            }
+        }
+    }
+
+    private var screen: some View {
         BoardScreen(covered: game.asking) { k in
             board(k: k)
         } cover: { k in

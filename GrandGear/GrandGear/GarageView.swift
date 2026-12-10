@@ -181,11 +181,15 @@ struct GarageView: View {
     let flash: (PartDef) -> Bool
     let rig: (PartDef) -> Bool
     let gearbox: (PartDef) -> Bool
+    let engine: () -> Void
     let back: () -> Void
     @State private var offer: BuyOffer?
     @State private var entry: PartDef?
     @State private var spent = 0
     @State private var spentText = ""
+    @State private var plan: CoachShow?
+    @State private var ironCue = false
+    private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var texts: Texts { data.texts }
 
@@ -218,10 +222,57 @@ struct GarageView: View {
 
     private func confirm(_ offer: BuyOffer) {
         if case .bought(_, let price) = wallet.buy(offer.opId, carId: car.id, partId: offer.part.id) {
+            Sounds.shared.play(.coins)
             spentText = "-" + texts.integer(price)
             spent += 1
         }
         self.offer = nil
+        syncPrologue()
+    }
+
+    private var ecuIndex: Int { Garage.parts(wallet.economy.config).firstIndex { $0.slot == "ecu" } ?? 0 }
+
+    private var ecuPart: PartDef { Garage.parts(wallet.economy.config)[ecuIndex] }
+
+    private var haveConnector: Bool { wallet.economy.count(car.id, ecuPart.id) > 0 }
+
+    private var spot: GarageSpot {
+        if offer != nil { return .buyDialog }
+        if let entry { return entry.slot == "ecu" ? .ecuDialog : .otherDialog }
+        return .street
+    }
+
+    private var ironDue: Bool { EngineGate.open(wallet.campaign) && wallet.prologueStep == nil && spot == .street }
+
+    private var cue: CoachPoint? {
+        if wallet.prologueStep == nil {
+            guard ironCue, spot == .street, wallet.economy.owns(car.id) else { return nil }
+            return CoachPoint(target: "engine", key: "grand_gear_coach_engine_iron_go", part: 0, mode: .hint, skip: false)
+        }
+        guard let step = wallet.prologueStep, step != .plan, let cue = PrologueGuide.garage(step, spot, haveConnector: haveConnector) else { return nil }
+        let target: String
+        switch cue.target {
+        case .connector: target = "part\(ecuIndex)"
+        case .dialog: target = "garageDialog"
+        case .novice: target = "enterNovice"
+        case .dyno: target = "dyno"
+        default: target = "garageBack"
+        }
+        let left = cue.target == .dialog || cue.target == .novice
+        return CoachPoint(target: target, key: cue.key, arg: texts.integer(ecuPart.price), part: PrologueGuide.part(step), left: left)
+    }
+
+    private func syncPrologue() {
+        guard let step = wallet.prologueStep else { return }
+        if step == .buy, haveConnector { wallet.onboardingEvent(.connectorReady) }
+        if let now = wallet.prologueStep, PrologueGuide.connectorLost(now, haveConnector: haveConnector, canAfford: wallet.economy.balance >= ecuPart.price) {
+            wallet.onboardingEvent(.flashDone)
+        }
+    }
+
+    private func nextPlan() {
+        guard var show = plan else { return }
+        if show.next() { wallet.onboardingEvent(.sceneDone) } else { plan = show }
     }
 
     private var noviceUseful: Bool { FlashBarGame.noviceUseful(current: data.flashShare[car.id] ?? 0, purple: data.flashBar.purpleShare) }
@@ -342,6 +393,7 @@ struct GarageView: View {
                 entry = nil
             }
             .at(x + (levels ? 150 : 30), y + (levels ? 16 : 26), levels ? 220 : 210, levels ? 48 : 56, k: k)
+        coachSpot("garageDialog", x - 2, y - 2, GarageView.dialogW + 4, GarageView.dialogH + 4, k: k)
     }
 
     @ViewBuilder
@@ -379,6 +431,7 @@ struct GarageView: View {
         Plate(label: master, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
             .pressable(id: "enterMaster", label: master) { enter(part) }
             .at(x + 270, y + 76, 220, 60, k: k)
+        coachSpot("enterNovice", x + 30, y + 76, 220, 60, k: k)
     }
 
     @ViewBuilder
@@ -441,7 +494,7 @@ struct GarageView: View {
 
     @ViewBuilder
     private func specs(k: CGFloat) -> some View {
-        let rows = Garage.specs(texts, car)
+        let rows = Garage.specs(texts, data.built(carIndex))
         RoundedRectangle(cornerRadius: 20 * k).fill(Theme.panel.color).at(830, 330, 420, 290, k: k)
         Theme.accent.color.at(830, 590, 6, 30, k: k)
         text(texts.get("grand_gear_garage_stats_title"), FontName.bold, FontSize.ui, Theme.muted, k: k)
@@ -455,6 +508,28 @@ struct GarageView: View {
         }
     }
 
+    @ViewBuilder
+    private func engineButton(k: CGFloat) -> some View {
+        let open = EngineGate.open(wallet.campaign)
+        let owned = wallet.economy.owns(car.id)
+        let badge = EngineGate.badge(open, wallet.workshop, nowMs: wallet.now)
+        let enabled = open && owned
+        let title = texts.get("grand_gear_engine_title")
+        let note = !open ? texts.get("grand_gear_garage_engine_locked") : !owned ? "" : badge.leftMs.map(ShopClock.text) ?? (badge.ready ? texts.get("grand_gear_garage_engine_ready") : "")
+        Plate(label: note.isEmpty ? title : "", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: enabled)
+            .pressable(id: "engine", label: title) { if enabled { engine() } }
+            .at(1090, 200, 160, 90, k: k)
+        coachSpot("engine", 1090, 200, 160, 90, k: k)
+        if !note.isEmpty {
+            text(title, FontName.bold, FontSize.ui, enabled ? Theme.text : Theme.muted, k: k).allowsHitTesting(false).at(1098, 238, 144, 41, k: k)
+            small(note, open ? Theme.accent2 : Theme.muted, k: k).accessibilityIdentifier("engineNote").allowsHitTesting(false).at(1098, 209, 144, 31, k: k)
+        }
+        if badge.ready && owned {
+            Circle().fill(Theme.bg.color).allowsHitTesting(false).at(1229, 271, 34, 34, k: k)
+            Circle().fill(Theme.accent2.color).accessibilityIdentifier("engineBadge").allowsHitTesting(false).at(1234, 276, 24, 24, k: k)
+        }
+    }
+
     private func board(k: CGFloat) -> some View {
         let parts = Garage.parts(wallet.economy.config)
         let middle = GarageStage.carX + GarageStage.carW / 2
@@ -463,6 +538,7 @@ struct GarageView: View {
             Plate(label: backLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "garageBack", label: backLabel, action: back)
                 .at(30, 636, 200, 60, k: k)
+            coachSpot("garageBack", 30, 636, 200, 60, k: k)
             text(car.name, FontName.bold, FontSize.title, Theme.text, k: k)
                 .accessibilityIdentifier("garageCar")
                 .at(middle - 190, 634, 380, 64, k: k)
@@ -479,7 +555,10 @@ struct GarageView: View {
                 text(spentText, FontName.bold, FontSize.ui, Theme.accent2, k: k)
                     .at(790, 644, 200, 44, k: k, alignment: .trailing)
             }
-            ForEach(parts.indices, id: \.self) { i in card(i, parts[i], k: k) }
+            ForEach(parts.indices, id: \.self) { i in
+                card(i, parts[i], k: k)
+                coachSpot("part\(i)", GarageView.cardX + CGFloat(i) * (GarageView.cardW + GarageView.cardGap), GarageView.cardY, GarageView.cardW, GarageView.cardH, k: k)
+            }
             Plate(label: texts.get("grand_gear_garage_button_stock"), primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "stock", label: texts.get("grand_gear_garage_button_stock"), action: stock)
                 .at(1050, GarageView.cardY, 210, GarageView.cardH, k: k)
@@ -488,6 +567,8 @@ struct GarageView: View {
             Plate(label: dynoLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
                 .pressable(id: "dyno", label: dynoLabel) { if wallet.economy.owns(car.id) { dyno() } }
                 .at(830, 200, 250, 90, k: k)
+            coachSpot("dyno", 830, 200, 250, 90, k: k)
+            engineButton(k: k)
         }
         .frame(width: Board.w * k, height: Board.h * k)
     }
@@ -515,7 +596,21 @@ struct GarageView: View {
                 }
             }
         }
+        .coachPoint(cue, texts: texts) { wallet.onboardingEvent(.skip) }
+        .rayOnce(.engineIron, .engineScene, wallet: wallet, texts: texts, active: ironDue) { ironCue = true }
+        .overlay {
+            if wallet.prologueStep == .plan, let plan {
+                CoachLayer(show: plan, texts: texts, skip: { wallet.onboardingEvent(.skip) }, next: nextPlan)
+            }
+        }
         .background(Theme.bg.color.ignoresSafeArea())
+        .onAppear {
+            guard let step = wallet.prologueStep else { return }
+            if let i = GameData.carIds.firstIndex(of: wallet.campaign.config.playerCar) { carIndex = i }
+            if step == .plan { plan = CoachShow(.plan, arg: texts.integer(ecuPart.price), prologuePart: PrologueGuide.part(.plan), skip: true) }
+            syncPrologue()
+        }
+        .onReceive(second) { _ in if EngineGate.open(wallet.campaign) { wallet.tick() } }
         .task(id: spent) {
             guard !spentText.isEmpty else { return }
             try? await Task.sleep(nanoseconds: GarageView.deltaNs)

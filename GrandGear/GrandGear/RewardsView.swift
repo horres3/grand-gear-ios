@@ -60,8 +60,11 @@ struct RewardsView: View {
         return (Board.w - (slots * RewardsView.slotW + (slots - 1) * RewardsView.slotGap)) / 2 + CGFloat(i) * (RewardsView.slotW + RewardsView.slotGap)
     }
 
+    static let rewardSoundS = 0.7
+
     private func claim() {
         rewardToast = words.daily(wallet.claimDaily())
+        if !rewardToast.isEmpty { Sounds.shared.play(.rewardCommon) }
         rewarded += 1
     }
 
@@ -69,6 +72,8 @@ struct RewardsView: View {
         switch economy.boxPhase(slot, wallet.now) {
         case .ready:
             if case .opened(let kind, let given, let stockCredits) = wallet.openBox(slot) {
+                Sounds.shared.play(.boxOpen)
+                Sounds.shared.play(.reward(given.parts.map(\.tier).max { $0.rawValue < $1.rawValue } ?? .common), after: RewardsView.rewardSoundS)
                 reveal = BoxReveal(kind: kind, title: words.revealTitle(kind), lines: words.reveal(given, stockCredits: stockCredits), since: Date())
             }
         case .empty:
@@ -299,6 +304,7 @@ struct RewardsView: View {
             if let reveal { revealed(reveal, k: k) } else { odds(k: k) }
         }
         .onReceive(second) { _ in wallet.tick() }
+        .rayOnce(.box, .boxLine, wallet: wallet, texts: texts)
         .task(id: rewarded) {
             guard !rewardToast.isEmpty else { return }
             try? await Task.sleep(nanoseconds: RewardsView.rewardToastNs)
