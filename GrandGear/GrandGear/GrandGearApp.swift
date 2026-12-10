@@ -65,6 +65,7 @@ struct RootView: View {
     @State private var engineNode = 0
     @State private var infobook: (copy: InfobookCopy, page: InfoPage, token: Int)?
     @State private var infobookOpened = 0
+    @State private var infobookProblem: String?
     @State private var splash = true
 
     init(data: GameData, wallet: Wallet) {
@@ -174,7 +175,7 @@ struct RootView: View {
         do {
             let duel = Duel(
                 race: i, opponent: try data.rivals.opponent(i), opponentTime: try data.rivals.time(i), art: data.rivals.arts[i],
-                name: CampaignTexts.king(data.texts, config.races[i].id), manualOnly: BossRace.manualOnly(config, i)
+                name: CampaignTexts.king(data.texts, config.races[i].id), manualOnly: try BossRace.manualOnly(config, i)
             )
             race = try RaceGame(data: chosen, wallet: wallet, distanceM: config.races[i].distance.meters, duel: duel)
             campaign = nil
@@ -453,8 +454,9 @@ struct RootView: View {
         do {
             infobookOpened += 1
             infobook = (try InfobookCopy(data: data, campaign: wallet.campaign, carIndex: carIndex), page, infobookOpened)
+            infobookProblem = nil
         } catch {
-            failure = "\(error)"
+            infobookProblem = "\(error)"
         }
     }
 
@@ -570,6 +572,14 @@ struct RootView: View {
             if let infobook {
                 InfobookView(texts: data.texts, copy: infobook.copy, start: infobook.page) { self.infobook = nil }
                     .id(infobook.token)
+            } else if let infobookProblem {
+                Text(infobookProblem)
+                    .font(.custom(FontName.regular, fixedSize: FontSize.small))
+                    .foregroundColor(Theme.stateRisk.color)
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel.color))
+                    .accessibilityIdentifier("infobookProblem")
+                    .onTapGesture { self.infobookProblem = nil }
             }
         }
         .environment(\.openInfobook, OpenInfobook(allowed: wallet.prologueStep == nil) { page, index in openInfobook(page, carIndex: index ?? carIndex) })

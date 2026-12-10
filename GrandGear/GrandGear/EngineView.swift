@@ -130,7 +130,7 @@ struct EngineView: View {
             let wait = wallet.workshop.retryLeftMs(ready.number, nowMs: wallet.now)
             if wait > 0 { return say(words.retry(wait)) }
             guard ready.kind == .swap else { return strip(ready) ? () : say(texts.get("grand_gear_common_soon")) }
-            if case .fitted = swap(ready.number) { say(texts.get("grand_gear_engine_swapped")) }
+            if case .fitted = swap(ready.number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
         }
     }
 

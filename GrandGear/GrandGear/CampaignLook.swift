@@ -106,9 +106,9 @@ enum CampaignCar {
 }
 
 enum BossRace {
-    static func manualOnly(_ config: CampaignConfig, _ race: Int?) -> Bool {
+    static func manualOnly(_ config: CampaignConfig, _ race: Int?) throws -> Bool {
         guard let race else { return false }
-        return (try? config.isBoss(race)) ?? false
+        return try config.isBoss(race)
     }
 }
 

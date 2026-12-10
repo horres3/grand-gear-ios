@@ -162,9 +162,10 @@ final class CampaignScreenTests: XCTestCase {
 
     func testOnlyTheBossOfEachMapIsDrivenOnTheManualGearbox() throws {
         let config = try data().campaign
-        let manual = config.races.indices.filter { BossRace.manualOnly(config, $0) }
+        let manual = config.races.indices.filter { (try? BossRace.manualOnly(config, $0)) == true }
         XCTAssertEqual(manual.map { config.races[$0].id }, ["boss", "port_boss", "airfield_boss", "salt_boss"])
-        XCTAssertFalse(BossRace.manualOnly(config, nil))
+        XCTAssertFalse(try BossRace.manualOnly(config, nil))
+        XCTAssertThrowsError(try BossRace.manualOnly(config, config.races.count))
     }
 
     func testALostLockedOrUnpaidRaceEarnsNothing() {
@@ -367,7 +368,7 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(club.map { data.campaign.races[$0].id }, ["club_dyno", "club_king"])
         XCTAssertEqual(try data.rivals.time(club[0]).bitPattern, 0x4040e9db75c817fe)
         XCTAssertEqual(try data.rivals.time(club[1]).bitPattern, 0x4040d728530aae0f)
-        XCTAssertFalse(BossRace.manualOnly(data.campaign, club[1]))
+        XCTAssertFalse(try BossRace.manualOnly(data.campaign, club[1]))
         for i in 0..<4 {
             let time = try data.rivals.time(i)
             _ = try wallet.finishDuel(i, playerTime: time - 0.1, opponentTime: time, carId: "kaze_sx2", startMs: wallet.now)

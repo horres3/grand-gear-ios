@@ -230,7 +230,7 @@ struct CampaignView: View {
 
     private func tapStart() {
         guard !game.driving, game.sheet.card.state != .locked else { return }
-        if game.needsWarning() { game.asking = true } else { start() }
+        act { if try game.needsWarning() { game.asking = true } else { start() } }
     }
 
     private func drawMap(_ s: Sketch, _ m: Sketch, now: Date) {
@@ -498,9 +498,14 @@ struct CampaignView: View {
         let card = game.sheet.card
         let r = L.start
         return TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-            let left = game.coolLeftMs()
+            let cooling = Result { try game.coolLeftMs() }
+            let left = (try? cooling.get()) ?? 0
             Group {
-                if card.state == .locked {
+                if case .failure(let error) = cooling {
+                    gameText("\(error)", FontName.regular, FontSize.small, Theme.stateRisk, k: k)
+                        .accessibilityIdentifier("problem")
+                        .at(r.minX + 12, r.minY, r.width - 24, r.height, k: k)
+                } else if card.state == .locked {
                     gameText(card.lockedText, FontName.regular, FontSize.small, Theme.muted, k: k)
                         .accessibilityIdentifier("lockedText")
                         .at(r.minX + 12, r.minY, r.width - 24, r.height, k: k)
