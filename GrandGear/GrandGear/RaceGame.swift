@@ -169,18 +169,22 @@ final class RaceGame: ObservableObject {
         return RaceRewards.earned(duelResult.outcome) ? "grand_gear_race_result_limit" : "grand_gear_race_result_no_reward"
     }
 
-    func coolLeftMs() -> Int64 {
+    func coolLeftMs() throws -> Int64 {
         guard let duel else { return 0 }
-        return (try? wallet.campaign.unpaidLeftMs(duel.race, carId: data.car.id, nowMs: wallet.now)) ?? 0
+        return try wallet.campaign.unpaidLeftMs(duel.race, carId: data.car.id, nowMs: wallet.now)
     }
 
     func hotLeftMs() -> Int64 { wallet.campaign.heat.hotLeftMs(data.car.id, wallet.now) }
 
     func again() {
-        if let duel, (try? wallet.campaign.needsWarning(duel.race, carId: data.car.id, nowMs: wallet.now)) == true {
-            asking = true
-        } else {
-            retry()
+        do {
+            if let duel, try wallet.campaign.needsWarning(duel.race, carId: data.car.id, nowMs: wallet.now) {
+                asking = true
+            } else {
+                retry()
+            }
+        } catch {
+            problem = "\(error)"
         }
     }
 

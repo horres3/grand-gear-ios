@@ -257,8 +257,11 @@ struct ResultPanel: View {
             }
             if let duel, duel.cooled {
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    let left = game.coolLeftMs()
-                    if left > 0 {
+                    let cooling = Result { try game.coolLeftMs() }
+                    let left = (try? cooling.get()) ?? 0
+                    if case .failure(let error) = cooling {
+                        small("\(error)", Theme.stateRisk).accessibilityIdentifier("problem")
+                    } else if left > 0 {
                         HStack(spacing: 12 * k) {
                             Drawing(side: 56) { $0.thermometer(0, -28, 56, Theme.accent2.color) }
                                 .frame(width: 40 * k, height: 56 * k)
@@ -379,7 +382,7 @@ struct ResultPanel: View {
             } else {
                 HStack(spacing: 16 * k) {
                     TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                        let left = game.coolLeftMs()
+                        let left = (try? game.coolLeftMs()) ?? 0
                         Button(action: { if armed { game.again() } }) {
                             if left > 0 {
                                 CoolingPlate(label: texts.get("grand_gear_race_button_retry"), leftMs: left, texts: texts, k: k)
@@ -394,7 +397,7 @@ struct ResultPanel: View {
                     Button(action: { if armed { leave() } }) {
                         Plate(
                             label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
-                            primary: game.coolLeftMs() > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
+                            primary: ((try? game.coolLeftMs()) ?? 0) > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
                         )
                     }
                     .buttonStyle(.plain)

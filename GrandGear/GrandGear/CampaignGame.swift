@@ -384,14 +384,14 @@ final class CampaignGame: ObservableObject {
 
     var playerCarId: String { data.cars[sheet.card.playerIndex].config.id }
 
-    func coolLeftMs() -> Int64 {
-        (try? campaign.unpaidLeftMs(sheet.card.race, carId: playerCarId, nowMs: wallet.now)) ?? 0
+    func coolLeftMs() throws -> Int64 {
+        try campaign.unpaidLeftMs(sheet.card.race, carId: playerCarId, nowMs: wallet.now)
     }
 
     func hotLeftMs() -> Int64 { campaign.heat.hotLeftMs(playerCarId, wallet.now) }
 
-    func needsWarning() -> Bool {
-        (try? campaign.needsWarning(sheet.card.race, carId: playerCarId, nowMs: wallet.now)) ?? false
+    func needsWarning() throws -> Bool {
+        try campaign.needsWarning(sheet.card.race, carId: playerCarId, nowMs: wallet.now)
     }
 
     static func shownState(_ campaign: Campaign, _ race: Int, hideTarget: Bool) throws -> StopState {
