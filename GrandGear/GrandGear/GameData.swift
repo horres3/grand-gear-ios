@@ -22,6 +22,7 @@ struct GameData {
     let suspension: SuspensionConfig
     let cluster: ClusterArt
     let cockpit: CockpitArt
+    let rears: [String: RearArt]
     let shiftLights: ShiftLights
     let economy: EconomyConfig
     let tune: TuneConfig
@@ -205,6 +206,7 @@ struct GameData {
             suspension: suspension,
             cluster: try ClusterArt(json: try text("race/cluster.json")),
             cockpit: try CockpitArt(json: try text("race/cockpit.json")),
+            rears: Dictionary(uniqueKeysWithValues: try carIds.map { ($0, try RearArts.parse(try text("\(RearArts.dir)/\($0).json"))) }),
             shiftLights: try ShiftLights(json: try text("race/shiftlights.json")),
             economy: economy,
             tune: tune,

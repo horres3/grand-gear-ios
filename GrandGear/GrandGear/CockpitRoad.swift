@@ -221,15 +221,21 @@ final class CockpitRoadNode: SKNode {
     private let dashes = SKShapeNode()
     private let lamps = SceneCanvas()
     private let glints = SceneCanvas()
+    private let rival: CockpitRivalNode?
 
-    init(art: CockpitArt, k: CGFloat, pixelsPerUnit: CGFloat, words: @escaping (CGContext) -> Void) {
+    init(art: CockpitArt, k: CGFloat, pixelsPerUnit: CGFloat, rival look: RivalLook? = nil, words: @escaping (CGContext) -> Void) {
         road = art.road
         self.k = k
+        rival = look.map { CockpitRivalNode(look: $0, road: art.road, k: k, width: art.cluster.size.width) }
         super.init()
         dashes.strokeColor = .clear
         dashes.fillColor = road.dashColor
         addChild(dashes)
         addChild(lamps.node)
+        if let rival {
+            rival.zPosition = 0.5
+            addChild(rival)
+        }
         let band = CGRect(x: 0, y: road.bandBottom, width: art.cluster.size.width, height: road.bandTop - road.bandBottom)
         let cover = SKSpriteNode(texture: SKTexture(image: Art.image(in: band, pixelsPerUnit: pixelsPerUnit) { ctx in
             Art.draw(art.front, in: ctx)
@@ -247,7 +253,8 @@ final class CockpitRoadNode: SKNode {
         nil
     }
 
-    func update(pathM: Double, framePathM: Double, speedMs: Double) {
+    func update(pathM: Double, framePathM: Double, speedMs: Double, rivalGapM: Double = 0) {
+        rival?.update(gapM: rivalGapM)
         let smear = CockpitRoad.smear(framePathM, CockpitRoad.dashStepM)
         drawDashes(CockpitRoad.phase(pathM, CockpitRoad.dashStepM), smear)
         lamps.begin()

@@ -284,7 +284,8 @@ final class RaceScene: SKScene {
     func setCabin(_ on: Bool) {
         cabinOn = on
         if on, cabin == nil {
-            let made = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: duel != nil, visible: size.width / stage.xScale, pixelsPerUnit: pixelsPerUnit)
+            let look = duel.flatMap { duel in data.rears[duel.opponent.id].map { RivalLook(art: $0, paint: CockpitRival.paint(duel.art)) } }
+            let made = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: duel != nil, visible: size.width / stage.xScale, pixelsPerUnit: pixelsPerUnit, rival: look)
             made.zPosition = 15
             stage.addChild(made)
             cabin = made
@@ -490,7 +491,7 @@ final class RaceScene: SKScene {
             cabin?.update(
                 rpm: race.rpm, speedMs: race.speed, gear: race.gear, shifting: race.shifting,
                 lampsShown: data.shiftLights.shown(car: data.car, rpm: race.rpm, seconds: shownSeconds), progress: progress, started: runner.started,
-                pathM: shownM, framePathM: framePathM
+                pathM: shownM, framePathM: framePathM, rivalGapM: duel != nil && runner.started ? rivalShownM - shownM : 0
             )
         }
         drawRival()

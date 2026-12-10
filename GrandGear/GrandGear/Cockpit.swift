@@ -149,6 +149,8 @@ final class CabinNode: SKNode {
     private static let gapTop: CGFloat = -10
     private static let gapPlateH: CGFloat = 36
     private static let gapPlatePad: CGFloat = 28
+    static let gapPlateLift: CGFloat = 4
+    static let gapPlateX = CockpitRival.gapPlateLeft - (Board.w - infoW) / 2
     private static let overZ: CGFloat = 20
 
     private let art: CockpitArt
@@ -173,7 +175,7 @@ final class CabinNode: SKNode {
     let info = SKNode()
     let marks: DuelMarks?
 
-    init(art: CockpitArt, car: CarConfig, texts: Texts, duel: Bool, visible: CGFloat, pixelsPerUnit: CGFloat) {
+    init(art: CockpitArt, car: CarConfig, texts: Texts, duel: Bool, visible: CGFloat, pixelsPerUnit: CGFloat, rival: RivalLook? = nil) {
         self.art = art
         marks = duel ? DuelMarks(radius: CabinNode.diamondR, labelTop: CabinNode.gapTop) : nil
         let k = CabinFrame(visible: visible, art: art.cluster.size).k
@@ -184,7 +186,7 @@ final class CabinNode: SKNode {
                 Art.text(texts.get(word.textKey), centre: word.centre, lineHeight: word.size * ClusterNode.fontScale, fontName: FontName.regular, color: word.color, in: ctx)
             }
         }
-        road = CockpitRoadNode(art: art, k: k, pixelsPerUnit: density, words: words)
+        road = CockpitRoadNode(art: art, k: k, pixelsPerUnit: density, rival: rival, words: words)
         picture = ClusterNode(art: art.cluster, car: car, texts: texts, pixelsPerUnit: density, scale: 1, framed: false, road: road, extra: words)
         let valueTop = CabinNode.infoH - 34
         func value(_ x: CGFloat, _ color: UIColor = Theme.text) -> SKLabelNode {
@@ -276,13 +278,13 @@ final class CabinNode: SKNode {
         marks.diamond.position = CGPoint(x: CabinNode.barInset + (CabinNode.infoW - CabinNode.barInset * 2) * CGFloat(share), y: CabinNode.barY + CabinNode.barH / 2)
         gapPlate.isHidden = !started
         guard marks.show(gap: gap, started: started, texts: texts) else { return }
-        let gapW = DuelMarks.labelGap + marks.label.frame.width
-        let plateW = gapW + CabinNode.gapPlatePad
-        let plateY = -CabinNode.gapPlateH - 4
+        let plateW = DuelMarks.labelGap + marks.label.frame.width + CabinNode.gapPlatePad
+        let plateX = CabinNode.gapPlateX
+        let plateY = -CabinNode.gapPlateLift - CabinNode.gapPlateH
         gapPlate.removeAllChildren()
-        gapPlate.addChild(CabinNode.plate(CGRect(x: CabinNode.infoW / 2 - plateW / 2, y: plateY, width: plateW, height: CabinNode.gapPlateH), 10, Theme.shade2))
-        gapPlate.addChild(CabinNode.plate(CGRect(x: CabinNode.infoW / 2 - plateW / 2 + 2, y: plateY + 2, width: plateW - 4, height: CabinNode.gapPlateH - 4), 8, Theme.panel))
-        let start = CabinNode.infoW / 2 - gapW / 2
+        gapPlate.addChild(CabinNode.plate(CGRect(x: plateX, y: plateY, width: plateW, height: CabinNode.gapPlateH), 10, Theme.shade2))
+        gapPlate.addChild(CabinNode.plate(CGRect(x: plateX + 2, y: plateY + 2, width: plateW - 4, height: CabinNode.gapPlateH - 4), 8, Theme.panel))
+        let start = plateX + CabinNode.gapPlatePad / 2
         marks.mark.position = CGPoint(x: start, y: CabinNode.gapY)
         marks.label.position.x = start + DuelMarks.labelGap
     }
@@ -325,8 +327,8 @@ final class CabinNode: SKNode {
         hint.position = CGPoint(x: visible / 2, y: 0)
     }
 
-    func update(rpm: Double, speedMs: Double, gear: Int, shifting: Bool, lampsShown: Int, progress: Double, started: Bool, pathM: Double, framePathM: Double) {
-        road.update(pathM: pathM, framePathM: framePathM, speedMs: speedMs)
+    func update(rpm: Double, speedMs: Double, gear: Int, shifting: Bool, lampsShown: Int, progress: Double, started: Bool, pathM: Double, framePathM: Double, rivalGapM: Double = 0) {
+        road.update(pathM: pathM, framePathM: framePathM, speedMs: speedMs, rivalGapM: rivalGapM)
         picture.update(rpm: rpm, speedMs: speedMs, gear: gear, shifting: shifting, lampsShown: lampsShown)
         let slot = GearLever.slot(gearIndex: gear, shifting: shifting)
         if slot != shownSlot {
