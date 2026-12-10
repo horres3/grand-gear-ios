@@ -346,8 +346,8 @@ final class CampaignScreenTests: XCTestCase {
         let wallet = world.wallet(data)
         let club = try data.campaign.racesOfMap(1)
         XCTAssertEqual(club.map { data.campaign.races[$0].id }, ["club_dyno", "club_king"])
-        XCTAssertEqual(try data.rivals.time(club[0]).bitPattern, 0x4040f97f3ca373f1)
-        XCTAssertEqual(try data.rivals.time(club[1]).bitPattern, 0x4040e60d7880f2fb)
+        XCTAssertEqual(try data.rivals.time(club[0]).bitPattern, 0x4040e9db75c817fe)
+        XCTAssertEqual(try data.rivals.time(club[1]).bitPattern, 0x4040d728530aae0f)
         XCTAssertFalse(BossRace.manualOnly(data.campaign, club[1]))
         for i in 0..<4 {
             let time = try data.rivals.time(i)

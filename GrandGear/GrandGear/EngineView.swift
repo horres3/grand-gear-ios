@@ -121,7 +121,7 @@ struct EngineView: View {
         switch action {
         case .choose: order(node.id, nil)
         case .refine: order(node.id, fitted)
-        case .swap: order(node.id, node.works.first { $0.id != fitted }?.id)
+        case .swap: order(node.id, EngineNodes.swapChoice(EngineNodes.variants(data, carIndex, node.id).map(\.id), fitted, Set(wallet.workshop.shelf(carId).keys)))
         case .cancel:
             guard let number = view.order?.number else { return }
             if case .cancelled = wallet.cancelWork(number) { say(texts.get("grand_gear_engine_cancelled")) } else { say(texts.get("grand_gear_shop_started")) }
@@ -256,7 +256,7 @@ struct EngineView: View {
             engineLine(status(views[i]), x + 68, top - 52, w - 82, .leading, statusColor(views[i]), k: k).accessibilityIdentifier("engineStatus\(i)")
         }
         let view = views[open]
-        let kinds = actions(view, nodes[open].works.count)
+        let kinds = actions(view, EngineNodes.variants(data, carIndex, nodes[open].id).count)
         let bottom = cardTop(open) - EngineView.openH + 12
         let width = (w - 28 - CGFloat(kinds.count - 1) * 10) / CGFloat(Swift.max(kinds.count, 1))
         ForEach(kinds.indices, id: \.self) { j in
@@ -345,7 +345,7 @@ struct EngineOrderView: View {
         self.carIndex = carIndex
         self.nodeId = nodeId
         self.back = back
-        let variants = data.works.nodes.first { $0.id == nodeId }?.works ?? []
+        let variants = EngineNodes.variants(data, carIndex, nodeId)
         _selected = State(initialValue: Swift.max(variants.firstIndex { $0.id == preselect } ?? 0, 0))
         let kit = variants.first.flatMap { try? data.works.kitOf($0.id) } ?? ""
         _tier = State(initialValue: EngineOrders.firstTier(wallet.economy, kit))
@@ -353,7 +353,7 @@ struct EngineOrderView: View {
 
     private var texts: Texts { data.texts }
     private var words: EngineTexts { EngineTexts(texts: texts) }
-    private var variants: [EngineWork] { data.works.nodes.first { $0.id == nodeId }?.works ?? [] }
+    private var variants: [EngineWork] { EngineNodes.variants(data, carIndex, nodeId) }
     private var kit: String { variants.first.flatMap { try? data.works.kitOf($0.id) } ?? "" }
     private var kitPrice: Int { wallet.economy.config.parts.first { $0.id == kit }?.price ?? 0 }
     private var carId: String { data.cars[carIndex].config.id }
@@ -469,7 +469,12 @@ struct EngineOrderView: View {
         let p = shop.price(carId, variants[selected].id)
         let stop = refusal()
         let offersKit = stop == .noKit && noKits
-        let priceText = p.map { $0.kind == .swap ? texts.get("grand_gear_order_price_free") : texts.format("grand_gear_order_price", String($0.kits), texts.integer($0.fee)) } ?? ""
+        let takesKit = (p?.kits ?? 1) > 0
+        let priceText = p.map {
+            $0.kind == .swap
+                ? texts.get("grand_gear_order_price_free")
+                : $0.kits == 0 ? texts.format("grand_gear_order_price_fee", texts.integer($0.fee)) : texts.format("grand_gear_order_price", String($0.kits), texts.integer($0.fee))
+        } ?? ""
         let label = offersKit
             ? texts.format("grand_gear_order_buy_kit", texts.integer(kitPrice))
             : texts.get(p?.kind == .refine ? "grand_gear_order_button_refine" : p?.kind == .swap ? "grand_gear_order_button_swap" : "grand_gear_order_button_new")
@@ -479,8 +484,10 @@ struct EngineOrderView: View {
         engineLine(texts.format("grand_gear_order_subtitle", car.name), 250, 644, 980, .leading, Theme.muted, k: k)
         ForEach(variants.indices, id: \.self) { i in card(i, k: k) }
         enginePlate(Theme.shade2, 30, 96, 1220, 140, k: k)
-        engineLine(texts.get("grand_gear_order_price_label"), EngineOrderView.chipX, 224, 400, .leading, Theme.muted, k: k)
-        ForEach(PartTier.allCases.indices, id: \.self) { i in
+        if takesKit {
+            engineLine(texts.get("grand_gear_order_price_label"), EngineOrderView.chipX, 224, 400, .leading, Theme.muted, k: k)
+        }
+        ForEach(takesKit ? Array(PartTier.allCases.indices) : [], id: \.self) { i in
             let t = PartTier.allCases[i]
             let x = EngineOrderView.chipX + CGFloat(i) * (EngineOrderView.chipW + 10)
             ZStack {

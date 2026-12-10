@@ -139,17 +139,17 @@ final class EngineScreenTests: XCTestCase {
     func testTheCardListsOnlyWhatAWorkChangesAndMarksWhatHurts() throws {
         let works = try data.works
         func rows(_ id: String) throws -> [String] { try EngineOrders.rows(try works.work(id)).map { "\($0.kind) \($0.value) \($0.good)" } }
-        XCTAssertEqual(try rows("pistons_light"), ["redline 400.0 true", "inertia -0.06 true", "highTorque 0.015 true", "knock -0.005 false"])
+        XCTAssertEqual(try rows("pistons_light"), ["redline 400.0 true", "inertia -0.06 true", "highTorque 0.03 true", "knock -0.005 false"])
         XCTAssertEqual(try rows("pistons_short"), ["torque -0.005 false", "knock 0.02 true"])
-        XCTAssertEqual(try rows("flywheel_light"), ["inertia -0.2 true", "launchGrip -0.015 false", "launchRpm -0.03 false"])
-        XCTAssertEqual(try rows("crank_balance"), ["redline 200.0 true", "highTorque 0.01 true"])
+        XCTAssertEqual(try rows("flywheel_light"), ["inertia -0.2 true", "launchGrip -0.0075 false", "launchRpm -0.015 false"])
+        XCTAssertEqual(try rows("crank_balance"), ["redline 200.0 true", "highTorque 0.02 true"])
     }
 
     func testTheCardPromisesTheGainAtTheBestShiftPoints() throws {
         let d = try data
         let kaze = try kaze()
-        XCTAssertEqual(hundredths(try gain("pistons_light", 0, .factorySetup, Sim.halfMileM)), -0.09, accuracy: 1e-9)
-        XCTAssertEqual(hundredths(try gain("pistons_light", 0, .factorySetup, Sim.mileM)), -0.16, accuracy: 1e-9)
+        XCTAssertEqual(hundredths(try gain("pistons_light", 0, .factorySetup, Sim.halfMileM)), -0.15, accuracy: 1e-9)
+        XCTAssertEqual(hundredths(try gain("pistons_light", 0, .factorySetup, Sim.mileM)), -0.27, accuracy: 1e-9)
         XCTAssertGreaterThan(try gain("pistons_short", 0, .factorySetup, Sim.mileM), 0.03)
         XCTAssertLessThan(try gain("pistons_short", 1, .factorySetup, Sim.mileM), -0.09)
 
@@ -243,14 +243,62 @@ final class EngineScreenTests: XCTestCase {
         XCTAssertEqual(EngineGate.badge(false, shop, nowMs: t0 + 121 * minute), EngineBadge(open: false, leftMs: nil, ready: false))
     }
 
+    func testEveryWorkOfTheCatalogueHasANameAndALineInBothLanguages() throws {
+        let works = try data.works.works
+        for language in ["en", "ru"] {
+            let words = EngineTexts(texts: try GameData.load(preferredLanguages: [language]).texts)
+            for work in works {
+                XCTAssertNotEqual(words.work(work.id), work.id, "\(language) \(work.id)")
+                XCTAssertFalse(words.about(work.id).isEmpty, "\(language) \(work.id)")
+            }
+        }
+    }
+
+    func testTheSwapButtonOpensTheWorkFromTheShelfFirst() {
+        let pistons = ["pistons_light", "pistons_short", "pistons_tall"]
+        XCTAssertEqual(EngineNodes.swapChoice(pistons, "pistons_tall", ["pistons_short"]), "pistons_short")
+        XCTAssertEqual(EngineNodes.swapChoice(pistons, "pistons_tall", []), "pistons_light")
+        XCTAssertEqual(EngineNodes.swapChoice(pistons, "pistons_light", ["pistons_tall", "flywheel_light"]), "pistons_tall")
+        XCTAssertNil(EngineNodes.swapChoice(["pistons_light"], "pistons_light", []))
+    }
+
+    func testAnAspiratedCarIsOfferedTallPistonsAndEveryCarTheStrokerCrank() throws {
+        let d = try data
+        for i in d.cars.indices {
+            let pistons = EngineNodes.variants(d, i, "pistons").map(\.id)
+            XCTAssertEqual(pistons.contains("pistons_tall"), ["zephyr_37", "vanguard_v8"].contains(d.cars[i].config.id), d.cars[i].config.id)
+            XCTAssertEqual(EngineNodes.variants(d, i, "crank").map(\.id), ["crank_balance", "crank_stroke"])
+        }
+        XCTAssertEqual(d.aspirated, ["zephyr_37", "vanguard_v8"])
+    }
+
+    func testABuiltEngineLightsItsLampAtTheBestShiftPointAndAFactoryOneKeepsItsFile() throws {
+        var d = try data
+        let factory = d.built(0)
+        XCTAssertEqual(factory.shiftLightRpm, d.cars[0].config.shiftLightRpm)
+        let engine = try EngineBuild.car(d.cars[0].config, d.works, try EngineSetup(quality: ["pistons_light": 1.0]))
+        try d.fitEngine(engine.id, engine: engine, ecu: factory.ecu)
+        let built = d.built(0)
+        XCTAssertEqual(built, try ShiftSearch.lit(engine, suspension: d.suspension))
+        XCTAssertNotEqual(built.shiftLightRpm, engine.shiftLightRpm)
+        let maps = EcuMaps(fuel: try EcuMap(cells: factory.ecu.fuel.cells.map { $0 + 0.01 }), ignition: factory.ecu.ignition)
+        try d.flashMaps(engine.id, maps)
+        var flashed = engine
+        flashed.ecu = maps
+        XCTAssertEqual(d.built(0), try ShiftSearch.lit(flashed, suspension: d.suspension))
+        try d.fitEngine(engine.id, engine: nil, ecu: maps)
+        XCTAssertEqual(d.built(0).shiftLightRpm, d.cars[0].config.shiftLightRpm)
+        XCTAssertEqual(d.built(0).shiftRpm, d.cars[0].config.shiftRpm)
+    }
+
     func testTheWordsOfTheEngineScreensReadInBothLanguages() throws {
         let en = EngineTexts(texts: try data.texts)
         let ru = EngineTexts(texts: try GameData.load(preferredLanguages: ["ru"]).texts)
         let works = try data.works
         let rows = try EngineOrders.rows(try works.work("pistons_light"))
-        XCTAssertEqual(rows.map(en.value), ["+400 rpm", "-6%", "+1.5%", "less"])
+        XCTAssertEqual(rows.map(en.value), ["+400 rpm", "-6%", "+3%", "less"])
         XCTAssertEqual(rows.map(ru.value).first?.hasPrefix("+400"), true)
-        XCTAssertEqual(ru.value(rows[2]), "+1,5 %")
+        XCTAssertEqual(ru.value(rows[2]), "+3 %")
         XCTAssertEqual(en.duration(7_200_000), "2 h 00 min")
         XCTAssertEqual(en.duration(2_700_000), "45 min")
         XCTAssertEqual(en.retry(60_001), "Fit again in 2 min")

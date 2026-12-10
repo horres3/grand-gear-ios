@@ -33,7 +33,7 @@ final class CampaignRivals {
 
     func time(_ race: Int) throws -> Double {
         if let time = times[race] { return time }
-        let time = try ShareBuild.opponentTime(races[race], cars: factory, tune: tune, suspension: suspension, works: works)
+        let time = try ShareBuild.time(try opponent(race), races[race], suspension: suspension)
         times[race] = time
         return time
     }

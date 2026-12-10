@@ -36,24 +36,65 @@ struct GameData {
     let balance: BalanceConfig
     let infobook: [InfobookPageSpec]
     let achievements: AchievementConfig
-    var engines: [String: CarConfig] = [:]
-    var flashed: [String: EcuMaps] = [:]
+    private(set) var engines: [String: CarConfig] = [:]
+    private(set) var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
-    var tuned: [String: Suspension] = [:]
-    var gears: [String: TransmissionSpec] = [:]
+    private(set) var tuned: [String: Suspension] = [:]
+    private(set) var gears: [String: TransmissionSpec] = [:]
     var gearShare: [String: Double] = [:]
+    private var lit: [String: CarConfig] = [:]
 
     var factoryCar: CarConfig { cars[carIndex].config }
 
     var car: CarConfig { built(carIndex) }
 
     func built(_ index: Int) -> CarConfig {
+        lit[cars[index].config.id] ?? composed(index)
+    }
+
+    private func composed(_ index: Int) -> CarConfig {
         var car = engines[cars[index].config.id] ?? cars[index].config
         if let maps = flashed[car.id] { car.ecu = maps }
         if let suspension = tuned[car.id] { car.suspension = suspension }
         if let transmission = gears[car.id] { car.transmission = transmission }
         return car
     }
+
+    private mutating func relight(_ carId: String) throws {
+        guard let index = cars.firstIndex(where: { $0.config.id == carId }) else { throw SimError("no car \(carId)") }
+        lit[carId] = try ShiftSearch.lit(composed(index), suspension: suspension)
+    }
+
+    mutating func fitEngine(_ carId: String, engine: CarConfig?, ecu: EcuMaps) throws {
+        var next = self
+        next.engines[carId] = engine
+        next.flashed[carId] = ecu
+        try next.relight(carId)
+        self = next
+    }
+
+    mutating func flashMaps(_ carId: String, _ maps: EcuMaps) throws {
+        var next = self
+        next.flashed[carId] = maps
+        try next.relight(carId)
+        self = next
+    }
+
+    mutating func setSuspension(_ carId: String, _ suspension: Suspension) throws {
+        var next = self
+        next.tuned[carId] = suspension
+        try next.relight(carId)
+        self = next
+    }
+
+    mutating func setGears(_ carId: String, _ transmission: TransmissionSpec) throws {
+        var next = self
+        next.gears[carId] = transmission
+        try next.relight(carId)
+        self = next
+    }
+
+    var aspirated: Set<String> { Set(cars.map(\.config).filter(\.aspirated).map(\.id)) }
 
     var carArt: CarArt { cars[carIndex].art }
 
@@ -84,6 +125,7 @@ struct GameData {
     mutating func restore(_ saves: [String: CarSave], _ shop: Workshop) throws {
         var next = self
         next.engines = [:]
+        next.lit = [:]
         for entry in cars {
             let setup = try shop.setup(entry.config.id)
             let car = setup.factory ? entry.config : try EngineBuild.car(entry.config, works, setup)
@@ -97,6 +139,7 @@ struct GameData {
             next.flashShare[car.id] = save.flashShare
             next.gearShare[car.id] = save.gearShare
         }
+        for entry in cars { try next.relight(entry.config.id) }
         self = next
     }
 
@@ -142,8 +185,9 @@ struct GameData {
         let campaign = try CampaignLoader.fromJson(campaignText)
         let works = try EngineWorksLoader.fromJson(try text("tune/engineworks.json"))
         for car in cars { try works.check(car.config) }
-        try Workshop(works).check(economy)
-        try campaign.check(cars: Set(carIds), works: works)
+        let aspirated = Set(cars.map(\.config).filter(\.aspirated).map(\.id))
+        try Workshop(works, aspirated: aspirated).check(economy)
+        try campaign.check(cars: Set(carIds), works: works, aspirated: aspirated)
         guard let topRoot = try Json.parse(try text("campaign/car-top.json")).object else { throw SimError("car top: the root must be an object") }
         let look = try CampaignLooks.parse(campaignText).only(campaign)
         let tune = try TuneLoader.fromJson(try text("tune/stage1.json"))

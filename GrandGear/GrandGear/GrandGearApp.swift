@@ -13,7 +13,7 @@ final class Boot: ObservableObject {
         do {
             let loaded = try GameData.load()
             let wallet = Wallet(
-                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, achievements: loaded.achievements, time: time, store: store, seed: seed, newGame: newGame
+                config: loaded.economy, campaign: loaded.campaign, works: loaded.works, aspirated: loaded.aspirated, achievements: loaded.achievements, time: time, store: store, seed: seed, newGame: newGame
             ) { saves, shop in
                 var probe = loaded
                 try probe.restore(saves, shop)
@@ -233,9 +233,13 @@ struct RootView: View {
 
     private func closeTune(_ game: TuneGame, _ maps: EcuMaps?) {
         if let maps {
-            data.flashed[game.car.id] = maps
-            data.flashShare[game.car.id] = game.result.map { $0.knock ? 0.0 : $0.score } ?? 0.0
-            wallet.carsChanged(data)
+            do {
+                try data.flashMaps(game.car.id, maps)
+                data.flashShare[game.car.id] = game.result.map { $0.knock ? 0.0 : $0.score } ?? 0.0
+                wallet.carsChanged(data)
+            } catch {
+                failure = "\(error)"
+            }
         }
         tune = nil
     }
@@ -271,9 +275,13 @@ struct RootView: View {
 
     private func closeFlash(_ game: FlashBarGame) {
         if let gain = game.gain {
-            data.flashed[game.car.id] = gain.maps
-            data.flashShare[game.car.id] = gain.share
-            wallet.carsChanged(data)
+            do {
+                try data.flashMaps(game.car.id, gain.maps)
+                data.flashShare[game.car.id] = gain.share
+                wallet.carsChanged(data)
+            } catch {
+                failure = "\(error)"
+            }
         }
         if !game.lesson, !game.practice, game.run.finished { wallet.flashEnded(game.run.outcome) }
         if game.lesson, !game.practice, game.run.finished { wallet.onboardingEvent(.flashDone) }
@@ -304,8 +312,12 @@ struct RootView: View {
 
     private func closeRig(_ game: SuspensionRigGame) {
         if let installed = game.installed {
-            data.tuned[game.car.id] = installed
-            wallet.carsChanged(data)
+            do {
+                try data.setSuspension(game.car.id, installed)
+                wallet.carsChanged(data)
+            } catch {
+                failure = "\(error)"
+            }
         }
         rig = nil
     }
@@ -346,9 +358,13 @@ struct RootView: View {
     private func closeGearbox(_ game: GearboxRunGame) {
         if !game.practice, game.run.finished { wallet.gearboxEnded(game.run.hits, shifts: game.shifts) }
         if let gears = game.gears, let share = game.gain {
-            data.gears[game.car.id] = gears
-            data.gearShare[game.car.id] = share
-            wallet.carsChanged(data)
+            do {
+                try data.setGears(game.car.id, gears)
+                data.gearShare[game.car.id] = share
+                wallet.carsChanged(data)
+            } catch {
+                failure = "\(error)"
+            }
         }
         gearbox = nil
     }
@@ -396,10 +412,17 @@ struct RootView: View {
     }
 
     private func installWork(_ order: WorkOrder, _ outcome: FitOutcome, _ built: (engine: CarConfig?, ecu: EcuMaps)?) -> InstallResult {
+        guard let built else { return wallet.installWork(order.number, outcome) }
+        var next = data
+        do {
+            try next.fitEngine(order.carId, engine: built.engine, ecu: built.ecu)
+        } catch {
+            NSLog("Engine: the part is not fitted: %@", "\(error)")
+            return .unknownOrder
+        }
         let result = wallet.installWork(order.number, outcome)
-        guard case .fitted = result, let built else { return result }
-        data.engines[order.carId] = built.engine
-        data.flashed[order.carId] = built.ecu
+        guard case .fitted = result else { return result }
+        data = next
         wallet.carsChanged(data)
         return result
     }
@@ -410,20 +433,18 @@ struct RootView: View {
             let i = data.cars.firstIndex(where: { $0.config.id == order.carId })
         else { return wallet.swapWork(number) }
         let carId = order.carId
-        let engine: CarConfig?
-        let ecu: EcuMaps
+        var next = data
         do {
             let setup = try EngineOrders.withWork(data.works, try shop.setup(carId), order.workId, quality)
-            ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
-            engine = setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup)
+            let ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
+            try next.fitEngine(carId, engine: setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup), ecu: ecu)
         } catch {
             NSLog("Engine: the swap is not made: %@", "\(error)")
             return .unknownOrder
         }
         let result = wallet.swapWork(number)
         guard case .fitted = result else { return result }
-        data.engines[carId] = engine
-        data.flashed[carId] = ecu
+        data = next
         wallet.carsChanged(data)
         return result
     }

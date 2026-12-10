@@ -62,9 +62,9 @@ final class CarSaveRestoreTests: XCTestCase {
 
     private static let withWorks = String(android.dropLast()) + workshop + "}"
 
-    private static let builtHalfMile: [String: UInt64] = ["kaze_sx2": 0x4035b169647d38db, "apex_ultra": 0x403534c944885b6c]
+    private static let builtHalfMile: [String: UInt64] = ["kaze_sx2": 0x4035b1bdb732bd2c, "apex_ultra": 0x4035354beb795034]
 
-    private static let builtEngine: [String: [UInt64]] = ["kaze_sx2": [0x40bc200000000000, 0x40b9c80000000000], "apex_ultra": [0x40bae00000000000, 0x40baae0000000000]]
+    private static let builtEngine: [String: [UInt64]] = ["kaze_sx2": [0x40bc200000000000, 0x40ba280000000000], "apex_ultra": [0x40bae00000000000, 0x40ba340000000001]]
 
     func testAnAndroidSaveWithEngineWorksBuildsTheEnginesAndKeepsTheWorkshop() throws {
         let world = TestWorld()

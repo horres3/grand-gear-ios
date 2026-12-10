@@ -29,20 +29,20 @@ final class Wallet: ObservableObject {
     private var carProgress: [CarProgress] = []
 
     init(
-        config: EconomyConfig, campaign: CampaignConfig, works: EngineWorksConfig, achievements: AchievementConfig, time: GameTime, store: UserDefaults, seed: Int64,
-        newGame: Onboarding = .start, cars check: ([String: CarSave], Workshop) throws -> Void = { _, _ in }
+        config: EconomyConfig, campaign: CampaignConfig, works: EngineWorksConfig, aspirated: Set<String> = [], achievements: AchievementConfig, time: GameTime,
+        store: UserDefaults, seed: Int64, newGame: Onboarding = .start, cars check: ([String: CarSave], Workshop) throws -> Void = { _, _ in }
     ) {
         self.time = time
         self.store = store
         economy = Economy(config, seed: seed)
         self.campaign = Campaign(campaign)
-        workshop = Workshop(works)
+        workshop = Workshop(works, aspirated: aspirated)
         achievementRules = AchievementRules(config: achievements)
         onboarding = newGame
         if let text = store.string(forKey: Wallet.saveKey), !text.isEmpty {
             do {
                 let saved = try GameSave.decode(text)
-                let shop = Workshop(works)
+                let shop = Workshop(works, aspirated: aspirated)
                 try shop.restore(saved.workshop ?? WorkshopSnapshot())
                 try check(saved.cars, shop)
                 if let progress = saved.campaign { try Campaign(campaign).restore(progress) }

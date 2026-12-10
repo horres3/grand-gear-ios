@@ -142,13 +142,18 @@ public final class Workshop {
     private var done: Set<String> = []
     private var placed = 0
 
-    public init(_ config: EngineWorksConfig) {
+    private let aspirated: Set<String>
+
+    public init(_ config: EngineWorksConfig, aspirated: Set<String> = []) {
         self.config = config
+        self.aspirated = aspirated
     }
 
     private func known(_ workId: String) -> Bool { config.works.contains { $0.id == workId } }
 
     private func work(_ workId: String) -> EngineWork? { config.works.first { $0.id == workId } }
+
+    private func fits(_ carId: String, _ workId: String) -> Bool { work(workId)?.fits(aspirated: aspirated.contains(carId)) ?? true }
 
     private func endsMs(_ nowMs: Int64) -> [Int64] {
         var ends: [Int64] = []
@@ -211,11 +216,11 @@ public final class Workshop {
     }
 
     public func price(_ carId: String, _ workId: String) -> WorkPrice? {
-        guard let work = work(workId) else { return nil }
+        guard let work = work(workId), fits(carId, workId) else { return nil }
         let full = Int64(work.minutes) * workshopMsPerMinute
         let share = config.shop.refineShare
         if fitted(carId)[workId] != nil {
-            return WorkPrice(kind: .refine, kits: work.kits, fee: Int(javaRound(Double(work.fee) * share)), durationMs: Swift.max(javaRound(Double(full) * share), 1))
+            return WorkPrice(kind: .refine, kits: Swift.min(work.kits, config.shop.refineKits), fee: Int(javaRound(Double(work.fee) * share)), durationMs: Swift.max(javaRound(Double(full) * share), 1))
         }
         if shelf(carId)[workId] != nil { return WorkPrice(kind: .swap, kits: 0, fee: 0, durationMs: config.shop.swapMs) }
         return WorkPrice(kind: .new, kits: work.kits, fee: work.fee, durationMs: full)
@@ -245,7 +250,7 @@ public final class Workshop {
         done.insert(opId)
         placed += 1
         let order = WorkOrder(
-            number: placed, carId: carId, workId: workId, kind: price.kind, tier: tier, kits: price.kits, fee: price.fee, notBeforeMs: nowMs,
+            number: placed, carId: carId, workId: workId, kind: price.kind, tier: price.kits == 0 ? .common : tier, kits: price.kits, fee: price.fee, notBeforeMs: nowMs,
             durationMs: price.durationMs
         )
         orders.append(order)
@@ -371,10 +376,12 @@ public final class Workshop {
         for (carId, car) in from.cars {
             try require((Array(car.fitted.values) + Array(car.shelf.values)).allSatisfy { $0 > 0 && $0 <= 1 }, "workshop save: quality of \(carId) must be in (0, 1]")
             try require(!car.fitted.keys.contains { car.shelf[$0] != nil }, "workshop save: \(carId) holds a work both fitted and on the shelf")
+            try require((Array(car.fitted.keys) + Array(car.shelf.keys)).allSatisfy { fits(carId, $0) }, "workshop save: \(carId) holds a work that does not fit its engine")
             let nodes = try car.fitted.keys.filter(known).map { try config.nodeOf($0) }
             try require(Set(nodes).count == nodes.count, "workshop save: \(carId) has two works in one node")
         }
         let active = from.orders.filter { known($0.workId) }
+        try require(active.allSatisfy { fits($0.carId, $0.workId) }, "workshop save: an order does not fit the engine of its car")
         let pairs = try active.map { "\($0.carId)\u{0}\(try config.nodeOf($0.workId))" }
         try require(Set(pairs).count == active.count, "workshop save: two orders for one node")
         for order in active {
@@ -396,7 +403,12 @@ public final class Workshop {
             let extra = CarEngine(fitted: car.fitted.filter { !known($0.key) }, shelf: car.shelf.filter { !known($0.key) })
             if !extra.fitted.isEmpty || !extra.shelf.isEmpty { laterCars[carId] = extra }
         }
-        orders = from.orders
+        orders = from.orders.map {
+            $0.kits == 0 ? WorkOrder(
+                number: $0.number, carId: $0.carId, workId: $0.workId, kind: $0.kind, tier: .common, kits: $0.kits, fee: $0.fee, notBeforeMs: $0.notBeforeMs,
+                durationMs: $0.durationMs, cutMs: $0.cutMs, retryAtMs: $0.retryAtMs
+            ) : $0
+        }
         placed = from.placed
         strippedNodes = Set(from.stripped)
     }
