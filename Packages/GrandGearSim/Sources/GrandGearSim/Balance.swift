@@ -31,6 +31,7 @@ public struct BalanceConfig: Equatable {
         try require(weights >= 1 && attempts >= 1, "balance: at least one weight and one attempt")
         try require((1...weights).contains(purpleHits), "balance: purple hits must be between 1 and the number of weights")
         try require(turnS > 0 && turnFactor > 0 && turnFactor <= 1, "balance: bad turn numbers")
+        try require(turnS / Sim.dt < Double(Int32.max), "balance: the turn time is too long")
         try require(purpleWidth > 0 && purpleWidth < blueWidth, "balance: the purple band must fit the blue zone")
         try require(rareBlueWidth > blueWidth, "balance: the rare blue zone must be wider")
         try require(epicPurpleWidth > purpleWidth && epicPurpleWidth < blueWidth, "balance: the epic purple band must be wider and fit the blue zone")

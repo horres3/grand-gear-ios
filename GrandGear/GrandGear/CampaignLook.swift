@@ -59,6 +59,9 @@ struct CampaignLook {
     func only(_ config: CampaignConfig) throws -> CampaignLook {
         let shown = try config.maps.map { map in
             guard let look = maps.first(where: { $0.id == map.id }) else { throw SimError("campaign look: map \(map.id) is missing") }
+            guard look.stops.count == map.raceIds.count else {
+                throw SimError("campaign look: map \(map.id) draws \(look.stops.count) stops for \(map.raceIds.count) races")
+            }
             return look
         }
         return CampaignLook(sources: sources, paints: paints, sizes: sizes, maps: shown)

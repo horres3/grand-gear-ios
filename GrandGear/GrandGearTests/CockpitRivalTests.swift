@@ -144,6 +144,14 @@ final class CockpitRivalTests: XCTestCase {
         XCTAssertThrowsError(try RearArts.parse(#"{"shapes":[{"c":"paint","r":[0,0,1,1]}],"outline":[0,0,1,0]}"#))
     }
 
+    func testAShapeWithAnOddNumberOfCoordinatesIsAnError() throws {
+        let text = try self.text("cars/art/rear/kaze_sx2.json")
+        guard let range = text.range(of: #""p"\s*:\s*\["#, options: .regularExpression) else { return XCTFail("no p shape") }
+        let broken = text.replacingCharacters(in: range, with: text[range] + "1, ")
+        XCTAssertThrowsError(try RearArts.parse(broken))
+        XCTAssertNoThrow(try RearArts.parse(text))
+    }
+
     func testTheRivalPaintComesFromItsBodyAndIsNotTheTailLampColour() throws {
         let want = ["kaze_sx2": "093b29", "apex_ultra": "ffd2b4", "zephyr_37": "eff3f1", "horizon_gtx": "3d75ee", "vanguard_v8": "2c2f31"]
         for id in CockpitRivalTests.cars {
