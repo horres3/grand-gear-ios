@@ -2,16 +2,26 @@ import SpriteKit
 
 final class SceneCanvas {
     private static let oval = SceneCanvas.texture(size: 64) { $0.fillEllipse(in: CGRect(x: 0, y: 0, width: 64, height: 64)) }
-    private static var rounds: [CGFloat: SKTexture] = [:]
+    private static var rounds: [RoundKey: SKTexture] = [:]
 
     let node = SKNode()
     private var sprites: [SKSpriteNode] = []
     private var used = 0
 
+    private struct RoundKey: Hashable {
+        let w: CGFloat
+        let h: CGFloat
+        let radius: CGFloat
+    }
+
     private static func texture(size: CGFloat, _ draw: (CGContext) -> Void) -> SKTexture {
+        texture(width: size, height: size, draw)
+    }
+
+    private static func texture(width: CGFloat, height: CGFloat, _ draw: (CGContext) -> Void) -> SKTexture {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
-        let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).image { ctx in
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { ctx in
             UIColor.white.setFill()
             draw(ctx.cgContext)
         }
@@ -43,17 +53,14 @@ final class SceneCanvas {
     }
 
     func roundRect(_ color: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, radius: CGFloat, alpha: CGFloat = 1) {
-        let side = radius * 2 + 2
-        let texture = SceneCanvas.rounds[radius] ?? SceneCanvas.texture(size: side) {
-            $0.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: side, height: side), cornerWidth: radius, cornerHeight: radius, transform: nil))
+        let key = RoundKey(w: w, h: h, radius: radius)
+        let texture = SceneCanvas.rounds[key] ?? SceneCanvas.texture(width: w, height: h) {
+            $0.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerWidth: radius, cornerHeight: radius, transform: nil))
             $0.fillPath()
         }
-        SceneCanvas.rounds[radius] = texture
+        SceneCanvas.rounds[key] = texture
         let s = next(color, alpha: alpha, texture: texture)
-        s.size = CGSize(width: side, height: side)
-        s.centerRect = CGRect(x: radius / side, y: radius / side, width: 2 / side, height: 2 / side)
-        s.xScale = w / side
-        s.yScale = h / side
+        s.size = CGSize(width: w, height: h)
         s.position = CGPoint(x: x, y: y)
     }
 
@@ -73,11 +80,6 @@ final class SceneCanvas {
         if s.texture !== texture {
             s.texture = texture
             s.colorBlendFactor = texture == nil ? 0 : 1
-        }
-        if s.xScale != 1 || s.yScale != 1 {
-            s.xScale = 1
-            s.yScale = 1
-            s.centerRect = CGRect(x: 0, y: 0, width: 1, height: 1)
         }
         var a: CGFloat = 1
         color.getRed(nil, green: nil, blue: nil, alpha: &a)
