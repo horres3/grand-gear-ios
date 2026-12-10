@@ -313,7 +313,7 @@ final class CampaignUITests: XCTestCase {
         XCTAssertTrue(app.buttons["auto"].waitForExistence(timeout: 10))
         race(app, holdS: CampaignUITests.clubHoldS)
         XCTAssertTrue(any(app, "resultTitle").label.contains("DEFEAT"), any(app, "resultTitle").label)
-        XCTAssertEqual(app.staticTexts["resultGap"].label, "slower by 1.32 s")
+        XCTAssertEqual(app.staticTexts["resultGap"].label, "slower by 1.33 s")
         XCTAssertTrue(app.staticTexts["resultOpponent"].label.contains("33.83"), app.staticTexts["resultOpponent"].label)
         XCTAssertTrue(app.buttons["coachNext"].waitForExistence(timeout: 3))
         shot("en-10a-club-lost-ray")

@@ -380,7 +380,7 @@ final class TuneScreenTests: XCTestCase {
         XCTAssertEqual(stock.ecu, .neutral)
         XCTAssertTrue(DynoScales(stock).factory.isEmpty)
         let maps = try data.tune.maps(try Tune(fuel: [1.08, 1.08, 1.08], ignition: [1.04, 1.05, 1.06]))
-        data.flashed[stock.id] = maps
+        try data.flashMaps(stock.id, maps)
         XCTAssertEqual(data.car.ecu, maps)
         XCTAssertEqual(data.factoryCar.ecu, .neutral)
         data.carIndex = 1

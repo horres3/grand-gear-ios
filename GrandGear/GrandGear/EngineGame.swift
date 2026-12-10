@@ -64,7 +64,7 @@ enum EngineNodes {
     }
 
     static func variants(_ data: GameData, _ carIndex: Int, _ nodeId: String) -> [EngineWork] {
-        (try? data.works.variants(nodeId, aspirated: data.cars[carIndex].config.aspirated)) ?? []
+        data.works.nodes.first { $0.id == nodeId }?.works.filter { $0.fits(aspirated: data.cars[carIndex].config.aspirated) } ?? []
     }
 
     static func tier(_ config: EngineWorksConfig, _ quality: Double) -> PartTier {

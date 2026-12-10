@@ -125,7 +125,7 @@ final class GearboxRunScreenTests: XCTestCase {
         let index = try XCTUnwrap(data.cars.firstIndex { $0.config.id == "horizon_gtx" })
         data.carIndex = index
         let gears = try GearboxCheck.shareGears(data.car, share: 0.3)
-        data.gears["horizon_gtx"] = gears
+        try data.setGears("horizon_gtx", gears)
         XCTAssertEqual(data.car.transmission, gears)
         XCTAssertEqual(data.car.factoryTransmission, data.factoryCar.transmission)
         game = try GearboxRunGame(car: data.car, cfg: data.gearbox, suspension: data.suspension, texts: data.texts, tier: .rare, current: 0.3, seed: 1)
@@ -140,9 +140,9 @@ final class GearboxRunScreenTests: XCTestCase {
             stiffnessNPerM: factory.suspension.stiffnessNPerM, dampingNsPerM: factory.suspension.dampingNsPerM, clearanceM: factory.suspension.clearanceM - 0.01
         )
         let gears = try GearboxCheck.shareGears(factory, share: 0.5)
-        data.flashed[factory.id] = maps
-        data.tuned[factory.id] = suspension
-        data.gears[factory.id] = gears
+        try data.flashMaps(factory.id, maps)
+        try data.setSuspension(factory.id, suspension)
+        try data.setGears(factory.id, gears)
         let car = data.car
         XCTAssertEqual(car.ecu, maps)
         XCTAssertEqual(car.suspension, suspension)

@@ -277,11 +277,18 @@ final class EngineScreenTests: XCTestCase {
         let factory = d.built(0)
         XCTAssertEqual(factory.shiftLightRpm, d.cars[0].config.shiftLightRpm)
         let engine = try EngineBuild.car(d.cars[0].config, d.works, try EngineSetup(quality: ["pistons_light": 1.0]))
-        d.engines[engine.id] = engine
+        try d.fitEngine(engine.id, engine: engine, ecu: factory.ecu)
         let built = d.built(0)
         XCTAssertEqual(built, try ShiftSearch.lit(engine, suspension: d.suspension))
         XCTAssertNotEqual(built.shiftLightRpm, engine.shiftLightRpm)
-        XCTAssertEqual(d.built(0), built)
+        let maps = EcuMaps(fuel: try EcuMap(cells: factory.ecu.fuel.cells.map { $0 + 0.01 }), ignition: factory.ecu.ignition)
+        try d.flashMaps(engine.id, maps)
+        var flashed = engine
+        flashed.ecu = maps
+        XCTAssertEqual(d.built(0), try ShiftSearch.lit(flashed, suspension: d.suspension))
+        try d.fitEngine(engine.id, engine: nil, ecu: maps)
+        XCTAssertEqual(d.built(0).shiftLightRpm, d.cars[0].config.shiftLightRpm)
+        XCTAssertEqual(d.built(0).shiftRpm, d.cars[0].config.shiftRpm)
     }
 
     func testTheWordsOfTheEngineScreensReadInBothLanguages() throws {
