@@ -3,7 +3,7 @@ import SpriteKit
 final class CarNode: SKNode {
     private let wellsPitch = SKNode()
     private let bodyPitch = SKNode()
-    private var spins: [SKNode] = []
+    private var spins: [[SKSpriteNode]] = []
 
     init(art: CarArt, pixelsPerUnit: CGFloat) {
         super.init()
@@ -30,9 +30,15 @@ final class CarNode: SKNode {
             wheel.position = CGPoint(x: x, y: art.wheelY)
             wheel.zPosition = 1
             wheel.addChild(anchored(art.wheel))
-            let spin = anchored(art.spin)
-            wheel.addChild(spin)
-            spins.append(spin)
+            let first = anchored(art.spin)
+            var copies = [first]
+            for _ in 1..<RaceFx.spinCopiesMax {
+                let copy = first.copy() as! SKSpriteNode
+                copy.isHidden = true
+                copies.append(copy)
+            }
+            for copy in copies.reversed() { wheel.addChild(copy) }
+            spins.append(copies)
             addChild(wheel)
         }
         pitched(art.body, bodyPitch, 2)
@@ -42,8 +48,17 @@ final class CarNode: SKNode {
         nil
     }
 
-    func update(wheelAngle: CGFloat, pitchDeg: Double) {
-        for spin in spins { spin.zRotation = wheelAngle }
+    func update(wheelAngle: CGFloat, pitchDeg: Double, spinArc: CGFloat = 0) {
+        let copies = RaceFx.spinCopies(spinArc)
+        let step = spinArc / CGFloat(copies)
+        let ink = RaceFx.spinInk(copies)
+        for wheel in spins {
+            for (k, spin) in wheel.enumerated() {
+                spin.isHidden = k >= copies
+                spin.zRotation = wheelAngle + step * CGFloat(k)
+                spin.alpha = ink
+            }
+        }
         let pitch = CGFloat(pitchDeg * Double.pi / 180)
         wellsPitch.zRotation = pitch
         bodyPitch.zRotation = pitch

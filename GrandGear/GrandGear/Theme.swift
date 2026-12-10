@@ -22,6 +22,10 @@ enum Theme {
     static let lampSpot = Palette.lampSpot
     static let lampGlow = Palette.lampGlow
     static let lampGlint = Palette.lampGlint
+    static let tireSmoke = Palette.tireSmoke
+    static let tireMark = Palette.tireMark
+    static let tireMarkFar = Palette.tireMarkFar
+    static let speedLine = Palette.speedLine
     static let farWindowLit = accent2.withAlphaComponent(140.0 / 255.0)
     static let shiftLamps = [accent, stateEdge, stateRisk]
     static let sand = Palette.sand
