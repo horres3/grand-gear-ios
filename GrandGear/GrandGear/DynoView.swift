@@ -366,7 +366,7 @@ struct DynoView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: game.paused)) { frame in
+        TimelineView(.animation(paused: game.paused || game.still)) { frame in
             BoardScreen(covered: game.run.finished, content: board, cover: result)
                 .onChange(of: frame.date) { game.frame($0) }
         }

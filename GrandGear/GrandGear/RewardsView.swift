@@ -40,6 +40,7 @@ struct RewardsView: View {
     @State private var boxesTab = false
     @State private var oddsOpen = false
     @State private var reveal: BoxReveal?
+    @State private var revealSettled = false
     @State private var rewardToast = ""
     @State private var rewarded = 0
     @State private var soon = 0
@@ -261,7 +262,7 @@ struct RewardsView: View {
     }
 
     private func revealed(_ reveal: BoxReveal, k: CGFloat) -> some View {
-        TimelineView(.animation) { frame in
+        TimelineView(.animation(paused: revealSettled)) { frame in
             let t = frame.date.timeIntervalSince(reveal.since)
             let shake = Swift.min(t, RewardsView.shakeS)
             let burst = Swift.min(Swift.max((t - RewardsView.shakeS) / RewardsView.burstS, 0), 1)
@@ -296,6 +297,11 @@ struct RewardsView: View {
                 }
             }
             .frame(width: Board.w * k, height: Board.h * k)
+        }
+        .task(id: reveal.since) {
+            revealSettled = false
+            try? await Task.sleep(nanoseconds: UInt64((RewardsView.shakeS + RewardsView.burstS + 0.05) * 1e9))
+            if !Task.isCancelled { revealSettled = true }
         }
     }
 

@@ -196,6 +196,7 @@ struct DynoWords {
 
 final class DynoGame: ObservableObject {
     static let maxFrameS = 0.1
+    static let stillRpm = 1.0
 
     let car: CarConfig
     let words: DynoWords
@@ -348,6 +349,7 @@ final class DynoGame: ObservableObject {
             if run.finished { finish() }
         }
         let gas = started && !run.finished && gasHeld
+        let wasStill = still
         soundRpm = run.finished ? EngineRpm.settle(shown: soundRpm, idleRpm: car.engine.idleRpm, delta: delta) : run.rpm
         sound?.update(
             rpm: soundRpm,
@@ -357,7 +359,10 @@ final class DynoGame: ObservableObject {
             shifting: gas && run.shifting
         )
         Sounds.shared.play(cues.step(started: started, gear: run.gear, finished: run.finished))
+        if still && !wasStill { objectWillChange.send() }
     }
+
+    var still: Bool { run.finished && abs(soundRpm - car.engine.idleRpm) < DynoGame.stillRpm }
 
     private func trackPeaks() {
         for point in run.points[seen...] {

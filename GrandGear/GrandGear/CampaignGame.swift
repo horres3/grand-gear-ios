@@ -179,6 +179,7 @@ final class KingBooks {
 
 final class CampaignGame: ObservableObject {
     static let popSeconds = 0.5
+    static let popSettleS = 0.05
     static let popScale: Float = 0.15
 
     let data: GameData
@@ -354,6 +355,9 @@ final class CampaignGame: ObservableObject {
         leg = -1
         arrivedStop = campaign.targetStop()
         arrivedAt = Date()
+        timer = Timer.scheduledTimer(withTimeInterval: CampaignGame.popSeconds + CampaignGame.popSettleS, repeats: false) { [weak self] _ in
+            self?.objectWillChange.send()
+        }
         wallet.carArrived()
         parked = try CampaignRoute.park(look, config, campaign.carStop)
         carMap = try config.mapOfRace(campaign.carStop)
