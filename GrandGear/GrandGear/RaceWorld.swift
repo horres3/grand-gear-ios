@@ -45,10 +45,24 @@ final class RaceWorld {
     private static let starY: [CGFloat] = [678, 608.5, 688, 568.5, 658, 698.5, 588, 648.5, 538, 668, 498.5, 488]
     private static let starR: [CGFloat] = [2, 1.5, 2, 1.5, 2, 1.5, 2, 1.5, 2, 1.5, 1.5, 2]
     private static let starInk: [CGFloat] = [0.9, 0.5, 0.7, 0.4, 0.8, 0.5, 0.6, 0.9, 0.5, 0.7, 0.5, 0.6]
+    private static let markH: CGFloat = 3
+    private static let markDrop: CGFloat = 1
+    private static let markFarLift: CGFloat = 9
+    private static let markFarShort: CGFloat = 20
+    private static let lineH: CGFloat = 2
+    private static let puffBack: CGFloat = 6
+    private static let puffSink: CGFloat = 4
+    static let rivalScale: CGFloat = 0.6
+    static let carScale: CGFloat = 0.7
+    static let rivalGroundY = roadTop + farLaneH - RaceCamera.carSink * rivalScale
+    static let rivalFxScale = rivalScale / carScale
     private static let sky = SceneCanvas.gradient(bottom: Theme.sky3, top: Theme.bg)
 
     let under = SceneCanvas()
     let texts = SKNode()
+    let lines = SceneCanvas()
+    let rivalSmoke = SceneCanvas()
+    let smoke = SceneCanvas()
     private let distance: Double
     private let railY: CGFloat
     private let boardLift: CGFloat
@@ -82,7 +96,7 @@ final class RaceWorld {
         toX > left && fromX < left + width
     }
 
-    func draw(carM: Double, zoom: CGFloat, noseX: CGFloat, visible: CGFloat, smearM: CGFloat) {
+    func draw(carM: Double, zoom: CGFloat, noseX: CGFloat, visible: CGFloat, smearM: CGFloat, fx: RaceEffects, rivalFx: RaceEffects?) {
         self.carM = carM
         self.zoom = zoom
         self.noseX = noseX
@@ -102,6 +116,7 @@ final class RaceWorld {
         s.rect(Theme.panel, left, bottom, width, RaceWorld.roadBottom - RaceWorld.kerbH - bottom)
         s.rect(Theme.track, left, RaceWorld.roadBottom, width, RaceWorld.roadH)
         if farLane { s.rect(Theme.shade1, left, RaceWorld.roadTop, width, RaceWorld.farLaneH) }
+        if let rivalFx { tireMarks(rivalFx, groundY: RaceWorld.rivalGroundY, scale: RaceWorld.rivalFxScale, farSide: false) }
         lamps()
         rail()
         boards()
@@ -113,6 +128,7 @@ final class RaceWorld {
         for i in range(RaceRoad.first(leftM, step: dashStep, length: RaceRoad.dashM + Double(smearM)), RaceRoad.last(rightM, step: dashStep)) {
             s.rect(dashInk, px(Double(i) * dashStep), RaceWorld.dashY, dashW, RaceWorld.dashH)
         }
+        tireMarks(fx, groundY: RaceCamera.groundY, scale: 1, farSide: true)
         s.rect(Theme.shade2, left, RaceWorld.roadBottom - RaceWorld.kerbH, width, RaceWorld.kerbH)
         let blockW = (CGFloat(RaceRoad.kerbBlockM) + smearM) * RaceCamera.ppm
         let kerbInk = Theme.shade2.mixed(Theme.muted, ink)
@@ -125,8 +141,51 @@ final class RaceWorld {
         markLine(Sim.quarterMileM)
         finish()
         s.end()
+        speedLines(fx)
+        puffs(fx, smoke, groundY: RaceCamera.groundY, scale: 1)
+        if let rivalFx { puffs(rivalFx, rivalSmoke, groundY: RaceWorld.rivalGroundY, scale: RaceWorld.rivalFxScale) }
         boardTexts()
         for i in labelsUsed..<labels.count where !labels[i].isHidden { labels[i].isHidden = true }
+    }
+
+    private func tireMarks(_ fx: RaceEffects, groundY: CGFloat, scale: CGFloat, farSide: Bool) {
+        for mark in 0..<fx.marks {
+            let from = px(fx.markFromM[mark])
+            let to = px(fx.markToM[mark])
+            guard shows(from, to) else { continue }
+            under.rect(Theme.tireMark, from, groundY - RaceWorld.markDrop * scale, to - from, RaceWorld.markH * scale)
+            if farSide, to - RaceWorld.markFarShort > from {
+                under.rect(Theme.tireMarkFar, from, groundY + RaceWorld.markFarLift, to - RaceWorld.markFarShort - from, RaceWorld.markH)
+            }
+        }
+    }
+
+    private func speedLines(_ fx: RaceEffects) {
+        lines.begin()
+        if fx.lineForce > 0 {
+            for line in 0..<RaceFx.speedLines {
+                let share = RaceFx.lineShare(fx.lineForce, line)
+                guard share > 0 else { continue }
+                let w = RaceFx.lineW[line]
+                let x = visible - fx.linePhase[line] * (visible + w)
+                lines.rect(Theme.speedLine, worldX(x), worldY(RaceFx.lineY[line]), w / zoom, RaceWorld.lineH / zoom, alpha: RaceFx.lineInk[line] * share)
+            }
+        }
+        lines.end()
+    }
+
+    private func puffs(_ fx: RaceEffects, _ canvas: SceneCanvas, groundY: CGFloat, scale: CGFloat) {
+        canvas.begin()
+        for puff in 0..<RaceFx.puffs where fx.puffAlive(puff) {
+            let eased = RaceFx.ease(fx.puffAge[puff])
+            let number = fx.puffNumber[puff]
+            let size = RaceFx.puffSize(number, eased) * scale
+            let x = px(fx.puffAtM(puff)) - RaceWorld.puffBack * scale
+            guard shows(x - size / 2, x + size / 2) else { continue }
+            let y = groundY + (RaceFx.puffBase(number) / 2 + RaceFx.puffRise(eased) - RaceWorld.puffSink) * scale
+            canvas.circle(Theme.tireSmoke, x, y, size / 2, alpha: RaceFx.puffInk(eased, fx.puffForce[puff]))
+        }
+        canvas.end()
     }
 
     private func worldX(_ screenX: CGFloat) -> CGFloat {

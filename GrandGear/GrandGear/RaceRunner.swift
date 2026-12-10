@@ -43,10 +43,18 @@ final class RaceRunner {
         acc = 0
     }
 
-    func advance(delta: Double, gas: Bool) {
+    @discardableResult
+    func advance(delta: Double, gas: Bool) -> Double {
         if gas { started = true }
-        guard started, !race.finished, !holding else { return }
-        if delta > 0 { acc += pace.next(Swift.min(delta, RaceRunner.longestFrameS)) }
+        let frame = Swift.min(Swift.max(delta, 0), RaceRunner.longestFrameS)
+        guard started, !race.finished, !holding else { return frame }
+        let even = frame > 0 ? pace.next(frame) : 0
+        acc += even
+        defer { steps(gas: gas) }
+        return even
+    }
+
+    private func steps(gas: Bool) {
         let throttle = gas ? 1.0 : 0.0
         while acc >= Sim.dt, !race.finished {
             if pendingShift == 0, PrologueGuide.pauseForShift(lesson, alreadyPaused: pausedOnce, gear: race.gear, rpm: race.rpm, shiftLightRpm: shiftLightRpm) {
