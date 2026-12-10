@@ -27,6 +27,25 @@ final class RaceWorld {
     private static let boardTextDrop: CGFloat = 11
     private static let eighthLabel = "1/8"
     private static let quarterLabel = "1/4"
+    private static let wallH: CGFloat = 120
+    private static let wallCapH: CGFloat = 3
+    private static let farLift: CGFloat = 70
+    private static let lampH: CGFloat = 420
+    private static let lampPoleW: CGFloat = 8
+    private static let lampHeadW: CGFloat = 52
+    private static let lampHeadH: CGFloat = 12
+    private static let lampBulbW: CGFloat = 36
+    private static let lampBulbH: CGFloat = 8
+    private static let lampBulbDrop: CGFloat = 18
+    private static let lampGlowR: CGFloat = 90
+    private static let lampSpotH: CGFloat = 92
+    private static let lampSpotDrop: CGFloat = 4
+    private static let scenePad: CGFloat = 4
+    private static let starX: [CGFloat] = [72, 211.5, 332, 471.5, 642, 761.5, 882, 1011.5, 1132, 1264, 561.5, 152]
+    private static let starY: [CGFloat] = [678, 608.5, 688, 568.5, 658, 698.5, 588, 648.5, 538, 668, 498.5, 488]
+    private static let starR: [CGFloat] = [2, 1.5, 2, 1.5, 2, 1.5, 2, 1.5, 2, 1.5, 1.5, 2]
+    private static let starInk: [CGFloat] = [0.9, 0.5, 0.7, 0.4, 0.8, 0.5, 0.6, 0.9, 0.5, 0.7, 0.5, 0.6]
+    private static let sky = SceneCanvas.gradient(bottom: Theme.sky3, top: Theme.bg)
 
     let under = SceneCanvas()
     let texts = SKNode()
@@ -43,6 +62,10 @@ final class RaceWorld {
     private var left: CGFloat = 0
     private var width: CGFloat = 0
     private var bottom: CGFloat = 0
+    private var skyTop: CGFloat = 0
+    private var zoom: CGFloat = 1
+    private var noseX: CGFloat = RaceCamera.carX
+    private var visible: CGFloat = RaceCamera.viewW
 
     init(distanceM: Double, farLane: Bool) {
         distance = distanceM
@@ -61,17 +84,25 @@ final class RaceWorld {
 
     func draw(carM: Double, zoom: CGFloat, noseX: CGFloat, visible: CGFloat, smearM: CGFloat) {
         self.carM = carM
+        self.zoom = zoom
+        self.noseX = noseX
+        self.visible = visible
+        skyTop = worldY(RaceCamera.viewH) + RaceWorld.scenePad / zoom
         leftM = RaceCamera.leftM(carM, zoom: zoom, noseX: noseX)
         rightM = RaceCamera.rightM(carM, zoom: zoom, noseX: noseX, visible: visible)
         left = px(leftM)
         width = visible / zoom
-        bottom = RaceCamera.groundY - RaceCamera.groundY / zoom
+        bottom = worldY(0) - RaceWorld.scenePad / zoom
         let s = under
         s.begin()
         labelsUsed = 0
+        sky()
+        far()
+        wall()
         s.rect(Theme.panel, left, bottom, width, RaceWorld.roadBottom - RaceWorld.kerbH - bottom)
         s.rect(Theme.track, left, RaceWorld.roadBottom, width, RaceWorld.roadH)
         if farLane { s.rect(Theme.shade1, left, RaceWorld.roadTop, width, RaceWorld.farLaneH) }
+        lamps()
         rail()
         boards()
         s.rect(Theme.muted, left, RaceWorld.roadTop - RaceWorld.edgeH, width, RaceWorld.edgeH)
@@ -96,6 +127,64 @@ final class RaceWorld {
         s.end()
         boardTexts()
         for i in labelsUsed..<labels.count where !labels[i].isHidden { labels[i].isHidden = true }
+    }
+
+    private func worldX(_ screenX: CGFloat) -> CGFloat {
+        (screenX - noseX) / zoom
+    }
+
+    private func worldY(_ screenY: CGFloat) -> CGFloat {
+        RaceCamera.groundY + (screenY - RaceCamera.groundY) / zoom
+    }
+
+    private func sky() {
+        under.image(RaceWorld.sky, left, RaceWorld.roadTop, width, skyTop - RaceWorld.roadTop)
+        let spread = visible / RaceCamera.viewW
+        for i in RaceWorld.starX.indices {
+            under.circle(Theme.star, worldX(RaceWorld.starX[i] * spread), worldY(RaceWorld.starY[i]), RaceWorld.starR[i] / zoom, alpha: RaceWorld.starInk[i])
+        }
+    }
+
+    private func far() {
+        let farZoom = RaceBackdrop.farZoom(zoom)
+        let shift = CGFloat(RaceBackdrop.layerLeft(RaceBackdrop.farPath(carM), farZoom, noseX: noseX))
+        let span = RaceBackdrop.layerSpan(farZoom, visible: visible)
+        let base = railY + RaceWorld.farLift * RaceBackdrop.wallZoom(zoom) / zoom
+        let scale = farZoom / zoom
+        for k in FarHouses.first(shift)...FarHouses.last(shift, span) {
+            let x = left + (CGFloat(k) * FarHouses.step - shift) * scale
+            under.image(FarHouses.texture(k), x, base, FarHouses.width(k) * scale, FarHouses.height(k) * scale)
+        }
+    }
+
+    private func wall() {
+        let wallZoom = RaceBackdrop.wallZoom(zoom)
+        let scale = wallZoom / zoom
+        let h = RaceWorld.wallH * scale
+        let cap = RaceWorld.wallCapH * scale
+        under.rect(Theme.track, left, railY, width, h - cap)
+        under.rect(Theme.shade2, left, railY + h - cap, width, cap)
+        let from = RaceBackdrop.layerLeft(RaceBackdrop.wallPath(carM), wallZoom, noseX: noseX)
+        let postW = CGFloat(RaceBackdrop.wallPostW) * scale
+        for i in range(RaceBackdrop.firstPost(from), RaceBackdrop.lastPost(from, RaceBackdrop.layerSpan(wallZoom, visible: visible))) {
+            under.rect(Theme.shade2, left + CGFloat(Double(i) * RaceBackdrop.wallPostStep - from) * scale, railY, postW, h)
+        }
+    }
+
+    private func lamps() {
+        let lamps = range(RaceBackdrop.firstLamp(leftM), RaceBackdrop.lastLamp(rightM))
+        let headY = railY + RaceWorld.lampH - RaceWorld.lampHeadH
+        let spotW = RaceBackdrop.lampSpotW
+        for i in lamps {
+            under.ellipse(Theme.lampSpot, px(RaceBackdrop.lampM(i)) - spotW / 2, RaceWorld.roadTop - RaceWorld.lampSpotDrop - RaceWorld.lampSpotH, spotW, RaceWorld.lampSpotH)
+        }
+        for i in lamps { under.circle(Theme.lampGlow, px(RaceBackdrop.lampM(i)), headY, RaceWorld.lampGlowR) }
+        for i in lamps {
+            let x = px(RaceBackdrop.lampM(i))
+            under.rect(Theme.shade2, x - RaceWorld.lampPoleW / 2, railY, RaceWorld.lampPoleW, RaceWorld.lampH)
+            under.roundRect(Theme.shade2, x - RaceWorld.lampHeadW / 2, headY, RaceWorld.lampHeadW, RaceWorld.lampHeadH, radius: RaceWorld.lampHeadH / 2)
+            under.roundRect(Theme.accent2, x - RaceWorld.lampBulbW / 2, railY + RaceWorld.lampH - RaceWorld.lampBulbDrop, RaceWorld.lampBulbW, RaceWorld.lampBulbH, radius: RaceWorld.lampBulbH / 2)
+        }
     }
 
     private func range(_ first: Int, _ last: Int) -> Range<Int> {
