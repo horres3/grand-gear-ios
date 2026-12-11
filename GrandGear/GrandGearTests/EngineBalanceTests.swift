@@ -305,4 +305,11 @@ final class EngineBalanceTests: XCTestCase {
         XCTAssertFalse(CompareRow(kind: .redline, was: .nan, now: .nan).changed)
         XCTAssertTrue(CompareRow(kind: .redline, was: -1e300, now: 7000).changed)
     }
+
+    func testANotANumberWhereKotlinRoundsItIsADataError() throws {
+        XCTAssertThrowsError(try CompareRow(kind: .topPower, was: 200, now: .nan).checkedChanged())
+        XCTAssertThrowsError(try CompareRow(kind: .spinUp, was: .nan, now: 2).checkedChanged())
+        XCTAssertTrue(try CompareRow(kind: .redline, was: 7000, now: .infinity).checkedChanged())
+        XCTAssertFalse(try CompareRow(kind: .topPower, was: 0, now: .nan).checkedChanged())
+    }
 }

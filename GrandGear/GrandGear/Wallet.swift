@@ -185,11 +185,11 @@ final class Wallet: ObservableObject {
         campaign.heat.tick(now)
     }
 
-    private func change<T>(_ operation: (Int64) -> T) -> T {
+    private func change<T>(_ operation: (Int64) throws -> T) rethrows -> T {
         objectWillChange.send()
         let now = self.now
         economy.tick(now)
-        let result = operation(now)
+        let result = try operation(now)
         save()
         return result
     }
@@ -231,8 +231,14 @@ final class Wallet: ObservableObject {
         change { _ in economy.useConsumable(nextOp("extra-try"), .extraTry) }
     }
 
-    func swapWork(_ number: Int) -> InstallResult {
-        change { now in (try? workshop.swap(nextOp("shop-swap"), number: number, nowMs: now)) ?? .unknownOrder }
+    func swapWork(_ number: Int) throws -> InstallResult {
+        let before = workshop.snapshot()
+        do {
+            return try change { now in try workshop.swap(nextOp("shop-swap"), number: number, nowMs: now) }
+        } catch {
+            try workshop.restore(before)
+            throw error
+        }
     }
 
     func finishRace() -> RacePay {
@@ -249,8 +255,8 @@ final class Wallet: ObservableObject {
         let now = self.now
         economy.tick(now)
         let today = Days.index(now)
-        shopRaceFinished(now)
         let outcome = try campaign.finish(race, playerTime: playerTime, opponentTime: opponentTime, economy: economy, carId: carId, startMs: startMs, nowMs: now)
+        shopRaceFinished(now)
         let box = RaceRewards.earned(outcome) ? economy.grantRaceBox(nextOp("race-box"), today, now) : nil
         let reward = GrandGearSim.RacePay.duel(economy, nextOp("race"), outcome, campaign.config.races[race], today)
         if race == 0, let now = onboarding { onboarding = now.on(outcome.win == nil ? .raceLost : .raceWon) }
