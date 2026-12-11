@@ -181,8 +181,9 @@ struct DynoView: View {
         for chart in [DynoChart.engine, DynoChart.traction] {
             s.rect(chart.panelX - 2, DynoChart.panelY - 2, DynoChart.panelW + 4, DynoChart.panelH + 4, Theme.shade2.color, radius: 20)
             s.rect(chart.panelX, DynoChart.panelY, DynoChart.panelW, DynoChart.panelH, Theme.panel.color, radius: 18)
-            if chart.panelX == DynoChart.engine.panelX || !game.scales.compared { grid(s, chart) }
         }
+        grid(s, DynoChart.engine)
+        if !game.scales.compared { grid(s, DynoChart.traction) }
         curves(s)
         axes(s)
         s.rect(38, 198, 1204, 74, Theme.shade2.color, radius: 16)

@@ -116,6 +116,7 @@ final class RaceScene: SKScene {
     private let duel: Duel?
     private let pixelsPerUnit: CGFloat
     private(set) var cabin: CabinNode?
+    private(set) var cabinsBuiltAside = 0
     private var cabinOn: Bool
     private var hudShown = true
     private var runner: RaceRunner
@@ -295,7 +296,9 @@ final class RaceScene: SKScene {
         DispatchQueue.global(qos: .userInitiated).async {
             let made = RaceScene.makeCabin(data, duel, visible: visible, pixelsPerUnit: pixelsPerUnit)
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.cabin == nil else { return }
+                guard let self else { return }
+                self.cabinsBuiltAside += 1
+                guard self.cabin == nil else { return }
                 self.adopt(made)
                 self.showView()
             }
