@@ -15,7 +15,7 @@ final class SettingsUITests: XCTestCase {
         open(app)
         XCTAssertEqual(label(app, "settingsTitle"), title)
         XCTAssertEqual((0..<8).map { label(app, "settingsRow\($0)") }, rows)
-        XCTAssertEqual(label(app, "settingsVersion"), "v0.1.0")
+        XCTAssertNotNil(label(app, "settingsVersion").range(of: #"^v\d+\.\d+(\.\d+)?$"#, options: .regularExpression), label(app, "settingsVersion"))
         XCTAssertTrue(app.buttons["settingsLanguage\(language == "ru" ? 0 : 1)"].isSelected)
         XCTAssertTrue(app.buttons["settingsSound0"].isSelected)
         XCTAssertTrue(app.buttons["settingsVibration0"].isSelected)

@@ -18,8 +18,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(Preferences.sound)
     }
 
-    func testTheVersionComesFromTheBundle() {
-        XCTAssertEqual(Preferences.version, "v0.1.0")
+    func testTheVersionComesFromTheBundle() throws {
+        XCTAssertEqual(Preferences.version, "v" + (try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)))
     }
 
     func testEveryRowHasATitleAndANoteInBothLanguages() throws {
