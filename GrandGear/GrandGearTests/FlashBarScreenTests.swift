@@ -34,6 +34,7 @@ final class FlashBarScreenTests: XCTestCase {
         XCTAssertEqual(game.legend, ["КРАСНЫЙ: коннектор сгорит", "СЕРЫЙ: минус попытка", "СИНИЙ: 30 %", "СИРЕНЕВЫЙ: 50 %"])
         XCTAssertEqual(game.attemptsText, "Осталось попыток: 2")
         XCTAssertEqual(game.moveText, "Сиреневый сектор меняет место раз в 3 пробега.")
+        XCTAssertEqual([game.blueTick, game.purpleTick], ["30 %", "50 %"])
         XCTAssertEqual(game.cursorText, "1 / 24")
         XCTAssertFalse(game.covered)
         XCTAssertFalse(game.greyHit)
