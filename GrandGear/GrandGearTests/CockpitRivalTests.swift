@@ -115,7 +115,13 @@ final class CockpitRivalTests: XCTestCase {
     func testTheGapPlateStandsRightOfTheVanishingPointAndClearOfTheCar() throws {
         XCTAssertTrue(CockpitRival.gapPlateLeft >= 656)
         XCTAssertTrue(CockpitRival.gapPlateLeft > road.centreX * k)
-        XCTAssertEqual(CabinNode.gapPlateX + (Board.w - CabinNode.infoW) / 2, CockpitRival.gapPlateLeft)
+        let data = try GameData.load(preferredLanguages: ["ru"])
+        let cabin = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: true, visible: Board.w, pixelsPerUnit: 1)
+        cabin.showRival(share: 0.5, gap: 12, started: true, texts: data.texts)
+        let plate = cabin.gapPlate.calculateAccumulatedFrame()
+        let shown = cabin.convert(CGPoint(x: plate.minX, y: plate.minY), from: cabin.info)
+        XCTAssertEqual(shown.x, CockpitRival.gapPlateLeft, accuracy: 0.5)
+        XCTAssertGreaterThan(shown.x, road.centreX * k)
         let plateTop: CGFloat = 620 - CabinNode.gapPlateLift
         let plateBottom = plateTop - 36
         for gap in gaps(3, 150, 0.25) {
