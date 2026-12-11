@@ -232,7 +232,13 @@ final class Wallet: ObservableObject {
     }
 
     func swapWork(_ number: Int) throws -> InstallResult {
-        try change { now in try workshop.swap(nextOp("shop-swap"), number: number, nowMs: now) }
+        let before = workshop.snapshot()
+        do {
+            return try change { now in try workshop.swap(nextOp("shop-swap"), number: number, nowMs: now) }
+        } catch {
+            try workshop.restore(before)
+            throw error
+        }
     }
 
     func finishRace() -> RacePay {
