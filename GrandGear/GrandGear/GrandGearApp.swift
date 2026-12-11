@@ -428,22 +428,17 @@ struct RootView: View {
         return result
     }
 
-    private func swapWork(_ number: Int) -> InstallResult {
+    private func swapWork(_ number: Int) throws -> InstallResult {
         let shop = wallet.workshop
         guard let order = shop.orderList.first(where: { $0.number == number }), let quality = shop.shelf(order.carId)[order.workId],
             let i = data.cars.firstIndex(where: { $0.config.id == order.carId })
-        else { return wallet.swapWork(number) }
+        else { return try wallet.swapWork(number) }
         let carId = order.carId
         var next = data
-        do {
-            let setup = try EngineOrders.withWork(data.works, try shop.setup(carId), order.workId, quality)
-            let ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
-            try next.fitEngine(carId, engine: setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup), ecu: ecu)
-        } catch {
-            NSLog("Engine: the swap is not made: %@", "\(error)")
-            return .unknownOrder
-        }
-        let result = wallet.swapWork(number)
+        let setup = try EngineOrders.withWork(data.works, try shop.setup(carId), order.workId, quality)
+        let ecu = try EngineFit.built(data.built(i), data.works, setup, data.tune, data.flashShare[carId] ?? 0).ecu
+        try next.fitEngine(carId, engine: setup.factory ? nil : try EngineBuild.car(data.cars[i].config, data.works, setup), ecu: ecu)
+        let result = try wallet.swapWork(number)
         guard case .fitted = result else { return result }
         data = next
         wallet.carsChanged(data)

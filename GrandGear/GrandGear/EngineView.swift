@@ -45,7 +45,7 @@ struct EngineView: View {
     let back: () -> Void
     let order: (String, String?) -> Void
     let shop: () -> Void
-    let swap: (Int) -> InstallResult
+    let swap: (Int) throws -> InstallResult
     let strip: (WorkOrder) -> Bool
     @State private var note = ""
     @State private var noted = 0
@@ -66,6 +66,14 @@ struct EngineView: View {
     private func say(_ text: String) {
         note = text
         noted += 1
+    }
+
+    private func swapped(_ number: Int) {
+        do {
+            if case .fitted = try swap(number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
+        } catch {
+            say("\(error)")
+        }
     }
 
     private func color(_ view: NodeView) -> UIColor {
@@ -130,7 +138,7 @@ struct EngineView: View {
             let wait = wallet.workshop.retryLeftMs(ready.number, nowMs: wallet.now)
             if wait > 0 { return say(words.retry(wait)) }
             guard ready.kind == .swap else { return strip(ready) ? () : say(texts.get("grand_gear_common_soon")) }
-            if case .fitted = swap(ready.number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
+            swapped(ready.number)
         }
     }
 
@@ -557,7 +565,7 @@ struct EngineShopView: View {
     let data: GameData
     @ObservedObject var wallet: Wallet
     let back: () -> Void
-    let swap: (Int) -> InstallResult
+    let swap: (Int) throws -> InstallResult
     let strip: (WorkOrder) -> Bool
     @State private var note = ""
     @State private var noted = 0
@@ -572,6 +580,14 @@ struct EngineShopView: View {
         noted += 1
     }
 
+    private func swapped(_ number: Int) {
+        do {
+            if case .fitted = try swap(number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
+        } catch {
+            say("\(error)")
+        }
+    }
+
     private func name(_ order: WorkOrder) -> String { words.orderName(data.cars, data.works, carId: order.carId, workId: order.workId) }
 
     private func cancel(_ order: WorkOrder) {
@@ -583,7 +599,7 @@ struct EngineShopView: View {
         let wait = wallet.workshop.retryLeftMs(order.number, nowMs: wallet.now)
         if wait > 0 { return say(words.retry(wait)) }
         guard order.kind == .swap else { return strip(order) ? () : say(texts.get("grand_gear_common_soon")) }
-        if case .fitted = swap(order.number) { say(texts.get("grand_gear_engine_swapped")) } else { say(texts.get("grand_gear_common_soon")) }
+        swapped(order.number)
     }
 
     @ViewBuilder

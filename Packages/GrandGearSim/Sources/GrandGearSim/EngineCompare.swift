@@ -94,6 +94,7 @@ public enum EngineCompare {
 
     public static func rows(_ before: CarConfig, _ after: CarConfig, suspension: SuspensionConfig?) throws -> [CompareRow] {
         let spinTo = javaMin(javaMin(before.factoryEngine.redlineRpm, before.engine.redlineRpm), after.engine.redlineRpm)
+        try require(!before.engine.redlineRpm.isNaN && !after.engine.redlineRpm.isNaN, "engine compare: the redline is not a number")
         let wasRun = try byLights(before, distanceM: Sim.mileM, suspension: suspension)
         let nowRun = try byLights(after, distanceM: Sim.mileM, suspension: suspension)
         let all: [CompareRow?] = [
@@ -104,7 +105,12 @@ public enum EngineCompare {
             pair(.sixtyFeet, wasRun.time60ft, nowRun.time60ft),
             pair(.mile, wasRun.timeFinish, nowRun.timeFinish),
         ]
-        return all.compactMap { $0 }.filter { $0.kind == .mile || $0.changed }
+        return try numbers(all.compactMap { $0 }).filter { $0.kind == .mile || $0.changed }
+    }
+
+    public static func numbers(_ rows: [CompareRow]) throws -> [CompareRow] {
+        for row in rows { try require(!row.was.isNaN && !row.now.isNaN, "engine compare: \(row.kind) is not a number") }
+        return rows
     }
 
     public static func sameCurve(_ before: CarConfig, _ after: CarConfig, stepRpm: Double) throws -> Bool {

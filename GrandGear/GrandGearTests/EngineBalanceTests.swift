@@ -305,4 +305,10 @@ final class EngineBalanceTests: XCTestCase {
         XCTAssertFalse(CompareRow(kind: .redline, was: .nan, now: .nan).changed)
         XCTAssertTrue(CompareRow(kind: .redline, was: -1e300, now: 7000).changed)
     }
+
+    func testANotANumberInTheBeforeAfterRowsIsADataError() throws {
+        XCTAssertThrowsError(try EngineCompare.numbers([CompareRow(kind: .topPower, was: 200, now: .nan)]))
+        XCTAssertThrowsError(try EngineCompare.numbers([CompareRow(kind: .mile, was: .nan, now: 12)]))
+        XCTAssertEqual(try EngineCompare.numbers([CompareRow(kind: .mile, was: 13, now: 12)]).count, 1)
+    }
 }

@@ -394,15 +394,17 @@ struct ResultPanel: View {
                         .accessibilityIdentifier("retry")
                     }
                     .frame(width: 374 * k, height: 76 * k)
-                    Button(action: { if armed { leave() } }) {
-                        Plate(
-                            label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
-                            primary: ((try? game.coolLeftMs()) ?? 0) > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
-                        )
+                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                        Button(action: { if armed { leave() } }) {
+                            Plate(
+                                label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
+                                primary: ((try? game.coolLeftMs()) ?? 0) > 0, fontName: FontName.bold, fontSize: FontSize.ui, k: k
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("toMenu")
                     }
-                    .buttonStyle(.plain)
                     .frame(width: 374 * k, height: 76 * k)
-                    .accessibilityIdentifier("toMenu")
                 }
                 .padding(.leading, 28 * k)
                 .padding(.bottom, 24 * k)
