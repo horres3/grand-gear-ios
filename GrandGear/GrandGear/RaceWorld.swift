@@ -28,6 +28,10 @@ final class RaceWorld {
     private static let eighthLabel = "1/8"
     private static let quarterLabel = "1/4"
     private static let wallH: CGFloat = 120
+    static let inkSteps = 100
+    static let dashInks = (0...inkSteps).map { Theme.track.mixed(Theme.muted, CGFloat($0) / CGFloat(inkSteps)) }
+    static let kerbInks = (0...inkSteps).map { Theme.shade2.mixed(Theme.muted, CGFloat($0) / CGFloat(inkSteps)) }
+    static func inkStep(_ ink: CGFloat) -> Int { Swift.min(Swift.max(Int((ink * CGFloat(inkSteps)).rounded()), 0), inkSteps) }
     private static let wallCapH: CGFloat = 3
     private static let farLift: CGFloat = 70
     private static let lampH: CGFloat = 420
@@ -123,7 +127,7 @@ final class RaceWorld {
         s.rect(Theme.muted, left, RaceWorld.roadTop - RaceWorld.edgeH, width, RaceWorld.edgeH)
         let ink = RaceRoad.ink(smearM)
         let dashW = (CGFloat(RaceRoad.dashM) + smearM) * RaceCamera.ppm
-        let dashInk = Theme.track.mixed(Theme.muted, ink)
+        let dashInk = RaceWorld.dashInks[RaceWorld.inkStep(ink)]
         let dashStep = RaceRoad.dashStepM
         for i in range(RaceRoad.first(leftM, step: dashStep, length: RaceRoad.dashM + Double(smearM)), RaceRoad.last(rightM, step: dashStep)) {
             s.rect(dashInk, px(Double(i) * dashStep), RaceWorld.dashY, dashW, RaceWorld.dashH)
@@ -131,7 +135,7 @@ final class RaceWorld {
         tireMarks(fx, groundY: RaceCamera.groundY, scale: 1, farSide: true)
         s.rect(Theme.shade2, left, RaceWorld.roadBottom - RaceWorld.kerbH, width, RaceWorld.kerbH)
         let blockW = (CGFloat(RaceRoad.kerbBlockM) + smearM) * RaceCamera.ppm
-        let kerbInk = Theme.shade2.mixed(Theme.muted, ink)
+        let kerbInk = RaceWorld.kerbInks[RaceWorld.inkStep(ink)]
         let kerbStep = RaceRoad.kerbBlockM * 2
         for i in range(RaceRoad.first(leftM, step: kerbStep, length: RaceRoad.kerbBlockM + Double(smearM)), RaceRoad.last(rightM, step: kerbStep)) {
             s.rect(kerbInk, px(Double(i) * kerbStep), RaceWorld.roadBottom - RaceWorld.kerbH, blockW, RaceWorld.kerbH)

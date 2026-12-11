@@ -46,7 +46,24 @@ enum FarHouses {
     private static let windowStepX: CGFloat = 28
     private static let windowBottom: CGFloat = 30
     private static let windowStepY: CGFloat = 36
-    private static var cache: [Int: SKTexture] = [:]
+    private(set) static var cache: [Int: SKTexture] = [:]
+    private static var warming = Set<Int>()
+
+    static func warm(distanceM: Double, visible: CGFloat) {
+        let widest = RaceBackdrop.farZoom(RaceDuel.zoomMin)
+        let from = CGFloat(RaceBackdrop.layerLeft(0, widest, noseX: visible))
+        let to = CGFloat(RaceBackdrop.farPath(distanceM))
+        let wanted = (first(from)...last(to, RaceBackdrop.layerSpan(widest, visible: visible))).filter { cache[$0] == nil && !warming.contains($0) }
+        guard !wanted.isEmpty else { return }
+        warming.formUnion(wanted)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = wanted.map { ($0, draw($0)) }
+            DispatchQueue.main.async {
+                for (k, texture) in made where cache[k] == nil { cache[k] = texture }
+                warming.subtract(wanted)
+            }
+        }
+    }
 
     static func first(_ shift: CGFloat) -> Int { Int((shift / step).rounded(.down)) - 1 }
 
@@ -67,6 +84,12 @@ enum FarHouses {
 
     static func texture(_ index: Int) -> SKTexture {
         if let made = cache[index] { return made }
+        let made = draw(index)
+        cache[index] = made
+        return made
+    }
+
+    private static func draw(_ index: Int) -> SKTexture {
         let w = width(index)
         let h = height(index)
         let format = UIGraphicsImageRendererFormat()
@@ -85,8 +108,6 @@ enum FarHouses {
                 }
             }
         }
-        let made = SKTexture(image: image)
-        cache[index] = made
-        return made
+        return SKTexture(image: image)
     }
 }

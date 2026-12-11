@@ -121,6 +121,17 @@ final class RaceRoadTests: XCTestCase {
         XCTAssertEqual(RaceRoad.ink(RaceRoad.smear(7)), 0.5, accuracy: 1e-6)
     }
 
+    func testTheSmearedDashAndKerbTakeTheirColourFromATableMadeOnce() {
+        for ink: CGFloat in [0.5, 0.537, 0.62, 0.999, 1] {
+            let step = RaceWorld.inkStep(ink)
+            XCTAssertEqual(CGFloat(step) / CGFloat(RaceWorld.inkSteps), ink, accuracy: 0.005)
+            XCTAssertEqual(RaceWorld.dashInks[step], Theme.track.mixed(Theme.muted, CGFloat(step) / CGFloat(RaceWorld.inkSteps)))
+            XCTAssertEqual(RaceWorld.kerbInks[step], Theme.shade2.mixed(Theme.muted, CGFloat(step) / CGFloat(RaceWorld.inkSteps)))
+        }
+        XCTAssertEqual(RaceWorld.inkStep(-1), 0)
+        XCTAssertEqual(RaceWorld.inkStep(2), RaceWorld.inkSteps)
+    }
+
     func testBoardsStandEveryFiftyMetresAndTheMileMarksReplaceTheirNeighbours() {
         XCTAssertEqual(RaceRoad.boards(Sim.halfMileM), 16)
         XCTAssertEqual(RaceRoad.boards(Sim.mileM), 32)

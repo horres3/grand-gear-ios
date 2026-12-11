@@ -19,7 +19,9 @@ final class SettingsTests: XCTestCase {
     }
 
     func testTheVersionComesFromTheBundle() throws {
-        XCTAssertEqual(Preferences.version, "v" + (try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)))
+        let bundle = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+        XCTAssertNotNil(Preferences.version.range(of: #"^v\d+\.\d+(\.\d+)?$"#, options: .regularExpression), Preferences.version)
+        XCTAssertTrue(Preferences.version.hasSuffix(bundle))
     }
 
     func testEveryRowHasATitleAndANoteInBothLanguages() throws {

@@ -176,6 +176,26 @@ final class CockpitRivalTests: XCTestCase {
         XCTAssertFalse(CockpitRival.fine(39 / k, k))
     }
 
+    func testTheOutlineIsBuiltOnceAndOnlyMovesAndScalesWithTheGap() throws {
+        let data = try GameData.load(preferredLanguages: ["en"])
+        let look = RivalLook(art: try XCTUnwrap(data.rears["apex_ultra"]), paint: Theme.accent)
+        let node = CockpitRivalNode(look: look, road: road, k: k, width: 1500)
+        node.update(gapM: 5)
+        let path = node.outline.path
+        for gapM in [5.0, 12.0, 40.0] {
+            node.update(gapM: gapM)
+            XCTAssertTrue(node.outline.path === path)
+            let s = spot(gapM)
+            let left = s.centreX - s.width / 2
+            for p in look.art.outline {
+                let shown = node.convert(CGPoint(x: p.x * CockpitRivalNode.outlineUnit, y: p.y * CockpitRival.aspect * CockpitRivalNode.outlineUnit), from: node.outline)
+                XCTAssertEqual(shown.x, left + p.x * s.width, accuracy: 1e-3)
+                XCTAssertEqual(shown.y, s.groundY + p.y * s.height, accuracy: 1e-3)
+            }
+            XCTAssertEqual(node.outline.lineWidth * node.outline.xScale, CockpitRival.lineWidth(s.width, k), accuracy: 1e-6)
+        }
+    }
+
     func testTheRivalShowsAheadInTheCabinAndHidesWhenLevel() throws {
         let data = try GameData.load(preferredLanguages: ["en"])
         let look = RivalLook(art: try XCTUnwrap(data.rears["apex_ultra"]), paint: Theme.accent)

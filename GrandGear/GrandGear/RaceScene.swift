@@ -318,6 +318,7 @@ final class RaceScene: SKScene {
         let k = size.height / RaceScene.viewH
         stage.setScale(k)
         visible = size.width / k
+        FarHouses.warm(distanceM: distanceM, visible: visible)
         let left = insetLeft / k
         noseX = left + RaceCamera.carX
         hud.position = CGPoint(x: left, y: 0)
