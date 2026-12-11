@@ -223,6 +223,17 @@ final class TuneGame: ObservableObject {
 
     var countdownText: String { String(Swift.max(Int(Swift.max(Double(cfg.countdownS) - phaseT, 0).rounded(.up)), 1)) }
 
+    var still: Bool {
+        guard shake == 0 else { return false }
+        switch phase {
+        case .probeDone, .fail: return true
+        case .check:
+            guard checked, let result else { return false }
+            return resultT > cfg.countUpS + Double(TuneVisuals.stars(result.rating) + 1) * TuneGame.markDelayS
+        default: return false
+        }
+    }
+
     var marks: Int {
         guard let result else { return 0 }
         return (0..<TuneVisuals.stars(result.rating)).filter { resultT > cfg.countUpS + Double($0 + 1) * TuneGame.markDelayS }.count
