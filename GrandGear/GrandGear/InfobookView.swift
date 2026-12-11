@@ -501,6 +501,7 @@ struct HelpKey: View {
 
 struct OpenInfobook {
     var allowed = false
+    var shown = false
     let open: (InfoPage, Int?) -> Void
 
     func callAsFunction(_ page: InfoPage, carIndex: Int? = nil) { open(page, carIndex) }

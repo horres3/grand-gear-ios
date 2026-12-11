@@ -158,6 +158,22 @@ final class RaceDuelTests: XCTestCase {
         XCTAssertGreaterThan(RaceDuel.zoom(20, speedZoom: 1, homeX: RaceCamera.carX, hi: wide), RaceDuel.zoom(20, speedZoom: 1, homeX: RaceCamera.carX))
     }
 
+    func testANotchedScreenKeepsBothCarsInsideTheSafeArea() {
+        let wide: CGFloat = 1700
+        let lo: CGFloat = 59
+        let hi = wide - 59
+        let home = lo + RaceCamera.carX
+        for gap in gaps() {
+            let zoom = RaceDuel.zoom(gap, speedZoom: 1, homeX: home, lo: lo, hi: hi)
+            let player = RaceDuel.playerX(gap, speedZoom: 1, homeX: home, lo: lo, hi: hi)
+            let rival = rivalNoseX(gap, zoom, player)
+            XCTAssertGreaterThanOrEqual(player - RaceDuel.playerLength * zoom, lo - 1e-2, "gap \(gap)")
+            XCTAssertLessThanOrEqual(player, hi + 1e-2, "gap \(gap)")
+            XCTAssertGreaterThanOrEqual(rival - RaceDuel.rivalLength * zoom, lo - 1e-2, "gap \(gap)")
+            XCTAssertLessThanOrEqual(rival, hi + 1e-2, "gap \(gap)")
+        }
+    }
+
     func testTheForwardOnlyCameraKeepsThePlayerOnTheDuelShiftWhileTheRivalFallsBehind() {
         for rivalShare in [0.9, 0.75, 0.5, 0.2] {
             var duel = RaceDuelCamera()

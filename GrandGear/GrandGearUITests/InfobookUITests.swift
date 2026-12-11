@@ -99,7 +99,8 @@ final class InfobookUITests: XCTestCase {
         app.buttons["garage"].tap()
         app.buttons["part0"].tap()
         app.buttons["enterNovice"].tap()
-        help(app, "Прошивка ЭБУ", "ru-help-flash", back: "flashTitle")
+        help(app, "Прошивка ЭБУ", "ru-help-flash", back: "flashPaused")
+        app.buttons["flashResume"].tap()
         app.buttons["flashBack"].tap()
         app.buttons["flashGo"].tap()
 

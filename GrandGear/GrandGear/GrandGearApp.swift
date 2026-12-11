@@ -577,7 +577,7 @@ struct RootView: View {
                     .onTapGesture { self.infobookProblem = nil }
             }
         }
-        .environment(\.openInfobook, OpenInfobook(allowed: wallet.prologueStep == nil) { page, index in openInfobook(page, carIndex: index ?? carIndex) })
+        .environment(\.openInfobook, OpenInfobook(allowed: wallet.prologueStep == nil, shown: infobook != nil) { page, index in openInfobook(page, carIndex: index ?? carIndex) })
         .onAppear { Sounds.shared.street(street) }
         .onChange(of: street) { Sounds.shared.street($0) }
         .onChange(of: phase) { now in
