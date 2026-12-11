@@ -170,6 +170,7 @@ final class Sounds {
     private let folder: URL
     private var clips: [String: Data] = [:]
     private(set) var playing: [AVAudioPlayer] = []
+    private var pool: [String: [AVAudioPlayer]] = [:]
     private var variant = 0
     private var bed: AVAudioPlayer?
     private var city = CityAmbience(seed: .random(in: .min ... .max))
@@ -194,7 +195,7 @@ final class Sounds {
     }
 
     private func start(_ path: String, volume: Float, loops: Bool = false) -> AVAudioPlayer? {
-        guard let data = data(path), let player = try? AVAudioPlayer(data: data) else { return nil }
+        guard let player = loops ? fresh(path) : pooled(path) else { return nil }
         if !sessionReady {
             try? AVAudioSession.sharedInstance().setCategory(.ambient)
             try? AVAudioSession.sharedInstance().setActive(true)
@@ -202,11 +203,31 @@ final class Sounds {
         }
         player.volume = volume
         player.numberOfLoops = loops ? -1 : 0
-        player.play()
         playing.removeAll { !$0.isPlaying }
+        player.play()
         if !loops { playing.append(player) }
         return player
     }
+
+    private func fresh(_ path: String) -> AVAudioPlayer? {
+        guard let data = data(path) else { return nil }
+        return try? AVAudioPlayer(data: data)
+    }
+
+    private func pooled(_ path: String) -> AVAudioPlayer? {
+        if let free = pool[path]?.first(where: { !$0.isPlaying }) {
+            free.currentTime = 0
+            return free
+        }
+        guard let player = fresh(path) else { return nil }
+        player.prepareToPlay()
+        pool[path, default: []].append(player)
+        return player
+    }
+
+    var pooledCount: Int { pool.values.reduce(0) { $0 + $1.count } }
+
+    var ticking: Bool { timer != nil }
 
     func play(_ sfx: Sfx, after delayS: Double = 0) {
         guard Preferences.sound else { return }
@@ -242,6 +263,10 @@ final class Sounds {
     func street(_ level: Float) {
         cancelDelayed()
         target = level
+        resume()
+    }
+
+    func resume() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: Sounds.tickS, repeats: true) { [weak self] _ in self?.update(Sounds.tickS) }
     }
@@ -255,6 +280,11 @@ final class Sounds {
         } else if let bed {
             bed.stop()
             self.bed = nil
+        }
+        if !Preferences.sound || (street == 0 && target == 0) {
+            timer?.invalidate()
+            timer = nil
+            return
         }
         guard Preferences.sound, street > 0 else { return }
         switch city.tick(deltaS) {

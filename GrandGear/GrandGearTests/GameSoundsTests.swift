@@ -45,6 +45,48 @@ final class GameSoundsTests: XCTestCase {
         sounds.playing.forEach { $0.stop() }
     }
 
+    func testARepeatedSoundReusesAFinishedPlayer() throws {
+        defer { UserDefaults.standard.removeObject(forKey: Preferences.soundKey) }
+        Preferences.sound = true
+        let sounds = Sounds()
+        sounds.play(.click)
+        let first = try XCTUnwrap(sounds.playing.last)
+        sounds.play(.click)
+        let second = try XCTUnwrap(sounds.playing.last)
+        XCTAssertFalse(first === second)
+        XCTAssertEqual(sounds.pooledCount, 2)
+        first.stop()
+        second.stop()
+        sounds.play(.click)
+        let third = try XCTUnwrap(sounds.playing.last)
+        XCTAssertTrue(third === first || third === second)
+        XCTAssertTrue(third.isPlaying)
+        XCTAssertEqual(third.currentTime, 0, accuracy: 0.05)
+        XCTAssertEqual(sounds.pooledCount, 2)
+        XCTAssertEqual(sounds.playing.count, 1)
+        third.stop()
+    }
+
+    func testTheStreetTimerStopsOnceTheCityHasFadedOut() throws {
+        defer { UserDefaults.standard.removeObject(forKey: Preferences.soundKey) }
+        Preferences.sound = true
+        let sounds = Sounds()
+        sounds.street(StreetLevel.indoors)
+        XCTAssertTrue(sounds.ticking)
+        sounds.street(StreetLevel.silent)
+        let quiet = expectation(for: NSPredicate { _, _ in !sounds.ticking }, evaluatedWith: nil)
+        wait(for: [quiet], timeout: Double(StreetLevel.fadeS) * 4 + 2)
+        sounds.street(StreetLevel.indoors)
+        XCTAssertTrue(sounds.ticking)
+        Preferences.sound = false
+        let muted = expectation(for: NSPredicate { _, _ in !sounds.ticking }, evaluatedWith: nil)
+        wait(for: [muted], timeout: 2)
+        Preferences.sound = true
+        sounds.resume()
+        XCTAssertTrue(sounds.ticking)
+        sounds.street(StreetLevel.silent)
+    }
+
     func testVolumesAndRewardsFollowAndroid() {
         XCTAssertEqual(Sfx.click.volume, 0.5)
         XCTAssertEqual(Sfx.shift.volume, 0.9)
