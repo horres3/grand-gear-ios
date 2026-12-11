@@ -77,18 +77,21 @@ final class RaceBackdropTests: XCTestCase {
 final class FarHousesTests: XCTestCase {
     func testEveryHouseOfAMileIsDrawnBeforeTheStart() {
         let visible: CGFloat = 2400
-        FarHouses.warm(distanceM: 1609.344, visible: visible)
+        var shown = Set<Int>()
         for carM in stride(from: 0.0, through: 1609.344, by: 0.5) {
             for zoom: CGFloat in [RaceDuel.zoomMin, 0.7, 1] {
-                for noseX: CGFloat in [RaceCamera.carX, RaceCamera.carX + 59] {
+                for noseX: CGFloat in [RaceCamera.carX, RaceCamera.carX + 59, RaceCamera.carX + 400, visible] {
                     let farZoom = RaceBackdrop.farZoom(zoom)
                     let shift = CGFloat(RaceBackdrop.layerLeft(RaceBackdrop.farPath(carM), farZoom, noseX: noseX))
-                    for k in FarHouses.first(shift)...FarHouses.last(shift, RaceBackdrop.layerSpan(farZoom, visible: visible)) {
-                        XCTAssertNotNil(FarHouses.cache[k], "house \(k) at \(carM) m")
-                    }
+                    shown.formUnion(FarHouses.first(shift)...FarHouses.last(shift, RaceBackdrop.layerSpan(farZoom, visible: visible)))
                 }
             }
         }
+        let start = Date()
+        FarHouses.warm(distanceM: 1609.344, visible: visible)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.005)
+        let ready = expectation(for: NSPredicate { _, _ in shown.allSatisfy { FarHouses.cache[$0] != nil } }, evaluatedWith: nil)
+        wait(for: [ready], timeout: 5)
     }
 
     func testHousesKeepTheSizesAndWindowsOfTheAndroidStreet() {
