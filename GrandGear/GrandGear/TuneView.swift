@@ -505,7 +505,7 @@ struct TuneView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: game.paused)) { frame in
+        TimelineView(.animation(paused: game.paused || game.still)) { frame in
             BoardScreen(
                 covered: game.covered,
                 content: { k in Group { board(k) }.offset(x: CGFloat(game.shakeOffset.x) * k, y: -CGFloat(game.shakeOffset.y) * k) },

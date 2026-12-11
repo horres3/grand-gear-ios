@@ -63,6 +63,7 @@ final class TuneScreenTests: XCTestCase {
     func testTheWholePathInRussianEndsWithAMapToFlash() throws {
         let game = try game("ru")
         XCTAssertEqual(game.phase, .intro)
+        XCTAssertFalse(game.still)
         XCTAssertEqual(game.counter, "1 / 3")
         XCTAssertEqual(game.cardTexts.title, "Угол зажигания")
         game.rollback()
@@ -124,9 +125,12 @@ final class TuneScreenTests: XCTestCase {
         let quiet = pulses.count
         tick(game, 0.1)
         XCTAssertEqual(pulses.count, quiet)
+        for _ in 0..<30 { tick(game, 0.1) }
+        XCTAssertTrue(game.still)
 
         game.toTune()
         XCTAssertEqual(game.phase, .tune)
+        XCTAssertFalse(game.still)
         XCTAssertEqual((0..<3).map(game.zoneName), ["2700-3600 об/мин", "4500-5400 об/мин", "6300-7200 об/мин"])
         XCTAssertEqual((0..<3).map(game.fuelText), ["12,5", "12,5", "12,5"])
         XCTAssertEqual((0..<3).map(game.ignitionText), ["0,0", "0,0", "0,0"])
@@ -155,6 +159,7 @@ final class TuneScreenTests: XCTestCase {
         XCTAssertEqual(rows.gain, "+8,3 %")
         XCTAssertEqual(rows.rating, "Отличная")
         XCTAssertEqual(game.marks, 4)
+        XCTAssertTrue(game.still)
         XCTAssertEqual((0..<3).map(game.marginText), ["запас 0,3 град", "запас 0,4 град", "запас 0,5 град"])
         XCTAssertEqual(game.maps(), try game.cfg.maps(try Tune(fuel: [1.08, 1.08, 1.08], ignition: [1.04, 1.05, 1.06])))
         XCTAssertNil(game.problem)
