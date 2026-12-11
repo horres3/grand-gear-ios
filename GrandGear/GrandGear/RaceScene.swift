@@ -283,7 +283,7 @@ final class RaceScene: SKScene {
 
     func setCabin(_ on: Bool) {
         cabinOn = on
-        if on, cabin == nil {
+        if cabin == nil {
             let look = duel.flatMap { duel in data.rears[duel.opponent.id].map { RivalLook(art: $0, paint: CockpitRival.paint(duel.art)) } }
             let made = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: duel != nil, visible: size.width / stage.xScale, pixelsPerUnit: pixelsPerUnit, rival: look)
             made.zPosition = 15
@@ -434,7 +434,7 @@ final class RaceScene: SKScene {
         let running = runner.started && !race.finished && !runner.holding
         let speedZoom = RaceCamera.zoom(race.speed)
         let rival = runner.rival
-        if rival != nil { duelCamera.frame(delta, gapM: rivalShownM - shownM, speedZoom: speedZoom, homeX: noseX + fx.leadPx, running: running, lo: 0, hi: visible) }
+        if rival != nil { duelCamera.frame(delta, gapM: rivalShownM - shownM, speedZoom: speedZoom, homeX: noseX + fx.leadPx, running: running, lo: insetLeft / stage.xScale, hi: visible - insetRight / stage.xScale) }
         frameZoom = duelCamera.zoom(speedZoom)
         fx.frame(delta, noseM: shownM, speedMs: speed, accelMs2: CGFloat(shownAccel), smoke: runner.holding ? 0 : tireForce, running: running, screenSpeed: RaceCamera.screenSpeed(race.speed) * duelCamera.zoomShare, span: visible)
         if let rival, let rivalFx {

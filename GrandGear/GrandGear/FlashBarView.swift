@@ -202,7 +202,8 @@ struct FlashBarView: View {
                 .onChange(of: frame.date) { game.frame($0) }
         }
         .coachPoint(game.point, texts: texts, skip: skip)
-        .onChange(of: scenePhase) { game.setActive($0 == .active) }
+        .onChange(of: scenePhase) { game.setActive($0 == .active && !openInfobook.shown) }
+        .onChange(of: openInfobook.shown) { game.setActive(!$0 && scenePhase == .active) }
         .defersSystemGestures(on: .bottom)
     }
 }
