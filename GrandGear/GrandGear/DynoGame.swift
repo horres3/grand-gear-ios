@@ -46,11 +46,16 @@ struct DynoStock {
         peakPower = Dyno.peakPower(stock).value
     }
 
-    static func samples(_ car: CarConfig, _ stepRpm: Double) -> [Double] {
+    static func rpmSamples(_ car: CarConfig, _ stepRpm: Double) -> [Double] {
         let idle = car.engine.idleRpm
         let redline = car.engine.redlineRpm
-        let rpm = (0...Int((redline - idle) / stepRpm)).map { Swift.min(idle + Double($0) * stepRpm, redline) }
-        return (rpm.last ?? idle) < redline ? rpm + [redline] : rpm
+        return (0...Int((redline - idle) / stepRpm)).map { Swift.min(idle + Double($0) * stepRpm, redline) }
+    }
+
+    static func samples(_ car: CarConfig, _ stepRpm: Double) -> [Double] {
+        let rpm = rpmSamples(car, stepRpm)
+        let redline = car.engine.redlineRpm
+        return (rpm.last ?? car.engine.idleRpm) < redline ? rpm + [redline] : rpm
     }
 }
 
@@ -81,7 +86,6 @@ struct DynoScales {
         var stock = car
         stock.ecu = .neutral
         let flashed = car.ecu != .neutral
-        let idle = car.engine.idleRpm
         let redline = car.engine.redlineRpm
         let gears = car.transmission.gearRatios.count
         let torque = Dyno.peakTorque(car)
@@ -110,16 +114,10 @@ struct DynoScales {
         now = before == nil ? [] : DynoScales.curve(car)
         speedMax = speedTop
         forceMax = forceTop
-        let samples = Int((redline - idle) / DynoScales.stepRpm) + 1
-        factory = !flashed ? [] : (0..<samples).map { index in
-            let rpm = Swift.min(idle + Double(index) * DynoScales.stepRpm, redline)
-            return (rpm, Dyno.torqueNm(stock, rpm: rpm), Dyno.powerKw(stock, rpm: rpm))
-        }
+        let samples = DynoStock.rpmSamples(car, DynoScales.stepRpm)
+        factory = !flashed ? [] : samples.map { rpm in (rpm, Dyno.torqueNm(stock, rpm: rpm), Dyno.powerKw(stock, rpm: rpm)) }
         gearCurves = (0..<gears).map { gear in
-            (0..<samples).map { index in
-                let rpm = Swift.min(idle + Double(index) * DynoScales.stepRpm, redline)
-                return (Dyno.speedKmh(car, gear: gear, rpm: rpm) / speedTop, Dyno.forceN(car, gear: gear, rpm: rpm) / 1000 / forceTop)
-            }
+            samples.map { rpm in (Dyno.speedKmh(car, gear: gear, rpm: rpm) / speedTop, Dyno.forceN(car, gear: gear, rpm: rpm) / 1000 / forceTop) }
         }
     }
 
