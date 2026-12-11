@@ -261,6 +261,7 @@ final class CockpitRivalNode: SKNode {
         let scale = spot.width / CockpitRivalNode.outlineUnit
         outline.position = CGPoint(x: left, y: spot.groundY)
         outline.setScale(scale)
-        outline.lineWidth = CockpitRival.lineWidth(spot.width, k) / scale
+        let line = CockpitRival.lineWidth(spot.width, k) / scale
+        if outline.lineWidth != line { outline.lineWidth = line }
     }
 }

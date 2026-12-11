@@ -60,6 +60,14 @@ struct RaceView: View {
     }
 }
 
+struct Ticking<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in content() }
+    }
+}
+
 struct Plate: View {
     let label: String
     let primary: Bool
@@ -256,7 +264,7 @@ struct ResultPanel: View {
                 small(duel.prize, Theme.accent).accessibilityIdentifier("resultPrize")
             }
             if let duel, duel.cooled {
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                Ticking {
                     let cooling = Result { try game.coolLeftMs() }
                     let left = (try? cooling.get()) ?? 0
                     if case .failure(let error) = cooling {
@@ -381,7 +389,7 @@ struct ResultPanel: View {
                 .padding(.bottom, 24 * k)
             } else {
                 HStack(spacing: 16 * k) {
-                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    Ticking {
                         let left = (try? game.coolLeftMs()) ?? 0
                         Button(action: { if armed { game.again() } }) {
                             if left > 0 {
@@ -394,7 +402,7 @@ struct ResultPanel: View {
                         .accessibilityIdentifier("retry")
                     }
                     .frame(width: 374 * k, height: 76 * k)
-                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    Ticking {
                         Button(action: { if armed { leave() } }) {
                             Plate(
                                 label: texts.get(game.duel == nil ? "grand_gear_race_button_menu" : "grand_gear_campaign_button_map"),
