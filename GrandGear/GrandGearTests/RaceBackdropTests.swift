@@ -75,6 +75,22 @@ final class RaceBackdropTests: XCTestCase {
 }
 
 final class FarHousesTests: XCTestCase {
+    func testEveryHouseOfAMileIsDrawnBeforeTheStart() {
+        let visible: CGFloat = 2400
+        FarHouses.warm(distanceM: 1609.344, visible: visible)
+        for carM in stride(from: 0.0, through: 1609.344, by: 0.5) {
+            for zoom: CGFloat in [RaceDuel.zoomMin, 0.7, 1] {
+                for noseX: CGFloat in [RaceCamera.carX, RaceCamera.carX + 59] {
+                    let farZoom = RaceBackdrop.farZoom(zoom)
+                    let shift = CGFloat(RaceBackdrop.layerLeft(RaceBackdrop.farPath(carM), farZoom, noseX: noseX))
+                    for k in FarHouses.first(shift)...FarHouses.last(shift, RaceBackdrop.layerSpan(farZoom, visible: visible)) {
+                        XCTAssertNotNil(FarHouses.cache[k], "house \(k) at \(carM) m")
+                    }
+                }
+            }
+        }
+    }
+
     func testHousesKeepTheSizesAndWindowsOfTheAndroidStreet() {
         XCTAssertEqual(FarHouses.height(0), 195.4, accuracy: 1e-3)
         XCTAssertEqual(FarHouses.height(1), 247.2, accuracy: 1e-3)

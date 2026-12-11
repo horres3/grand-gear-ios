@@ -46,7 +46,11 @@ enum FarHouses {
     private static let windowStepX: CGFloat = 28
     private static let windowBottom: CGFloat = 30
     private static let windowStepY: CGFloat = 36
-    private static var cache: [Int: SKTexture] = [:]
+    private(set) static var cache: [Int: SKTexture] = [:]
+
+    static func warm(distanceM: Double, visible: CGFloat) {
+        for k in first(-visible)...last(CGFloat(RaceBackdrop.farPath(distanceM)), visible * 2) { _ = texture(k) }
+    }
 
     static func first(_ shift: CGFloat) -> Int { Int((shift / step).rounded(.down)) - 1 }
 

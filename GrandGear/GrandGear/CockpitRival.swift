@@ -190,12 +190,13 @@ enum CockpitRival {
 
 final class CockpitRivalNode: SKNode {
     private static let texturePixels: CGFloat = 512
+    static let outlineUnit: CGFloat = 100
 
     private let road: CockpitRoadArt
     private let k: CGFloat
     private let look: RivalLook
     private let car = SKSpriteNode()
-    private let outline = SKShapeNode()
+    let outline = SKShapeNode()
     private let fineTexture: SKTexture
     private let farTexture: SKTexture
     private let box: CGRect
@@ -232,6 +233,10 @@ final class CockpitRivalNode: SKNode {
         outline.fillColor = .clear
         outline.strokeColor = Theme.shade2
         outline.lineJoin = .bevel
+        let path = CGMutablePath()
+        path.addLines(between: look.art.outline.map { CGPoint(x: $0.x * CockpitRivalNode.outlineUnit, y: $0.y * CockpitRival.aspect * CockpitRivalNode.outlineUnit) })
+        path.closeSubpath()
+        outline.path = path
         crop.addChild(outline)
         addChild(crop)
         isHidden = true
@@ -253,10 +258,9 @@ final class CockpitRivalNode: SKNode {
         if car.texture !== texture { car.texture = texture }
         car.position = CGPoint(x: left + box.minX * spot.width, y: spot.groundY + box.minY * spot.height)
         car.size = CGSize(width: box.width * spot.width, height: box.height * spot.height)
-        let path = CGMutablePath()
-        path.addLines(between: look.art.outline.map { CGPoint(x: left + $0.x * spot.width, y: spot.groundY + $0.y * spot.height) })
-        path.closeSubpath()
-        outline.path = path
-        outline.lineWidth = CockpitRival.lineWidth(spot.width, k)
+        let scale = spot.width / CockpitRivalNode.outlineUnit
+        outline.position = CGPoint(x: left, y: spot.groundY)
+        outline.setScale(scale)
+        outline.lineWidth = CockpitRival.lineWidth(spot.width, k) / scale
     }
 }
