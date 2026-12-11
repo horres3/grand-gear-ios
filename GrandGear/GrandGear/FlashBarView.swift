@@ -162,8 +162,8 @@ struct FlashBarView: View {
         if let rows = game.rows, game.gain != nil {
             let bar = game.bar
             boardText(texts.get("grand_gear_flash_potential"), left, 536, w, .leading, Theme.muted, id: "flashPotential", k: k)
-            boardText(texts.format("grand_gear_flash_percent", game.bluePercent), left + w * CGFloat(bar.blueShare) - 60, 458, 120, .center, Theme.muted, id: "flashBlueTick", k: k)
-            boardText(texts.format("grand_gear_flash_percent", game.purplePercent), left + w * CGFloat(bar.purpleShare) - 60, 458, 120, .center, Theme.muted, id: "flashPurpleTick", k: k)
+            boardText(game.blueTick, left + w * CGFloat(bar.blueShare) - 60, 458, 120, .center, Theme.muted, id: "flashBlueTick", k: k)
+            boardText(game.purpleTick, left + w * CGFloat(bar.purpleShare) - 60, 458, 120, .center, Theme.muted, id: "flashPurpleTick", k: k)
             boardText(texts.get("grand_gear_flash_master_mark"), right - 240, 458, 240, .trailing, Theme.accent, id: "flashMasterMark", k: k)
             boardText(texts.get("grand_gear_flash_row_torque"), left, 420, 250, .leading, Theme.muted, id: "flashTorqueLabel", k: k)
             boardText(rows.torque, left + 250, 420, w - 250, .trailing, Theme.accent, id: "flashTorque", k: k)

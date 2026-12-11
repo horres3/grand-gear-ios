@@ -55,6 +55,12 @@ final class FlashBarGame: ObservableObject {
     private(set) var rows: FlashRows?
     private(set) var curve: [FlashCurvePoint] = []
     private(set) var problem: String?
+    let bluePercent: String
+    let purplePercent: String
+    let blueTick: String
+    let purpleTick: String
+    let legend: [String]
+    let moveText: String
     @Published private(set) var paused = false
     private var pressPending = false
     private var built = false
@@ -77,6 +83,12 @@ final class FlashBarGame: ObservableObject {
         self.current = current
         script = hits
         words = DynoWords(texts: texts)
+        bluePercent = words.whole(bar.blueShare * 100)
+        purplePercent = words.whole(bar.purpleShare * 100)
+        blueTick = texts.format("grand_gear_flash_percent", bluePercent)
+        purpleTick = texts.format("grand_gear_flash_percent", purplePercent)
+        legend = zip(FlashBarGame.legendKeys, ["", "", bluePercent, purplePercent]).map { texts.format($0, $1) }
+        moveText = texts.format("grand_gear_flash_purple_note", String(bar.passesPerMove))
         run = try FlashBarRun(bar, seed: seed, tier: tier)
         attempts = run.attemptsLeft
     }
@@ -111,19 +123,11 @@ final class FlashBarGame: ObservableObject {
         }
     }
 
-    var bluePercent: String { words.whole(bar.blueShare * 100) }
-
-    var purplePercent: String { words.whole(bar.purpleShare * 100) }
-
-    var legend: [String] {
-        zip(FlashBarGame.legendKeys, ["", "", bluePercent, purplePercent]).map { texts.format($0, $1) }
-    }
 
     var attemptsText: String { texts.format("grand_gear_flash_attempts", String(run.attemptsLeft)) }
 
     var greyHit: Bool { run.attemptsLeft < attempts && !run.finished }
 
-    var moveText: String { texts.format("grand_gear_flash_purple_note", String(bar.passesPerMove)) }
 
     var cursorText: String { "\(run.sector + 1) / \(bar.sectors)" }
 
