@@ -75,6 +75,7 @@ struct RewardsView: View {
             if case .opened(let kind, let given, let stockCredits) = wallet.openBox(slot) {
                 Sounds.shared.play(.boxOpen)
                 Sounds.shared.play(.reward(given.parts.map(\.tier).max { $0.rawValue < $1.rawValue } ?? .common), after: RewardsView.rewardSoundS)
+                revealSettled = false
                 reveal = BoxReveal(kind: kind, title: words.revealTitle(kind), lines: words.reveal(given, stockCredits: stockCredits), since: Date())
             }
         case .empty:

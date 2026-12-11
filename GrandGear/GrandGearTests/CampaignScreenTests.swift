@@ -1,4 +1,5 @@
 @testable import GrandGear
+import Combine
 import GrandGearSim
 import XCTest
 
@@ -290,6 +291,23 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(wallet.workshop.orderList[0].cutMs, 0)
         _ = try wallet.finishDuel(0, playerTime: opponent + 0.5, opponentTime: opponent, carId: "kaze_sx2", startMs: wallet.now)
         XCTAssertGreaterThan(wallet.workshop.orderList[0].cutMs, 0)
+    }
+
+    func testTheMapStopsAnimatingAndRedrawsOnceThePopAfterArrivingIsOver() throws {
+        let data = try data()
+        let world = TestWorld()
+        let wallet = world.wallet(data)
+        let opponent = try data.rivals.time(0)
+        _ = try wallet.finishDuel(0, playerTime: opponent - 0.5, opponentTime: opponent, carId: "kaze_sx2", startMs: wallet.now)
+        let game = try CampaignGame(data: data, wallet: wallet, carIndex: 0)
+        try game.arrive()
+        XCTAssertTrue(game.animating)
+        var sent = 0
+        let watch = game.objectWillChange.sink { if !game.animating { sent += 1 } }
+        let settled = expectation(for: NSPredicate { _, _ in sent > 0 }, evaluatedWith: nil)
+        wait(for: [settled], timeout: CampaignGame.popSeconds + 2)
+        XCTAssertFalse(game.animating)
+        watch.cancel()
     }
 
     func testAWinPaysTheBonusAndSendsTheCarToTheNextStop() throws {

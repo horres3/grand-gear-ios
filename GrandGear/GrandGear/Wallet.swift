@@ -236,7 +236,7 @@ final class Wallet: ObservableObject {
         do {
             return try change { now in try workshop.swap(nextOp("shop-swap"), number: number, nowMs: now) }
         } catch {
-            try workshop.restore(before)
+            do { try workshop.restore(before) } catch let undo { throw SimError("\(error); \(undo)") }
             throw error
         }
     }
