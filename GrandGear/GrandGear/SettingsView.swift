@@ -171,6 +171,7 @@ struct SettingsView: View {
         segmented(["grand_gear_settings_option_sound_on", "grand_gear_settings_option_sound_off"], row: 6, selected: sound, id: "settingsSound", k: k) {
             sound = $0
             Preferences.sound = $0 == 0
+            if Preferences.sound { Sounds.shared.resume() }
         }
         segmented(onOff, row: 7, selected: nil, id: "settingsCrashes", compact: true, shift: Rows.miniShift, label: texts.get("grand_gear_settings_reports_crashes"), k: k) { _ in }
         segmented(onOff, row: 7, selected: nil, id: "settingsTaps", compact: true, shift: -Rows.miniShift, label: texts.get("grand_gear_settings_reports_taps"), k: k) { _ in }
