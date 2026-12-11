@@ -115,7 +115,7 @@ final class RaceScene: SKScene {
     private let distanceM: Double
     private let duel: Duel?
     private let pixelsPerUnit: CGFloat
-    private var cabin: CabinNode?
+    private(set) var cabin: CabinNode?
     private var cabinOn: Bool
     private var hudShown = true
     private var runner: RaceRunner
@@ -199,7 +199,7 @@ final class RaceScene: SKScene {
         backgroundColor = Theme.bg
         build()
         layout()
-        setCabin(cabin)
+        if cabin { setCabin(true) } else { prepareCabin() }
         draw()
     }
 
@@ -283,17 +283,38 @@ final class RaceScene: SKScene {
 
     func setCabin(_ on: Bool) {
         cabinOn = on
-        if cabin == nil {
-            let look = duel.flatMap { duel in data.rears[duel.opponent.id].map { RivalLook(art: $0, paint: CockpitRival.paint(duel.art)) } }
-            let made = CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: duel != nil, visible: size.width / stage.xScale, pixelsPerUnit: pixelsPerUnit, rival: look)
-            made.zPosition = 15
-            stage.addChild(made)
-            cabin = made
-            distanceKey = Int.min
-            timeKey = Int.min
-            paceKey = Int.min
-        }
+        if cabin == nil { adopt(RaceScene.makeCabin(data, duel, visible: visible, pixelsPerUnit: pixelsPerUnit)) }
         showView()
+    }
+
+    private func prepareCabin() {
+        let data = data
+        let duel = duel
+        let visible = visible
+        let pixelsPerUnit = pixelsPerUnit
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = RaceScene.makeCabin(data, duel, visible: visible, pixelsPerUnit: pixelsPerUnit)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.cabin == nil else { return }
+                self.adopt(made)
+                self.showView()
+            }
+        }
+    }
+
+    private static func makeCabin(_ data: GameData, _ duel: Duel?, visible: CGFloat, pixelsPerUnit: CGFloat) -> CabinNode {
+        let look = duel.flatMap { duel in data.rears[duel.opponent.id].map { RivalLook(art: $0, paint: CockpitRival.paint(duel.art)) } }
+        return CabinNode(art: data.cockpit, car: data.car, texts: data.texts, duel: duel != nil, visible: visible, pixelsPerUnit: pixelsPerUnit, rival: look)
+    }
+
+    private func adopt(_ made: CabinNode) {
+        made.zPosition = 15
+        made.layout(visible: visible)
+        stage.addChild(made)
+        cabin = made
+        distanceKey = Int.min
+        timeKey = Int.min
+        paceKey = Int.min
     }
 
     private func showView() {

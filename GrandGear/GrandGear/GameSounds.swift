@@ -273,7 +273,8 @@ final class Sounds {
 
     private func update(_ deltaS: Double) {
         street = StreetLevel.approach(street, target, Float(deltaS))
-        let volume = Preferences.sound ? street * Sounds.bedVolume : 0
+        let on = Preferences.sound
+        let volume = on ? street * Sounds.bedVolume : 0
         if volume > 0 {
             if bed == nil { bed = start("hub/city_bed", volume: volume, loops: true) }
             bed?.volume = volume
@@ -281,12 +282,12 @@ final class Sounds {
             bed.stop()
             self.bed = nil
         }
-        if !Preferences.sound || (street == 0 && target == 0) {
+        if !on || (street == 0 && target == 0) {
             timer?.invalidate()
             timer = nil
             return
         }
-        guard Preferences.sound, street > 0 else { return }
+        guard street > 0 else { return }
         switch city.tick(deltaS) {
         case .horn: _ = start("hub/horn_\(city.pick(4) + 1)", volume: Sounds.hornVolume * street)
         case .voices: _ = start("hub/voices_\(city.pick(3) + 1)", volume: Sounds.voicesVolume * street)
