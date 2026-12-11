@@ -131,8 +131,8 @@ final class BreakdownUITests: XCTestCase {
         if auto.isSelected { auto.tap() }
         XCTAssertFalse(auto.isSelected)
         while !app.staticTexts["resultTime"].exists {
-            app.buttons["gas"].press(forDuration: 3)
-            if app.staticTexts["resultTime"].waitForExistence(timeout: 1) { break }
+            if app.buttons["gas"].isHittable { app.buttons["gas"].press(forDuration: 3) }
+            if app.staticTexts["resultTime"].waitForExistence(timeout: 3) { break }
             if app.buttons["shiftUp"].isHittable { app.buttons["shiftUp"].tap() }
         }
         XCTAssertTrue(any(app, "resultTitle").label.contains("ПОРАЖЕНИЕ"))

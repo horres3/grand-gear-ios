@@ -106,8 +106,8 @@ final class PrologueEdgeUITests: XCTestCase {
         shot("ru-edge-3-pause-after-background")
         app.buttons["shiftUp"].tap()
         while !app.staticTexts["resultTime"].exists {
-            app.buttons["gas"].press(forDuration: 3)
-            if app.staticTexts["resultTime"].waitForExistence(timeout: 1) { break }
+            if app.buttons["gas"].isHittable { app.buttons["gas"].press(forDuration: 3) }
+            if app.staticTexts["resultTime"].waitForExistence(timeout: 3) { break }
             if app.buttons["shiftUp"].isHittable { app.buttons["shiftUp"].tap() }
         }
         XCTAssertTrue(any(app, "hintLine").exists)
