@@ -54,6 +54,12 @@ public struct CompareRow: Equatable {
         return kind.relative ? roundToLong(delta * scale) != 0 : roundToLong(was * scale) != roundToLong(now * scale)
     }
 
+    public func checkedChanged() throws -> Bool {
+        let unrounded = kind.relative ? [delta] : [was, now]
+        try require(!unrounded.contains { $0.isNaN }, "engine compare: \(kind) is not a number")
+        return changed
+    }
+
     public var better: Bool { kind.lowerIsBetter ? delta < 0 : delta > 0 }
 }
 
@@ -105,12 +111,7 @@ public enum EngineCompare {
             pair(.sixtyFeet, wasRun.time60ft, nowRun.time60ft),
             pair(.mile, wasRun.timeFinish, nowRun.timeFinish),
         ]
-        return try numbers(all.compactMap { $0 }).filter { $0.kind == .mile || $0.changed }
-    }
-
-    public static func numbers(_ rows: [CompareRow]) throws -> [CompareRow] {
-        for row in rows { try require(!row.was.isNaN && !row.now.isNaN, "engine compare: \(row.kind) is not a number") }
-        return rows
+        return try all.compactMap { $0 }.filter { try $0.kind == .mile || $0.checkedChanged() }
     }
 
     public static func sameCurve(_ before: CarConfig, _ after: CarConfig, stepRpm: Double) throws -> Bool {

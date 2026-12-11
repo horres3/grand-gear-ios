@@ -277,6 +277,21 @@ final class CampaignScreenTests: XCTestCase {
         XCTAssertEqual(game.sheet.card.lockedText, data.texts.format("grand_gear_campaign_locked_map", CampaignTexts.king(data.texts, "boss")))
     }
 
+    func testTheShopWorkIsCutOnlyAfterTheDuelResultIsCounted() throws {
+        let data = try data()
+        let wallet = TestWorld().wallet(data)
+        _ = wallet.economy.addCredits("credits", 20_000)
+        _ = wallet.economy.addPart("kit", "crank_kit", .common)
+        guard case .placed = try wallet.workshop.order("a", carId: "kaze_sx2", workId: "flywheel_light", tier: .common, nowMs: wallet.now, economy: wallet.economy) else {
+            return XCTFail("the order is not placed")
+        }
+        let opponent = try data.rivals.time(0)
+        XCTAssertThrowsError(try wallet.finishDuel(0, playerTime: -1, opponentTime: opponent, carId: "kaze_sx2", startMs: wallet.now))
+        XCTAssertEqual(wallet.workshop.orderList[0].cutMs, 0)
+        _ = try wallet.finishDuel(0, playerTime: opponent + 0.5, opponentTime: opponent, carId: "kaze_sx2", startMs: wallet.now)
+        XCTAssertGreaterThan(wallet.workshop.orderList[0].cutMs, 0)
+    }
+
     func testAWinPaysTheBonusAndSendsTheCarToTheNextStop() throws {
         let data = try data()
         let world = TestWorld()

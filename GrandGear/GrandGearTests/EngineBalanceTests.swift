@@ -306,9 +306,10 @@ final class EngineBalanceTests: XCTestCase {
         XCTAssertTrue(CompareRow(kind: .redline, was: -1e300, now: 7000).changed)
     }
 
-    func testANotANumberInTheBeforeAfterRowsIsADataError() throws {
-        XCTAssertThrowsError(try EngineCompare.numbers([CompareRow(kind: .topPower, was: 200, now: .nan)]))
-        XCTAssertThrowsError(try EngineCompare.numbers([CompareRow(kind: .mile, was: .nan, now: 12)]))
-        XCTAssertEqual(try EngineCompare.numbers([CompareRow(kind: .mile, was: 13, now: 12)]).count, 1)
+    func testANotANumberWhereKotlinRoundsItIsADataError() throws {
+        XCTAssertThrowsError(try CompareRow(kind: .topPower, was: 200, now: .nan).checkedChanged())
+        XCTAssertThrowsError(try CompareRow(kind: .spinUp, was: .nan, now: 2).checkedChanged())
+        XCTAssertTrue(try CompareRow(kind: .redline, was: 7000, now: .infinity).checkedChanged())
+        XCTAssertFalse(try CompareRow(kind: .topPower, was: 0, now: .nan).checkedChanged())
     }
 }
