@@ -87,7 +87,7 @@ struct SplashView: View {
     let done: () -> Void
     @State private var start = Date()
 
-    static func draw(_ s: Sketch, progress: Double) {
+    static func draw(_ s: Sketch) {
         for i in 0...ticks {
             let a = (155 - CGFloat(i) * 130 / CGFloat(ticks)) * .pi / 180
             let major = i % 5 == 0
@@ -97,14 +97,26 @@ struct SplashView: View {
             s.line(Board.w / 2 + cos(a) * r1, tachY + sin(a) * r1, Board.w / 2 + cos(a) * tachR, tachY + sin(a) * tachR, major ? 3.6 : 2, color)
         }
         s.brandMark(Board.w / 2, markY, markSize / Mark.halfSize)
-        s.rect(Board.w / 2 - 200, 100, 400, 8, Theme.track.color)
-        s.rect(Board.w / 2 - 200, 100, 400 * CGFloat(progress), 8, Theme.accent.color)
+    }
+
+    static func bar(_ progress: Double, k: CGFloat) -> some View {
+        Canvas { ctx, _ in
+            let s = Sketch(ctx: ctx, u: k, mid: CGPoint(x: 0, y: Board.h * k))
+            s.rect(Board.w / 2 - 200, 100, 400, 8, Theme.track.color)
+            s.rect(Board.w / 2 - 200, 100, 400 * CGFloat(progress), 8, Theme.accent.color)
+        }
+        .frame(width: Board.w * k, height: Board.h * k)
     }
 
     static func board(_ texts: Texts, progress: Double, k: CGFloat) -> some View {
+        board(texts, k: k) { bar(progress, k: k) }
+    }
+
+    static func board<Bar: View>(_ texts: Texts, k: CGFloat, @ViewBuilder bar: () -> Bar) -> some View {
         ZStack {
-            Canvas { ctx, _ in draw(Sketch(ctx: ctx, u: k, mid: CGPoint(x: 0, y: Board.h * k)), progress: progress) }
+            Canvas { ctx, _ in draw(Sketch(ctx: ctx, u: k, mid: CGPoint(x: 0, y: Board.h * k))) }
                 .frame(width: Board.w * k, height: Board.h * k)
+            bar()
             gameText(texts.get("grand_gear_common_brand_name"), FontName.bold, 64, Theme.text, k: k)
                 .accessibilityIdentifier("splashBrand")
                 .at(0, 215, Board.w, 70, k: k)
@@ -116,11 +128,14 @@ struct SplashView: View {
     }
 
     var body: some View {
-        TimelineView(.animation) { frame in
-            let elapsed = frame.date.timeIntervalSince(start)
-            BoardScreen(covered: false, content: { k in SplashView.board(texts, progress: Swift.min(Swift.max(elapsed / SplashView.seconds, 0), 1), k: k) }, cover: { _ in EmptyView() })
-                .onChange(of: frame.date) { if $0.timeIntervalSince(start) >= SplashView.seconds { done() } }
-        }
+        BoardScreen(covered: false, content: { k in
+            SplashView.board(texts, k: k) {
+                TimelineView(.animation) { frame in
+                    SplashView.bar(Swift.min(Swift.max(frame.date.timeIntervalSince(start) / SplashView.seconds, 0), 1), k: k)
+                        .onChange(of: frame.date) { if $0.timeIntervalSince(start) >= SplashView.seconds { done() } }
+                }
+            }
+        }, cover: { _ in EmptyView() })
         .contentShape(Rectangle())
         .onTapGesture(perform: done)
     }

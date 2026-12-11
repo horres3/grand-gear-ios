@@ -40,6 +40,7 @@ struct RewardsView: View {
     @State private var boxesTab = false
     @State private var oddsOpen = false
     @State private var reveal: BoxReveal?
+    @State private var revealSettled = false
     @State private var rewardToast = ""
     @State private var rewarded = 0
     @State private var soon = 0
@@ -261,7 +262,7 @@ struct RewardsView: View {
     }
 
     private func revealed(_ reveal: BoxReveal, k: CGFloat) -> some View {
-        TimelineView(.animation) { frame in
+        TimelineView(.animation(paused: revealSettled)) { frame in
             let t = frame.date.timeIntervalSince(reveal.since)
             let shake = Swift.min(t, RewardsView.shakeS)
             let burst = Swift.min(Swift.max((t - RewardsView.shakeS) / RewardsView.burstS, 0), 1)
@@ -273,8 +274,16 @@ struct RewardsView: View {
             ZStack {
                 if open > 0 {
                     let outer = 120 + 360 * open
-                    Rays(inner: 120, outer: outer, count: 14, spin: CGFloat(t * 20), color: Theme.sand.color.opacity(0.35 * open))
-                        .at(RewardsView.revealX - outer, RewardsView.revealY + 60 - outer, outer * 2, outer * 2, k: k)
+                    Group {
+                        if revealSettled {
+                            TimelineView(.animation) { spin in
+                                Rays(inner: 120, outer: outer, count: 14, spin: CGFloat(spin.date.timeIntervalSince(reveal.since) * 20), color: Theme.sand.color.opacity(0.35 * open))
+                            }
+                        } else {
+                            Rays(inner: 120, outer: outer, count: 14, spin: CGFloat(t * 20), color: Theme.sand.color.opacity(0.35 * open))
+                        }
+                    }
+                    .at(RewardsView.revealX - outer, RewardsView.revealY + 60 - outer, outer * 2, outer * 2, k: k)
                     let glow = 90 + 200 * open
                     Circle().fill(Theme.sand.color.opacity(0.22 * open))
                         .at(RewardsView.revealX - glow, RewardsView.revealY + 60 - glow, glow * 2, glow * 2, k: k)
@@ -291,11 +300,16 @@ struct RewardsView: View {
                             .at(RewardsView.revealListX, 406 - CGFloat(i) * RewardsView.revealLine, RewardsView.revealListW, 44, k: k, alignment: .leading)
                     }
                     Plate(label: close, primary: true, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                        .pressable(id: "revealClose", label: close) { self.reveal = nil }
+                        .pressable(id: "revealClose", label: close) { self.reveal = nil; revealSettled = false }
                         .at(Board.w / 2 - 120, 60, 240, 70, k: k)
                 }
             }
             .frame(width: Board.w * k, height: Board.h * k)
+        }
+        .task(id: reveal.since) {
+            revealSettled = false
+            try? await Task.sleep(nanoseconds: UInt64((RewardsView.shakeS + RewardsView.burstS + 0.05) * 1e9))
+            if !Task.isCancelled { revealSettled = true }
         }
     }
 
