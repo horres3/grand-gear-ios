@@ -108,8 +108,8 @@ final class PrologueUITests: XCTestCase {
         app.buttons["shiftUp"].tap()
         XCTAssertFalse(any(app, "coachHint").waitForExistence(timeout: 1))
         while !app.staticTexts["resultTime"].exists {
-            app.buttons["gas"].press(forDuration: 3)
-            if app.staticTexts["resultTime"].waitForExistence(timeout: 1) { break }
+            if app.buttons["gas"].isHittable { app.buttons["gas"].press(forDuration: 3) }
+            if app.staticTexts["resultTime"].waitForExistence(timeout: 3) { break }
             if app.buttons["shiftUp"].isHittable { app.buttons["shiftUp"].tap() }
         }
         XCTAssertEqual(any(app, "hintLine").label, lines["rematchLost"])
