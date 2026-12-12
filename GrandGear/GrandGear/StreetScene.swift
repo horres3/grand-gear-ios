@@ -260,26 +260,26 @@ final class StreetScene: SKScene {
             node.zPosition = z
             world.addChild(node)
         }
-        layer(back.node, 1)
+        layer(back.node, 10)
         for label in [tagShadow, tagLabel] {
             label.fontSize = FontSize.title
             label.horizontalAlignmentMode = .center
             label.verticalAlignmentMode = .baseline
-            layer(label, 2)
+            layer(label, 20)
         }
-        tagLabel.zPosition = 2.1
-        layer(people.node, 3)
-        layer(queueBeams.node, 4)
-        layer(queueSmoke.node, 4.1)
-        for (i, car) in queueCars.enumerated() { layer(car, 4.2 + CGFloat(i) * 0.1) }
-        layer(van, 5)
-        layer(vanBeam.node, 5.1)
-        layer(prologue.node, 6)
-        kingCar.zPosition = 6.05
+        tagLabel.zPosition = 21
+        layer(people.node, 30)
+        layer(queueBeams.node, 40)
+        layer(queueSmoke.node, 41)
+        for (i, car) in queueCars.enumerated() { layer(car, 42 + CGFloat(i) * 4) }
+        layer(van, 60)
+        layer(vanBeam.node, 64)
+        layer(prologue.node, 70)
+        kingCar.zPosition = 73
         world.addChild(kingCar)
-        layer(streetCar, 7)
-        layer(puffs.node, 7.1)
-        layer(front.node, 8)
+        layer(streetCar, 80)
+        layer(puffs.node, 84)
+        layer(front.node, 90)
         for plaque in plaques {
             let label = SKLabelNode(fontNamed: FontName.bold)
             label.text = plaque.label
@@ -289,19 +289,19 @@ final class StreetScene: SKScene {
             label.verticalAlignmentMode = .baseline
             label.position = CGPoint(x: plaque.cx, y: plaque.plaqueY + (StreetScene.plaqueH - uiCap) / 2)
             plaqueLabels.append(label)
-            layer(label, 9)
+            layer(label, 100)
         }
         engineLabel.fontSize = FontSize.small
         engineLabel.fontColor = Theme.accent2
         engineLabel.horizontalAlignmentMode = .center
         engineLabel.verticalAlignmentMode = .baseline
-        layer(engineLabel, 9)
+        layer(engineLabel, 100)
         toastLabel.fontSize = FontSize.ui
         toastLabel.fontColor = Theme.accent2
         toastLabel.text = data.texts.get("grand_gear_common_soon")
         toastLabel.horizontalAlignmentMode = .center
         toastLabel.verticalAlignmentMode = .baseline
-        layer(toastLabel, 9)
+        layer(toastLabel, 100)
         let yours = yoursTexts
         for (i, label) in yoursLabels.enumerated() {
             label.text = yours[i].text
@@ -309,7 +309,7 @@ final class StreetScene: SKScene {
             label.fontColor = yours[i].color
             label.horizontalAlignmentMode = .left
             label.verticalAlignmentMode = .baseline
-            layer(label, 9)
+            layer(label, 100)
         }
     }
 
