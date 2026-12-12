@@ -84,6 +84,8 @@ enum FarHouses {
         return v == 0
     }
 
+    private static var dayCache: [Int: SKTexture] = [:]
+
     static func texture(_ index: Int) -> SKTexture {
         if let made = cache[index] { return made }
         let made = draw(index)
@@ -91,7 +93,15 @@ enum FarHouses {
         return made
     }
 
-    private static func draw(_ index: Int) -> SKTexture {
+    static func texture(_ index: Int, _ scene: HubScene) -> SKTexture {
+        if scene.lightsOn { return texture(index) }
+        if let made = dayCache[index] { return made }
+        let made = draw(index, scene)
+        dayCache[index] = made
+        return made
+    }
+
+    private static func draw(_ index: Int, _ scene: HubScene = Theme.night) -> SKTexture {
         let w = width(index)
         let h = height(index)
         let format = UIGraphicsImageRendererFormat()
@@ -100,12 +110,12 @@ enum FarHouses {
             let cg = ctx.cgContext
             cg.translateBy(x: 0, y: h)
             cg.scaleBy(x: 1, y: -1)
-            Theme.shade1.setFill()
+            scene.far.setFill()
             cg.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerWidth: corner, cornerHeight: corner, transform: nil))
             cg.fillPath()
             for r in 0..<rows(h) {
                 for c in 0..<columns(w) {
-                    (lit(index, r, c) ? Theme.farWindowLit : Theme.shade2).setFill()
+                    (lit(index, r, c) ? scene.farWindowLit : scene.farWindow).setFill()
                     cg.fill(CGRect(x: windowLeft + CGFloat(c) * windowStepX, y: windowBottom + CGFloat(r) * windowStepY, width: windowW, height: windowH))
                 }
             }
