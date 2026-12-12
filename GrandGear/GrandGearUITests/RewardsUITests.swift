@@ -14,7 +14,7 @@ final class RewardsUITests: XCTestCase {
     }
 
     private func openBoxes(_ app: XCUIApplication) {
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         XCTAssertTrue(app.buttons["tabBoxes"].waitForExistence(timeout: 5))
         app.buttons["tabBoxes"].tap()
     }
@@ -22,8 +22,8 @@ final class RewardsUITests: XCTestCase {
     func testRussianEntryRaceBoxAndStockSurviveARestart() throws {
         var app = launch(language: "ru", locale: "ru_RU")
         XCTAssertEqual(label(app, "balance"), "1 000")
-        XCTAssertEqual(label(app, "menuBox"), "первый заезд")
-        app.buttons["rewards"].tap()
+        XCTAssertEqual(label(menu(app), "menuBox"), "первый заезд")
+        openSpot(app, "rewards")
         passRay(app)
         XCTAssertEqual(label(app, "streak"), "Серия: 0 из 7")
         XCTAssertEqual((0..<7).map { label(app, "day\($0)") }, ["Фрагмент", "Фрагмент", "Фрагмент", "Фрагмент", "Деталь", "Бокс", "Деталей: 2"])
@@ -49,7 +49,7 @@ final class RewardsUITests: XCTestCase {
         app.buttons["oddsClose"].tap()
         app.buttons["rewardsBack"].tap()
 
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         gas.press(forDuration: RewardsUITests.raceHoldS)
@@ -57,7 +57,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertEqual(label(app, "resultBalance"), "Баланс 1 100")
         keep(XCUIScreen.main.screenshot(), "ru-rewards-3-result")
         app.buttons["toMenu"].tap()
-        XCTAssertEqual(label(app, "menuBox"), "снова завтра")
+        XCTAssertEqual(label(menu(app), "menuBox"), "снова завтра")
         openBoxes(app)
         XCTAssertEqual(label(app, "slotKind0"), "БРОНЗОВЫЙ")
         XCTAssertTrue(label(app, "slotTimer0").hasPrefix("00:5"), label(app, "slotTimer0"))
@@ -84,7 +84,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertTrue((100...200).contains(paid), credits)
         XCTAssertEqual(label(app, "balance").replacingOccurrences(of: " ", with: ""), String(1100 + paid))
 
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         passRay(app)
         let shards = (0..<3).map { label(app, "shards\($0)") }
@@ -99,7 +99,7 @@ final class RewardsUITests: XCTestCase {
     func testEnglishStockAssemblesMergesAndTheNextDayGivesTheNextReward() throws {
         var app = launch(language: "en", locale: "en_US", save: RewardsUITests.stocked)
         XCTAssertEqual(label(app, "balance"), "500")
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         XCTAssertEqual(label(app, "streak"), "Streak: 5 of 7")
         app.buttons["claim"].tap()
         XCTAssertEqual(label(app, "streak"), "Streak: 6 of 7")
@@ -108,7 +108,7 @@ final class RewardsUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-rewards-0-silver")
         app.buttons["rewardsBack"].tap()
 
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertEqual(label(app, "count10"), "x5")
         XCTAssertEqual(label(app, "shards2"), "3 / 3")
@@ -148,7 +148,7 @@ final class RewardsUITests: XCTestCase {
 
         app = launch(language: "en", locale: "en_US", save: nil, clockOffsetMs: RewardsUITests.dayMs)
         XCTAssertEqual(label(app, "balance"), "500")
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         XCTAssertEqual(label(app, "streak"), "Streak: 6 of 7")
         XCTAssertEqual(app.buttons["claim"].label, "CLAIM")
         app.buttons["claim"].tap()
@@ -161,7 +161,7 @@ final class RewardsUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-rewards-7-reveal")
         app.buttons["revealClose"].tap()
         app.buttons["rewardsBack"].tap()
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         let greyAfter = (0..<3).compactMap { Int(label(app, "count\($0)0").dropFirst()) }
         let greyBefore = try XCTUnwrap(Int(grey.dropFirst())) + 1

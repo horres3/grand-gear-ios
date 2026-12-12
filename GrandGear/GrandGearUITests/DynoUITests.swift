@@ -17,7 +17,7 @@ final class DynoUITests: XCTestCase {
 
     func testRussianAutoPullDrawsTheChartsAndShowsTheResult() throws {
         let app = launch(language: "ru", locale: "ru_RU")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["dyno"].tap()
         XCTAssertEqual(label(app, "dynoTitle"), "ДИНО-СТЕНД - Kaze SX-2")
         XCTAssertEqual(label(app, "dynoStatus"), "Держите ГАЗ")
@@ -74,7 +74,7 @@ final class DynoUITests: XCTestCase {
 
     func testEnglishManualPullShiftsOnTheLimiterAndComparesWithTheBestPoints() throws {
         let app = launch(language: "en", locale: "en_US")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["dyno"].tap()
         XCTAssertEqual(label(app, "dynoTitle"), "DYNO - Kaze SX-2")
         XCTAssertEqual(label(app, "dynoStatus"), "Hold GAS")

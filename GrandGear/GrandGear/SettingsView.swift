@@ -34,21 +34,6 @@ extension Sketch {
     }
 }
 
-struct GearKey: View {
-    let k: CGFloat
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        ZStack {
-            Capsule().fill(Theme.shade2.color)
-            Capsule().fill(Theme.track.color).padding(3 * k)
-            Drawing(side: HelpKey.side) { s in s.gear(0, 0, 18, Theme.accent.color, Theme.track.color) }
-        }
-        .pressable(id: "settings", label: label, action: action)
-    }
-}
-
 private enum Rows {
     static let cardX: CGFloat = 140
     static let cardW: CGFloat = 1000
@@ -72,7 +57,7 @@ struct SettingsView: View {
     @Environment(\.openInfobook) private var openInfobook
     let texts: Texts
     let back: () -> Void
-    @State private var theme = 0
+    @State private var theme = HubState.lightTheme ? 1 : 0
     @State private var units = 0
     @State private var language: Int
     @State private var vibration = Preferences.vibration ? 0 : 1
@@ -145,7 +130,10 @@ struct SettingsView: View {
             boardText(texts.get("grand_gear_settings_row_\(name)_title"), Rows.cardX + 34, y + Rows.cardH - 8, 460, .leading, Theme.text, size: FontSize.ui, id: "settingsRow\(i)", k: k)
             boardText(texts.get("grand_gear_settings_row_\(name)_subtitle"), Rows.cardX + 34, y + 27, 560, .leading, Theme.muted, id: "settingsNote\(i)", k: k)
         }
-        segmented(["grand_gear_settings_option_theme_dark", "grand_gear_settings_option_theme_light"], row: 0, selected: theme, id: "settingsTheme", k: k) { theme = $0 }
+        segmented(["grand_gear_settings_option_theme_dark", "grand_gear_settings_option_theme_light"], row: 0, selected: theme, id: "settingsTheme", k: k) {
+            theme = $0
+            HubState.lightTheme = $0 == 1
+        }
         segmented(["grand_gear_settings_option_units_metric", "grand_gear_settings_option_units_imperial"], row: 1, selected: units, id: "settingsUnits", k: k) { units = $0 }
         segmented(["grand_gear_settings_option_language_ru", "grand_gear_settings_option_language_en"], row: 2, selected: language, id: "settingsLanguage", k: k) { language = $0 }
         let accountY = Rows.y(3) + (Rows.cardH - Rows.segH) / 2

@@ -29,12 +29,12 @@ final class RaceScreenUITests: XCTestCase {
         let shots = cabin ? "\(language)-cockpit" : language
         let golden = try goldenSeconds(goldenId)
         let app = launch(language: language, locale: locale)
-        for _ in 0..<carSteps { app.buttons["carNext"].tap() }
-        if mile { app.buttons["distanceMile"].tap() }
-        XCTAssertEqual(app.staticTexts["carName"].label, carName)
+        for _ in 0..<carSteps { menu(app).buttons["carNext"].tap() }
+        if mile { menu(app).buttons["distanceMile"].tap() }
+        XCTAssertEqual(menu(app).staticTexts["carName"].label, carName)
         XCTAssertTrue(app.buttons[mile ? "distanceMile" : "distanceHalf"].isSelected)
         keep(XCUIScreen.main.screenshot(), "\(language)-0-menu")
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
 
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
@@ -76,8 +76,8 @@ final class RaceScreenUITests: XCTestCase {
         XCTAssertEqual(app.buttons["view"].isSelected, cabin)
         setView(app, cabin: false)
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["carName"].label, carName)
+        XCTAssertTrue(atHub(app, 5))
+        XCTAssertEqual(menu(app).staticTexts["carName"].label, carName)
     }
 
     func testEnglishHalfMileOnKazeShowsTheGoldenTime() throws {
@@ -95,8 +95,8 @@ final class RaceScreenUITests: XCTestCase {
     func testEveryCarDrivesTheRoadBehindTheWindshieldAndKeepsItAfterTheBackground() throws {
         for step in 0..<5 {
             let app = launch(language: "ru", locale: "ru_RU")
-            for _ in 0..<step { app.buttons["carNext"].tap() }
-            app.buttons["start"].tap()
+            for _ in 0..<step { menu(app).buttons["carNext"].tap() }
+            menu(app).buttons["start"].tap()
             setView(app, cabin: true)
             app.buttons["gas"].press(forDuration: 5)
             keep(XCUIScreen.main.screenshot(), "ru-cockpit-car-\(step)-road")
@@ -117,21 +117,21 @@ final class RaceScreenUITests: XCTestCase {
 
     func testCockpitViewIsKeptBetweenRacesAndLaunches() throws {
         var app = launch(language: "en", locale: "en_US")
-        app.buttons["carPrev"].tap()
-        app.buttons["start"].tap()
+        menu(app).buttons["carPrev"].tap()
+        menu(app).buttons["start"].tap()
         setView(app, cabin: true)
         keep(XCUIScreen.main.screenshot(), "en-cockpit-1-start")
         app.buttons["gas"].press(forDuration: 6)
         keep(XCUIScreen.main.screenshot(), "en-cockpit-2-race")
         app.buttons["back"].tap()
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        app.buttons["start"].tap()
+        XCTAssertTrue(atHub(app, 5))
+        menu(app).buttons["start"].tap()
         XCTAssertTrue(app.buttons["view"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["view"].isSelected)
         app.terminate()
         app = launch(language: "en", locale: "en_US")
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         XCTAssertTrue(app.buttons["view"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["view"].isSelected)
         setView(app, cabin: false)
@@ -139,9 +139,9 @@ final class RaceScreenUITests: XCTestCase {
 
     func testLeavingARunningRaceAsksOnce() throws {
         let app = launch(language: "en", locale: "en_US")
-        app.buttons["carPrev"].tap()
-        XCTAssertEqual(app.staticTexts["carName"].label, "Vanguard V8")
-        app.buttons["start"].tap()
+        menu(app).buttons["carPrev"].tap()
+        XCTAssertEqual(menu(app).staticTexts["carName"].label, "Vanguard V8")
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         gas.press(forDuration: 1.5)
@@ -151,7 +151,7 @@ final class RaceScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["start"].exists)
         keep(XCUIScreen.main.screenshot(), "en-4-leave")
         back.tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
     }
 }
 
@@ -184,8 +184,35 @@ extension XCTestCase {
             app.launchArguments += ["-save", "\"\(escaped)\""]
         }
         app.launch()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(atHub(app, 10))
         XCTAssertFalse(app.staticTexts["failure"].exists)
+        return app
+    }
+
+    func atHub(_ app: XCUIApplication, _ timeout: TimeInterval) -> Bool {
+        app.buttons["garage"].waitForExistence(timeout: timeout)
+    }
+
+    func openSpot(_ app: XCUIApplication, _ id: String) {
+        let spot = app.buttons[id]
+        XCTAssertTrue(spot.waitForExistence(timeout: 10), id)
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<10 where id != "settings" && !screen.insetBy(dx: screen.width * 0.15, dy: 0).contains(CGPoint(x: spot.frame.midX, y: screen.midY)) {
+            let shift = spot.frame.midX > screen.midX ? -0.3 : 0.3
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + shift, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        spot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    @discardableResult
+    func menu(_ app: XCUIApplication) -> XCUIApplication {
+        if app.buttons["start"].exists { return app }
+        openSpot(app, "track")
+        let free = app.buttons["freeRace"]
+        XCTAssertTrue(free.waitForExistence(timeout: 10))
+        free.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         return app
     }
 }

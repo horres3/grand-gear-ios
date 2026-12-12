@@ -18,7 +18,7 @@ final class RewardsEdgeUITests: XCTestCase {
     }
 
     private func openBoxes(_ app: XCUIApplication) {
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         XCTAssertTrue(app.buttons["tabBoxes"].waitForExistence(timeout: 5))
         app.buttons["tabBoxes"].tap()
     }
@@ -39,9 +39,9 @@ final class RewardsEdgeUITests: XCTestCase {
     func testRussianFullSlotsQueueTheSilverBoxSaySoonAndARaceGivesNoBox() {
         let full = [RewardsEdgeUITests.openingBox, RewardsEdgeUITests.waitingBox, RewardsEdgeUITests.waitingBox, RewardsEdgeUITests.waitingBox]
         let app = launch(language: "ru", locale: "ru_RU", save: RewardsEdgeUITests.save(dailyClaims: 5, boxes: full))
-        XCTAssertEqual(label(app, "menuBox"), "слоты заняты")
+        XCTAssertEqual(label(menu(app), "menuBox"), "слоты заняты")
         keep(XCUIScreen.main.screenshot(), "ru-edge-0-menu-full")
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         app.buttons["claim"].tap()
         XCTAssertEqual(label(app, "streak"), "Серия: 6 из 7")
         keep(XCUIScreen.main.screenshot(), "ru-edge-1-day6")
@@ -56,10 +56,10 @@ final class RewardsEdgeUITests: XCTestCase {
         app.buttons["slot1"].tap()
         XCTAssertTrue(soon.exists)
         app.buttons["rewardsBack"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         XCTAssertFalse(soon.exists)
 
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         race(app)
         XCTAssertEqual(label(app, "resultBox"), "Нет слота бокса")
         XCTAssertEqual(label(app, "resultBalance"), "Баланс 600")
@@ -95,7 +95,7 @@ final class RewardsEdgeUITests: XCTestCase {
         XCTAssertEqual(label(app, "slotEmpty0"), "EMPTY")
         app.buttons["rewardsBack"].tap()
 
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         race(app)
         XCTAssertEqual(label(app, "resultBox"), "Bronze box")
         app.buttons["retry"].tap()
@@ -107,7 +107,7 @@ final class RewardsEdgeUITests: XCTestCase {
 
     private func openMerge(_ language: String, _ locale: String) -> XCUIApplication {
         let app = launch(language: language, locale: locale, save: RewardsEdgeUITests.save(parts: "{\"final_drive_gear\":[5,0,0]}"))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertTrue(app.buttons["chip10"].isSelected)
         app.buttons["chip10"].tap()
@@ -150,7 +150,7 @@ final class RewardsEdgeUITests: XCTestCase {
 
     func testEnglishAFullStockKeepsTheShardsAndSaysSo() {
         let app = launch(language: "en", locale: "en_US", save: RewardsEdgeUITests.save(parts: "{\"suspension_spring\":[999,0,0]}", shards: "{\"suspension_spring\":3}"))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertEqual(label(app, "count20"), "x999")
         XCTAssertTrue(app.buttons["assemble2"].isSelected)
