@@ -137,6 +137,10 @@ final class StreetSceneTests: XCTestCase {
             street.advance(1.0 / 60)
         }
         XCTAssertEqual(street.state.faceTarget, -1)
+        for frame in 0..<6 {
+            for _ in 0..<8 { street.advance(1.0 / 60) }
+            try shot(street, "en-street-turn-\(frame)")
+        }
         for _ in 0..<120 { street.advance(1.0 / 60) }
         XCTAssertEqual(street.state.turn, -1)
     }
