@@ -28,19 +28,38 @@ enum Theme {
     static let speedLine = Palette.speedLine
     static let lampLight = Palette.lampLight
     static let tailLight = Palette.tailLight
-    static let farWindowLit = accent2.withAlphaComponent(140.0 / 255.0)
+    static let farWindowLit = Palette.nightWindowLit
     static let shiftLamps = [accent, stateEdge, stateRisk]
     static let sand = Palette.sand
     static let smoke = Palette.smoke
     static let tierCommon = Palette.tierCommon
     static let tierRare = Palette.tierRare
     static let tierEpic = Palette.tierEpic
-    static let mentorSkin = UIColor(hex: "D9A888")
+    static let skin = [Palette.skin1, Palette.skin2, Palette.skin3, Palette.skin4]
+    static let mentorSkin = Palette.mentorSkin
     static let mentorSkinShade = Palette.mentorSkinShade
-    static let mentorMouth = UIColor(hex: "8D5E44")
+    static let mentorMouth = skin[1]
     static let mentorOveralls = Palette.mentorOveralls
     static let mentorBeard = Palette.mentorBeard
     static let mentorCap = Palette.mentorCap
+
+    static let night = HubScene(
+        skyTop: bg, skyBottom: sky3, far: shade1, farWindow: shade2, farWindowLit: Palette.nightWindowLit,
+        road: track, walk: shade2, curb: panel, mark: muted, wall: panel, wallShade: shade1, trim: shade2,
+        opening: bg, shutter: track, glass: accent2, lamp: accent2, cloud: Palette.nightCloud,
+        cloth: [Palette.nightCloth1, Palette.nightCloth2, Palette.nightCloth3, Palette.nightCloth4, Palette.nightCloth5, Palette.nightCloth6],
+        lightsOn: true
+    )
+    static let day = HubScene(
+        skyTop: Palette.daySkyTop, skyBottom: Palette.daySkyBottom, far: Palette.dayFar,
+        farWindow: Palette.dayFarWindow, farWindowLit: Palette.dayFarWindow,
+        road: Palette.dayRoad, walk: Palette.dayWalk, curb: Palette.dayCurb, mark: Palette.dayMark,
+        wall: Palette.dayWall, wallShade: Palette.dayWallShade, trim: Palette.dayTrim,
+        opening: Palette.dayOpening, shutter: Palette.dayShutter, glass: Palette.dayGlass,
+        lamp: Palette.dayLamp, cloud: Palette.dayCloud,
+        cloth: [Palette.dayCloth1, Palette.dayCloth2, Palette.dayCloth3, Palette.dayCloth4, Palette.dayCloth5, Palette.dayCloth6],
+        lightsOn: false
+    )
 
     static func tier(_ tier: PartTier) -> UIColor {
         switch tier {
@@ -86,6 +105,28 @@ enum FontSize {
     static let small: CGFloat = 26
     static let ui: CGFloat = 34
     static let title: CGFloat = 54
+}
+
+struct HubScene {
+    let skyTop: UIColor
+    let skyBottom: UIColor
+    let far: UIColor
+    let farWindow: UIColor
+    let farWindowLit: UIColor
+    let road: UIColor
+    let walk: UIColor
+    let curb: UIColor
+    let mark: UIColor
+    let wall: UIColor
+    let wallShade: UIColor
+    let trim: UIColor
+    let opening: UIColor
+    let shutter: UIColor
+    let glass: UIColor
+    let lamp: UIColor
+    let cloud: UIColor
+    let cloth: [UIColor]
+    let lightsOn: Bool
 }
 
 extension UIColor {

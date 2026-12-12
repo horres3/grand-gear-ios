@@ -65,6 +65,8 @@ enum FarHouses {
         }
     }
 
+    static func left(_ index: Int, _ shift: CGFloat) -> CGFloat { CGFloat(index) * step - shift }
+
     static func first(_ shift: CGFloat) -> Int { Int((shift / step).rounded(.down)) - 1 }
 
     static func last(_ shift: CGFloat, _ span: CGFloat) -> Int { Int(((shift + span) / step).rounded(.down)) + 1 }
