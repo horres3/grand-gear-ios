@@ -29,7 +29,7 @@ final class FlashUITests: XCTestCase {
 
     func testRussianNoviceLosesAnAttemptOnGreyFlashesThirtyPercentOnBlueAndASecondBlueKeepsTheMap() throws {
         let app = launch(language: "ru", locale: "ru_RU", save: save(common: 2, rare: 0, epic: 0), flashHits: "GB")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock0"), "В наличии: 2")
         app.buttons["part0"].tap()
         XCTAssertEqual(label(app, "enterStock"), "2 > 1")
@@ -107,7 +107,7 @@ final class FlashUITests: XCTestCase {
 
     func testEnglishRareConnectorHitsPurpleForHalfAndThenOnlyMasterCanAddMore() throws {
         let app = launch(language: "en", locale: "en_US", save: save(common: 0, rare: 1, epic: 1), tuneRuns: 3, flashHits: "P")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock0"), "In stock: 2")
         app.buttons["part0"].tap()
         XCTAssertEqual(app.buttons["enterNovice"].label, "NOVICE")
@@ -154,7 +154,7 @@ final class FlashUITests: XCTestCase {
 
     func testEnglishEpicConnectorBurnsOnRedAndTwoGreyHitsChangeNothing() throws {
         var app = launch(language: "en", locale: "en_US", save: save(common: 0, rare: 0, epic: 2), flashHits: "R")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         novice(app)
         keep(XCUIScreen.main.screenshot(), "en-flash-4-epic-bar")
         app.buttons["flashButton"].tap()
@@ -170,7 +170,7 @@ final class FlashUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "en", locale: "en_US", save: nil, flashHits: "GG")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock0"), "In stock: 1")
         novice(app)
         app.buttons["flashButton"].tap()

@@ -24,7 +24,7 @@ final class InfobookUITests: XCTestCase {
 
     private func readBook(_ language: String, _ locale: String, names: [String], lamps: String, autoTime: String, sixty: String, sixtyLimit: String, king: String) {
         let app = launch(language: language, locale: locale)
-        app.buttons["settings"].tap()
+        openSpot(app, "settings")
         app.buttons["settingsInfobook"].tap()
         XCTAssertTrue(app.buttons["infobookBack"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["infobookPage0"].isSelected)
@@ -51,7 +51,7 @@ final class InfobookUITests: XCTestCase {
         page(app, 7, names[7], "\(language)-book-7")
         app.buttons["infobookBack"].tap()
         app.buttons["settingsBack"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
     }
 
     func testRussianBookShowsTheNumbersOfTheKaze() {
@@ -64,7 +64,7 @@ final class InfobookUITests: XCTestCase {
 
     func testEnglishBookShowsTheNumbersOfTheKaze() {
         let app = launch(language: "en", locale: "en_US")
-        app.buttons["settings"].tap()
+        openSpot(app, "settings")
         app.buttons["settingsInfobook"].tap()
         XCTAssertTrue(app.buttons["infobookBack"].waitForExistence(timeout: 10))
         var names: [String] = []
@@ -79,7 +79,7 @@ final class InfobookUITests: XCTestCase {
         XCTAssertEqual(label(app, "infobookHalfAuto"), "22.32 s")
         app.buttons["infobookBack"].tap()
         app.buttons["settingsBack"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
     }
 
     private func help(_ app: XCUIApplication, _ title: String, _ shot: String, back: String) {
@@ -96,7 +96,7 @@ final class InfobookUITests: XCTestCase {
 
     func testRussianEveryMiniGameOpensItsOwnPage() {
         let app = launch(language: "ru", locale: "ru_RU", save: InfobookUITests.parts)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["part0"].tap()
         app.buttons["enterNovice"].tap()
         help(app, "Прошивка ЭБУ", "ru-help-flash", back: "flashPaused")
@@ -133,7 +133,7 @@ final class InfobookUITests: XCTestCase {
 
     func testRussianStageOneOpensTheEcuPage() {
         let app = launch(language: "ru", locale: "ru_RU", tuneRuns: 0)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["buy0"].tap()
         app.buttons["buyConfirm"].tap()
         app.buttons["part0"].tap()
@@ -144,7 +144,7 @@ final class InfobookUITests: XCTestCase {
 
     func testRussianABreakdownLineOpensThePageAboutIt() {
         let app = launch(language: "ru", locale: "ru_RU")
-        app.buttons["track"].tap()
+        openSpot(app, "track")
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10))
         app.buttons["campaignStart"].tap()
         let gas = app.buttons["gas"]

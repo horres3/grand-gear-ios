@@ -23,7 +23,7 @@ final class EconomyUITests: XCTestCase {
 
     func testEnglishFiveFinishedRacesPayAndTheSixthReachesTheDailyLimit() {
         let app = launch(language: "en", locale: "en_US")
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         for race in 1...6 {
             XCTAssertTrue(gas.waitForExistence(timeout: 10))
@@ -42,14 +42,14 @@ final class EconomyUITests: XCTestCase {
             }
             app.buttons["retry"].tap()
         }
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        XCTAssertEqual(shown(app, "balance"), "1,500")
-        XCTAssertEqual(shown(app, "menuRewardsLeft"), "0 of 5")
+        XCTAssertTrue(atHub(app, 5))
+        XCTAssertEqual(menuText(app, "balance"), "1,500")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "0 of 5")
         keep(XCUIScreen.main.screenshot(), "en-economy-1-menu-limit")
     }
 
     private func raceUntilTheTimeout(_ app: XCUIApplication, _ shot: String) {
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 2)
         app.buttons["gas"].press(forDuration: 1)
@@ -72,8 +72,8 @@ final class EconomyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["resultBox"].exists)
         keep(XCUIScreen.main.screenshot(), "en-economy-2-timeout")
         app.buttons["toMenu"].tap()
-        XCTAssertEqual(shown(app, "balance"), "1,000")
-        XCTAssertEqual(shown(app, "menuRewardsLeft"), "5 of 5")
+        XCTAssertEqual(menuText(app, "balance"), "1,000")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "5 of 5")
     }
 
     func testRussianATimeoutAfterTheDailyLimitSaysNoRewardAndARelaunchKeepsTheEconomy() {
@@ -82,27 +82,27 @@ final class EconomyUITests: XCTestCase {
             + "\"owned\":[\"kaze_sx2\"],\"seed\":\"7\",\"dailyClaims\":0,\"claimedDay\":-1,\"shardsGiven\":4,\"raceDay\":\(today),"
             + "\"racesToday\":5,\"mergeReadyAtMs\":0,\"boxes\":[null,null,null,null],\"boxQueue\":[],\"boxesGranted\":1,\"bronzeDay\":\(today)},\"cars\":{}}"
         var app = launch(language: "ru", locale: "ru_RU", save: spent)
-        let balance = shown(app, "balance")
-        let left = shown(app, "menuRewardsLeft")
+        let balance = menuText(app, "balance")
+        let left = menuText(app, "menuRewardsLeft")
         raceUntilTheTimeout(app, "ru-economy-3-timeout-after-limit-wait")
         XCTAssertEqual(app.staticTexts["resultReward"].label, "За поражение награды нет")
         XCTAssertEqual(shown(app, "resultRewardsLeft"), "Наград осталось: 0")
         XCTAssertFalse(app.staticTexts["resultBox"].exists)
         keep(XCUIScreen.main.screenshot(), "ru-economy-3-timeout-after-limit")
         app.buttons["toMenu"].tap()
-        XCTAssertEqual(shown(app, "balance"), balance)
-        XCTAssertEqual(shown(app, "menuRewardsLeft"), left)
+        XCTAssertEqual(menuText(app, "balance"), balance)
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), left)
         app.terminate()
 
         app = launch(language: "ru", locale: "ru_RU", save: nil)
-        XCTAssertEqual(shown(app, "balance"), balance)
-        XCTAssertEqual(shown(app, "menuRewardsLeft"), left)
+        XCTAssertEqual(menuText(app, "balance"), balance)
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), left)
         keep(XCUIScreen.main.screenshot(), "ru-economy-4-menu-after-relaunch")
     }
 
     func testRussianTheBackgroundKeepsTheOfferChargesItOnceAndPaysNothingForALeftRace() {
         let app = launch(language: "ru", locale: "ru_RU")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["buy0"].tap()
         XCTAssertEqual(shown(app, "offerAfter"), "250")
         backToTheApp(app)
@@ -114,7 +114,7 @@ final class EconomyUITests: XCTestCase {
         XCTAssertFalse(app.buttons["buyConfirm"].exists)
         app.buttons["garageBack"].tap()
 
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         gas.press(forDuration: 2)
@@ -123,9 +123,9 @@ final class EconomyUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["resultReward"].exists)
         app.buttons["back"].tap()
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        XCTAssertEqual(shown(app, "balance"), "250")
-        XCTAssertEqual(shown(app, "menuRewardsLeft"), "5 из 5")
+        XCTAssertTrue(atHub(app, 5))
+        XCTAssertEqual(menuText(app, "balance"), "250")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "5 из 5")
         keep(XCUIScreen.main.screenshot(), "ru-economy-1-menu")
     }
 }

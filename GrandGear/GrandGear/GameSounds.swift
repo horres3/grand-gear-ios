@@ -149,6 +149,7 @@ struct CityAmbience {
 }
 
 enum StreetLevel {
+    static let street: Float = 1
     static let indoors: Float = 0.5
     static let silent: Float = 0
     static let fadeS: Float = 0.5

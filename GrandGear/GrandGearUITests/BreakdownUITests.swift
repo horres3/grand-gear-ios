@@ -23,7 +23,7 @@ final class BreakdownUITests: XCTestCase {
 
     private func breakdown(language: String, locale: String, verdict: String, reserve: String, sameRow: String, cabin: Bool) {
         let app = launch(language: language, locale: locale)
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         race(app, cabin: cabin)
         XCTAssertTrue(any(app, "breakdownMain").label.contains(reserve), any(app, "breakdownMain").label)
         keep(XCUIScreen.main.screenshot(), "\(language)-1-strip")
@@ -52,17 +52,17 @@ final class BreakdownUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "\(language)-3-compare")
         app.buttons["breakdownBack"].tap()
         app.buttons["toMenu"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        app.buttons["start"].tap()
+        XCTAssertTrue(atHub(app, 5))
+        menu(app).buttons["start"].tap()
         race(app)
         app.buttons["breakdownOpen"].tap()
         app.buttons["breakdownCompare"].tap()
         XCTAssertEqual(any(app, "breakdownDiff3").label, sameRow)
         app.buttons["breakdownBack"].tap()
         app.buttons["toMenu"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
-        app.buttons["distanceMile"].tap()
-        app.buttons["start"].tap()
+        XCTAssertTrue(atHub(app, 5))
+        menu(app).buttons["distanceMile"].tap()
+        menu(app).buttons["start"].tap()
         race(app, holdS: BreakdownUITests.mileHoldS)
         app.buttons["breakdownOpen"].tap()
         app.buttons["breakdownCompare"].tap()
@@ -80,7 +80,7 @@ final class BreakdownUITests: XCTestCase {
 
     func testRussianYardDefeatOnTheAutomaticBlamesTheDriving() {
         let app = launch(language: "ru", locale: "ru_RU")
-        app.buttons["track"].tap()
+        openSpot(app, "track")
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10))
         app.buttons["campaignStart"].tap()
         race(app)
@@ -102,7 +102,7 @@ final class BreakdownUITests: XCTestCase {
     }
 
     private func startYard(_ app: XCUIApplication) {
-        app.buttons["track"].tap()
+        openSpot(app, "track")
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10))
         app.buttons["campaignStart"].tap()
         XCTAssertTrue(app.buttons["gas"].waitForExistence(timeout: 10))

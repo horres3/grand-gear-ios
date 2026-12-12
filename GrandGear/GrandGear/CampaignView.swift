@@ -213,6 +213,7 @@ struct CoolingPlate: View {
 struct CampaignView: View {
     @ObservedObject var game: CampaignGame
     let back: () -> Void
+    let free: () -> Void
     let start: () -> Void
     @State private var problem: String?
 
@@ -546,7 +547,7 @@ struct CampaignView: View {
                 }
             }
             boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "back", k: k, action: back)
-            boardKey(texts.get("grand_gear_campaign_free_race"), L.free.minX, L.free.minY, L.free.width, L.free.height, size: FontSize.small, id: "freeRace", k: k, action: back)
+            boardKey(texts.get("grand_gear_campaign_free_race"), L.free.minX, L.free.minY, L.free.width, L.free.height, size: FontSize.small, id: "freeRace", k: k, action: free)
             Plate(label: "<", primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k, enabled: sheet.view > 0)
                 .pressable(id: "mapPrev", label: "<") { act { try game.browse(-1) } }
                 .at(L.switchLeft, L.arrowY, L.arrow, L.arrow, k: k)

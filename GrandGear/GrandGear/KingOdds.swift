@@ -5,6 +5,8 @@ enum RayTask: Int, CaseIterable {
 
     var chapter: Int { [0, 1, 1, 2, 2, 3, 3][rawValue] }
 
+    var inGarage: Bool { self == .gearbox || self == .suspension || self == .purple }
+
     var titleKey: String { "grand_gear_task_\(["yard", "gearbox", "docks", "suspension", "ring", "purple", "boss"][rawValue])" }
 }
 
@@ -22,6 +24,8 @@ enum RayTasks {
         default: return nil
         }
     }
+
+    static func shown(_ state: Onboarding?) -> Bool { state?.inPrologue != true }
 
     static func state(_ task: RayTask, now: RayTask?) -> TaskState {
         guard let now, task.rawValue >= now.rawValue else { return .done }

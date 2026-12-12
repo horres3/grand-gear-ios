@@ -194,6 +194,7 @@ final class StreetScene: SKScene {
     var tapsBlocked: () -> Bool = { false }
     var cueTarget: () -> HubSpot? = { nil }
     var showKeys: () -> Bool = { false }
+    var moved: (CGFloat) -> Void = { _ in }
 
     init(data: GameData, wallet: Wallet, state: HubState = .shared, size: CGSize, pixelsPerUnit: CGFloat, lightTheme: Bool) throws {
         self.data = data
@@ -420,6 +421,7 @@ final class StreetScene: SKScene {
             vel = 0
         }
         animate(delta)
+        moved(state.camX)
     }
 
     private func animate(_ delta: CGFloat) {

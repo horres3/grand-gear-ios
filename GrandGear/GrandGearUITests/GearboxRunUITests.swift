@@ -29,7 +29,7 @@ final class GearboxRunUITests: XCTestCase {
     }
 
     private func raceTime(_ app: XCUIApplication) -> String {
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         gas.press(forDuration: GearboxRunUITests.raceHoldS)
@@ -38,13 +38,13 @@ final class GearboxRunUITests: XCTestCase {
         app.buttons["retry"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 5))
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         return time
     }
 
     func testRussianPurpleRunPauseLeaveKeptAndTheNewGearsDriveTheRace() throws {
         let app = launch(language: "ru", locale: "ru_RU", save: save(gears: 3, owned: ["kaze_sx2"]), gearboxHits: "PPPB")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock1"), "В наличии: 3")
         enter(app)
         XCTAssertEqual(label(app, "gearboxTitle"), "ОБКАТКА КОРОБКИ: Kaze SX-2")
@@ -112,7 +112,7 @@ final class GearboxRunUITests: XCTestCase {
 
     func testEnglishAllWheelDriveBlueRunShowsTheNoteAndNoGearsOffersToBuy() {
         let app = launch(language: "en", locale: "en_US", save: save(gears: 1, owned: ["kaze_sx2", "horizon_gtx"]), gearboxHits: "BBBBB")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         for _ in 0..<3 { app.buttons["garageNext"].tap() }
         XCTAssertEqual(label(app, "garageCar"), "Horizon GT-X")
         enter(app)

@@ -150,24 +150,10 @@ struct MenuView: View {
     @ObservedObject var wallet: Wallet
     @Binding var carIndex: Int
     @Binding var mile: Bool
-    let garage: () -> Void
-    let rewards: () -> Void
-    let settings: () -> Void
-    let track: () -> Void
+    let back: () -> Void
     let start: () -> Void
-    @State private var keys = CoachShow(.keys, prologuePart: PrologueGuide.part(.keys), top: true, skip: true)
 
     private var texts: Texts { data.texts }
-
-    private var cue: CoachPoint? {
-        guard let step = wallet.prologueStep, let hub = PrologueGuide.hub(step) else { return nil }
-        return CoachPoint(target: hub.target == .track ? "track" : "garage", key: hub.key, part: PrologueGuide.part(step))
-    }
-
-    private func nextKeys() {
-        var show = keys
-        if show.next() { wallet.onboardingEvent(.sceneDone) } else { keys = show }
-    }
 
     private func text(_ string: String, _ font: String, _ size: CGFloat, _ color: UIColor, k: CGFloat) -> some View {
         Text(string)
@@ -227,16 +213,12 @@ struct MenuView: View {
     private func board(k: CGFloat) -> some View {
         let card = MenuCard(data: data, index: carIndex)
         let reward = RewardLine(texts: texts, amount: wallet.nextRaceReward, limitKey: "grand_gear_common_reward_limit")
-        let garageLabel = texts.get("grand_gear_hub_spot_garage")
-        let rewardsLabel = texts.get("grand_gear_hub_spot_box")
-        let trackLabel = texts.get("grand_gear_hub_spot_track")
         let outlook = RewardTexts(texts: texts, config: wallet.economy.config).outlook(wallet.economy.raceBoxOutlook(wallet.today))
         let statW = (CarStage.w - MenuView.statGap * CGFloat(MenuView.stats - 1)) / CGFloat(MenuView.stats)
         return ZStack {
+            boardKey(texts.get("grand_gear_common_button_back"), 30, 636, 200, 60, id: "back", k: k, action: back)
             text(texts.get("grand_gear_menu_title"), FontName.bold, FontSize.title, Theme.text, k: k)
-                .at(MenuView.leftX, 632, MenuView.leftW, 64, k: k, alignment: .leading)
-            GearKey(k: k, label: texts.get("grand_gear_settings_title"), action: settings)
-                .at(MenuView.leftX + MenuView.leftW - HelpKey.side, 636, HelpKey.side, HelpKey.side, k: k)
+                .at(260, 632, 680, 64, k: k, alignment: .leading)
 
             Panel(k: k).at(MenuView.leftX, MenuView.carPanelY, MenuView.leftW, MenuView.carPanelH, k: k)
             head("grand_gear_menu_section_car", top: MenuView.carPanelY + MenuView.carPanelH, k: k)
@@ -251,18 +233,7 @@ struct MenuView: View {
             row("grand_gear_menu_button_half_mile", Sim.halfMileM, y: MenuView.distancePanelY + MenuView.rowH, on: !mile, id: "distanceHalf", k: k) { mile = false }
             row("grand_gear_menu_button_mile", Sim.mileM, y: MenuView.distancePanelY, on: mile, id: "distanceMile", k: k) { mile = true }
 
-            Plate(label: trackLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                .pressable(id: "track", label: trackLabel, action: track)
-                .coachTarget("track")
-                .at(MenuView.stageX, 636, 150, 60, k: k)
-            Plate(label: garageLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                .pressable(id: "garage", label: garageLabel, action: garage)
-                .coachTarget("garage")
-                .at(MenuView.stageX + 162, 636, 150, 60, k: k)
-            Plate(label: rewardsLabel, primary: false, fontName: FontName.bold, fontSize: FontSize.ui, k: k)
-                .pressable(id: "rewards", label: rewardsLabel, action: rewards)
-                .at(MenuView.stageX + 324, 636, 130, 60, k: k)
-            BalancePill(texts: texts, balance: wallet.balance, x: 1000, w: 250, k: k)
+            BalancePill(texts: texts, balance: wallet.balance, x: 950, w: 300, k: k)
 
             Panel(k: k).at(MenuView.leftX, MenuView.rewardPanelY, MenuView.leftW, MenuView.rewardPanelH, k: k)
             rewardRow("grand_gear_menu_reward", reward.text, reward.paid ? Theme.accent2 : Theme.muted, y: MenuView.rewardPanelY + 62, id: "menuReward", k: k)
@@ -313,16 +284,7 @@ struct MenuView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(edges: .vertical)
         }
-        .coachPoint(cue, texts: texts) { wallet.onboardingEvent(.skip) }
-        .overlay {
-            if wallet.prologueStep == .keys {
-                CoachLayer(show: keys, texts: texts, skip: { wallet.onboardingEvent(.skip) }, next: nextKeys)
-            }
-        }
         .background(Theme.bg.color.ignoresSafeArea())
-        .onAppear {
-            wallet.tick()
-            if wallet.prologueStep != nil, let i = GameData.carIds.firstIndex(of: wallet.campaign.config.playerCar) { carIndex = i }
-        }
+        .onAppear { wallet.tick() }
     }
 }

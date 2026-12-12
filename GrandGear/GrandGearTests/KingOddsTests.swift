@@ -79,6 +79,11 @@ final class KingOddsTests: XCTestCase {
         XCTAssertEqual(RayTasks.state(.suspension, now: .suspension), .now)
         XCTAssertEqual(RayTasks.state(.boss, now: .suspension), .later)
         for task in RayTask.allCases { XCTAssertEqual(RayTasks.state(task, now: nil), .done) }
+        XCTAssertTrue(RayTasks.shown(nil))
+        XCTAssertTrue(RayTasks.shown(Onboarding(step: .done)))
+        XCTAssertFalse(RayTasks.shown(Onboarding.start))
+        XCTAssertFalse(RayTasks.shown(Onboarding(step: .rematch)))
+        XCTAssertEqual(RayTask.allCases.filter(\.inGarage), [.gearbox, .suspension, .purple])
         let chapters = RayTask.allCases.map(\.chapter)
         XCTAssertEqual(chapters, chapters.sorted())
         for task in RayTask.allCases { XCTAssertNotEqual(data.texts.get(task.titleKey), task.titleKey) }

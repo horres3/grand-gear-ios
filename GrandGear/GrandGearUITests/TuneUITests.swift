@@ -7,7 +7,7 @@ final class TuneUITests: XCTestCase {
 
     private func enter(language: String, locale: String, tuneRuns: Int = 0) -> XCUIApplication {
         let app = launch(language: language, locale: locale, tuneRuns: tuneRuns)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["buy0"].tap()
         app.buttons["buyConfirm"].tap()
         app.buttons["part0"].tap()

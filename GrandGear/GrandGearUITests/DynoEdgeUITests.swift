@@ -15,7 +15,7 @@ final class DynoEdgeUITests: XCTestCase {
 
     private func openDyno(_ language: String, _ locale: String, save: String? = "") -> XCUIApplication {
         let app = launch(language: language, locale: locale, save: save)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["dyno"].tap()
         XCTAssertTrue(app.buttons["dynoGas"].waitForExistence(timeout: 5))
         return app
@@ -78,7 +78,7 @@ final class DynoEdgeUITests: XCTestCase {
         app.buttons["dynoBack"].tap()
         app.buttons["garageBack"].tap()
 
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         XCTAssertFalse(gas.isSelected)
@@ -99,7 +99,7 @@ final class DynoEdgeUITests: XCTestCase {
 
     func testEnglishEveryCarPullsOnAutoAndShowsItsPeakTorque() {
         let app = launch(language: "en", locale: "en_US", save: DynoEdgeUITests.allCars)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         for (index, car) in DynoEdgeUITests.peakTorque.enumerated() {
             XCTAssertEqual(label(app, "garageCar"), car.0)
             app.buttons["dyno"].tap()

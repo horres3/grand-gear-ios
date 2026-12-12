@@ -33,7 +33,7 @@ final class EngineUITests: XCTestCase {
 
     private func engineWorks(_ w: Words, _ prefix: String) {
         let locked = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring"]))
-        locked.buttons["garage"].tap()
+        openSpot(locked, "garage")
         text(locked, "engineNote", w.locked)
         locked.buttons["engine"].tap()
         XCTAssertFalse(locked.buttons["engineShop"].waitForExistence(timeout: 1))
@@ -41,7 +41,7 @@ final class EngineUITests: XCTestCase {
         locked.terminate()
 
         let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"]))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         text(app, "engineNote", w.ready)
         keep(XCUIScreen.main.screenshot(), "\(prefix)-engine-1-garage-ready")
         openEngine(app)
@@ -102,7 +102,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         let clock = again.staticTexts["engineNote"]
         XCTAssertTrue(clock.waitForExistence(timeout: 5))
         XCTAssertTrue(clock.label.hasPrefix("1:59") || clock.label.hasPrefix("2:00"), clock.label)
@@ -116,7 +116,7 @@ final class EngineUITests: XCTestCase {
         let city = ["yard", "docks", "ring", "boss"]
         let empty = "\"workshop\":{\"cars\":{},\"orders\":[],\"placed\":0,\"stripped\":[]}"
         let app = launch(language: w.language, locale: w.locale, save: save(won: city, balance: 2500, kits: 0, owned: "\"kaze_sx2\",\"apex_ultra\"", workshop: empty))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["garageNext"].tap()
         openEngine(app)
         text(app, "engineSubtitle", w.apexSubtitle)
@@ -158,7 +158,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let later = launch(language: w.language, locale: w.locale, save: nil, clockOffsetMs: 121 * 60_000)
-        later.buttons["garage"].tap()
+        openSpot(later, "garage")
         text(later, "engineNote", w.ready)
         openEngine(later)
         later.buttons["engineSpot1"].tap()
@@ -187,7 +187,7 @@ final class EngineUITests: XCTestCase {
         let ready = "\"workshop\":{\"cars\":{},\"orders\":[{\"n\":1,\"car\":\"kaze_sx2\",\"work\":\"pistons_light\",\"kind\":\"NEW\",\"tier\":\"COMMON\","
             + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[]}"
         let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: ready))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openEngine(app)
         app.buttons["engineSpot1"].tap()
         text(app, "engineStatus1", w.lightReady)
@@ -245,7 +245,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         openEngine(again)
         again.buttons["engineSpot1"].tap()
         again.buttons["engineAction0"].tap()
@@ -263,7 +263,7 @@ final class EngineUITests: XCTestCase {
         }
         let ready = "\"workshop\":{\"cars\":{},\"orders\":[\(order(1, "pistons_light")),\(order(2, "flywheel_light"))],\"placed\":2,\"stripped\":[]}"
         let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], owned: "\"kaze_sx2\",\"apex_ultra\"", workshop: ready))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["garageNext"].tap()
         openEngine(app)
         app.buttons["engineSpot1"].tap()
@@ -307,7 +307,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         again.buttons["garageNext"].tap()
         openEngine(again)
         again.buttons["engineSpot0"].tap()
@@ -349,7 +349,7 @@ final class EngineUITests: XCTestCase {
             + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
         let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).replacingOccurrences(of: "\"consumables\":{}", with: "\"consumables\":{\"EXTRA_TRY\":1}")
         let app = launch(language: w.language, locale: w.locale, save: state, balanceHits: "GPPP")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openEngine(app)
         app.buttons["engineSpot1"].tap()
         app.buttons["engineAction0"].tap()
@@ -415,14 +415,14 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         openEngine(again)
         again.buttons["engineSpot1"].tap()
         text(again, "engineStatus1", w.lightPurple)
         again.buttons["engineBack"].tap()
         again.buttons["garageBack"].tap()
-        XCTAssertTrue(again.buttons["start"].waitForExistence(timeout: 5))
-        again.buttons["start"].tap()
+        XCTAssertTrue(atHub(again, 5))
+        menu(again).buttons["start"].tap()
         let gas = again.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         gas.press(forDuration: 20)
@@ -437,7 +437,7 @@ final class EngineUITests: XCTestCase {
     private func stockDyno(_ w: Words, _ prefix: String) {
         let fitted = "\"workshop\":{\"cars\":{\"kaze_sx2\":{\"fitted\":{\"pistons_light\":0.55},\"shelf\":{}}},\"orders\":[],\"placed\":0,\"stripped\":[]}"
         let app = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: fitted))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["dyno"].tap()
         XCTAssertTrue(app.staticTexts["dynoTitle"].waitForExistence(timeout: 5))
         keep(XCUIScreen.main.screenshot(), "\(prefix)-stock-0-open")
@@ -460,7 +460,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let plain = launch(language: w.language, locale: w.locale, save: save(won: ["yard", "docks", "ring", "boss"], workshop: "\"workshop\":{\"cars\":{},\"orders\":[],\"placed\":0,\"stripped\":[]}"))
-        plain.buttons["garage"].tap()
+        openSpot(plain, "garage")
         plain.buttons["dyno"].tap()
         XCTAssertTrue(plain.staticTexts["dynoTitle"].waitForExistence(timeout: 5))
         XCTAssertFalse(plain.staticTexts["dynoStock"].exists)
@@ -502,7 +502,7 @@ final class EngineUITests: XCTestCase {
             XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
             app.buttons["stripToGame"].tap()
         }
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openEngine(app)
         app.buttons["engineShop"].tap()
         toBalance("shopInstall0")
@@ -582,7 +582,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         openEngine(again)
         again.buttons["engineSpot0"].tap()
         text(again, "engineStatus0", w.flywheelGrey)
@@ -657,7 +657,7 @@ final class EngineUITests: XCTestCase {
             + "\"kits\":1,\"fee\":800,\"notBefore\":0,\"duration\":600000,\"cut\":0,\"retryAt\":0}],\"placed\":1,\"stripped\":[\"pistons\"]}"
         let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).dropLast() + ",\"onboarding\":{\"step\":\"done\",\"marks\":[]}}"
         let app = launch(language: w.language, locale: w.locale, save: String(state), balanceHits: "BPPP")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         ray(app, t["iron"], "\(prefix)-ray-0-iron")
         ray(app, t["parts"], "\(prefix)-ray-1-parts")
         let hint = app.descendants(matching: .any)["coachHint"]
@@ -708,7 +708,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         noRay(again)
         XCTAssertFalse(again.descendants(matching: .any)["coachHint"].exists)
     }
@@ -719,7 +719,7 @@ final class EngineUITests: XCTestCase {
         let marks = ["engine_scene", "engine_order_line", "engine_strip_line", "engine_lesson", "engine_fit_line"].map { "\"\($0)\"" }.joined(separator: ",")
         let state = save(won: ["yard", "docks", "ring", "boss"], workshop: ready).dropLast() + ",\"onboarding\":{\"step\":\"done\",\"marks\":[\(marks)]}}"
         let app = launch(language: w.language, locale: w.locale, save: String(state))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         noRay(app)
         openEngine(app)
         noRay(app)
@@ -756,7 +756,7 @@ final class EngineUITests: XCTestCase {
             XCTAssertTrue(step.wait(until: { $0.label == w.stripped }, timeout: 10), step.label)
             app.buttons["stripToGame"].tap()
         }
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openEngine(app)
         toBalance()
         text(app, "balanceTitle", t["practiceTitle"] ?? "")
@@ -782,7 +782,7 @@ final class EngineUITests: XCTestCase {
         app.terminate()
 
         let again = launch(language: w.language, locale: w.locale, save: nil)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         openEngine(again)
         again.buttons["engineSpot1"].tap()
         again.buttons["engineAction0"].tap()
@@ -799,7 +799,7 @@ final class EngineUITests: XCTestCase {
             + "\"orders\":[],\"placed\":0,\"stripped\":[]}"
         let city = ["yard", "docks", "ring", "boss"]
         let app = launch(language: w.language, locale: w.locale, save: save(won: city, kits: 0, owned: "\"kaze_sx2\",\"zephyr_37\"", workshop: shop))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["garageNext"].tap()
         app.buttons["garageNext"].tap()
         openEngine(app)

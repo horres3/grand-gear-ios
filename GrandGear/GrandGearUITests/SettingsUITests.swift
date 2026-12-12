@@ -6,13 +6,16 @@ final class SettingsUITests: XCTestCase {
     }
 
     private func open(_ app: XCUIApplication) {
-        app.buttons["settings"].tap()
+        openSpot(app, "settings")
+        if !app.buttons["settingsBack"].waitForExistence(timeout: 3) { openSpot(app, "hubSettings") }
         XCTAssertTrue(app.buttons["settingsBack"].waitForExistence(timeout: 5))
     }
 
     private func pass(language: String, locale: String, title: String, rows: [String], book: String) {
         let app = launch(language: language, locale: locale)
         open(app)
+        app.buttons["settingsSound0"].tap()
+        app.buttons["settingsTheme0"].tap()
         XCTAssertEqual(label(app, "settingsTitle"), title)
         XCTAssertEqual((0..<8).map { label(app, "settingsRow\($0)") }, rows)
         XCTAssertNotNil(label(app, "settingsVersion").range(of: #"^v\d+\.\d+(\.\d+)?$"#, options: .regularExpression), label(app, "settingsVersion"))
@@ -43,17 +46,21 @@ final class SettingsUITests: XCTestCase {
         app.buttons["infobookBack"].tap()
         XCTAssertTrue(app.buttons["settingsSound1"].isSelected)
         app.buttons["settingsBack"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
+        Thread.sleep(forTimeInterval: 1)
+        keep(XCUIScreen.main.screenshot(), "\(language)-settings-3-street-by-day")
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(atHub(app, 10))
         open(app)
         XCTAssertTrue(app.buttons["settingsSound1"].isSelected)
         XCTAssertTrue(app.buttons["settingsVibration0"].isSelected)
-        XCTAssertTrue(app.buttons["settingsTheme0"].isSelected)
+        XCTAssertTrue(app.buttons["settingsTheme1"].isSelected)
         app.buttons["settingsSound0"].tap()
+        app.buttons["settingsTheme0"].tap()
         XCTAssertTrue(app.buttons["settingsSound0"].isSelected)
+        XCTAssertTrue(app.buttons["settingsTheme0"].isSelected)
         app.buttons["settingsBack"].tap()
     }
 

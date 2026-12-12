@@ -30,7 +30,7 @@ final class TuneSceneUITests: XCTestCase {
 
     func testRussianFirstEntryPausesTheWarmupCoachesTheKnockAndNamesTheMixture() {
         let app = launch(language: "ru", locale: "ru_RU", save: TuneSceneUITests.stocked, tuneRuns: 0)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openTune(app)
         XCTAssertEqual(label(app, "tuneCard"), "1 / 3")
         app.buttons["tuneSkip"].tap()
@@ -94,7 +94,7 @@ final class TuneSceneUITests: XCTestCase {
 
     func testEnglishTheEntryCounterSurvivesARelaunchAndAnEarlyRollbackSaysTheLimitIsAbove() {
         var app = launch(language: "en", locale: "en_US", save: TuneSceneUITests.stocked, tuneRuns: 2)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openTune(app)
         XCTAssertEqual(label(app, "tuneCard"), "1 / 3")
         XCTAssertEqual(app.buttons["tuneSkip"].label, "SKIP")
@@ -105,7 +105,7 @@ final class TuneSceneUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "en", locale: "en_US", save: nil, tuneRuns: nil)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openTune(app)
         XCTAssertFalse(app.staticTexts["tuneCard"].exists)
         XCTAssertTrue(app.staticTexts["tuneCount"].exists)

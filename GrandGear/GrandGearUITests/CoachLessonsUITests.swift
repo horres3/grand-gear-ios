@@ -72,10 +72,10 @@ final class CoachLessonsUITests: XCTestCase {
     }
 
     private func lines(_ app: XCUIApplication, _ t: [String: String], _ language: String) {
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         ray(app, t["box"], "\(language)-lesson-0-box")
         app.buttons["rewardsBack"].tap()
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         ray(app, t["stock"], "\(language)-lesson-1-stock")
         app.buttons["chip10"].tap()
@@ -155,11 +155,11 @@ final class CoachLessonsUITests: XCTestCase {
 
     private func noLessonsAfterRelaunch(_ language: String, _ locale: String, _ t: [String: String]) {
         let app = launch(language: language, locale: locale, save: nil, gearboxHits: "B")
-        app.buttons["rewards"].tap()
+        openSpot(app, "rewards")
         XCTAssertTrue(app.buttons["tabBoxes"].waitForExistence(timeout: 5))
         XCTAssertFalse(any(app, "coachText").waitForExistence(timeout: 1))
         app.buttons["rewardsBack"].tap()
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertFalse(any(app, "coachText").waitForExistence(timeout: 1))
         app.buttons["stockBack"].tap()
@@ -202,7 +202,7 @@ final class CoachLessonsUITests: XCTestCase {
     func testTheSeenMarksKeepAVeteranOutOfEveryLesson() {
         let t = CoachLessonsUITests.en
         let app = launch(language: "en", locale: "en_US", save: save(marks: ["gearbox_lesson", "rig_lesson", "box_line", "stock_line", "merge_line"]), gearboxHits: "B")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertFalse(any(app, "coachText").waitForExistence(timeout: 1))
         app.buttons["stockBack"].tap()
@@ -215,7 +215,7 @@ final class CoachLessonsUITests: XCTestCase {
     func testRussianMergeWorksAfterTheLineAndARelaunchMidPracticeKeepsThePartAndTheLesson() {
         let t = CoachLessonsUITests.ru
         var app = launch(language: "ru", locale: "ru_RU", save: save(marks: ["box_line", "stock_line"], gears: 10))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["stock"].tap()
         XCTAssertFalse(any(app, "coachText").waitForExistence(timeout: 1))
         app.buttons["chip10"].tap()
@@ -240,7 +240,7 @@ final class CoachLessonsUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "ru", locale: "ru_RU", save: nil)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock1"), stock)
         enter(app, 1, "gearboxTitle")
         XCTAssertEqual(label(app, "gearboxTitle"), t["title"])
@@ -250,7 +250,7 @@ final class CoachLessonsUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "ru", locale: "ru_RU", save: nil)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         enter(app, 1, "gearboxTitle")
         realGearbox(app, t, left: left - 1, "ru-lesson-17-gearbox-after-skip")
     }

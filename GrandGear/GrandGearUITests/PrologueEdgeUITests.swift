@@ -32,12 +32,12 @@ final class PrologueEdgeUITests: XCTestCase {
     func testRussianAConnectorLostWithoutMoneySkipsTheFlashAndWithMoneyLeadsBackToTheShop() {
         var app = launch(language: "ru", locale: "ru_RU", save: save(step: "flash", balance: 500), prologue: true)
         XCTAssertEqual(hint(app), "Дело в гараже ещё не закончено. Заезжай.")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(hint(app), "Глянем на стенде, что дала прошивка.")
         shot("ru-edge-1-lost-connector")
         app.terminate()
         app = launch(language: "ru", locale: "ru_RU", save: save(step: "flash", balance: 1000), prologue: true)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertTrue(hint(app).contains("750"), hint(app))
         shot("ru-edge-2-buy-again")
     }
@@ -49,9 +49,10 @@ final class PrologueEdgeUITests: XCTestCase {
             app.buttons["coachNext"].tap()
         }
         XCTAssertEqual(hint(app), "The Yard King waits at the track. Half a mile, no head start.")
-        app.buttons["garage"].tap()
-        app.buttons["start"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.08)).tap()
         XCTAssertFalse(app.buttons["garageBack"].waitForExistence(timeout: 1.5))
+        XCTAssertFalse(app.buttons["settingsBack"].exists)
         XCTAssertFalse(app.buttons["gas"].exists)
         shot("en-edge-1-blocked")
         app.terminate()
@@ -61,7 +62,7 @@ final class PrologueEdgeUITests: XCTestCase {
 
     func testEnglishThePracticeCanOnlyBeShotOrSkippedAndSkippingKeepsTheConnector() {
         let app = launch(language: "en", locale: "en_US", save: save(step: "flash", balance: 250, connectors: 1), prologue: true)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertTrue(app.buttons["part0"].waitForExistence(timeout: 5))
         let stock = any(app, "stock0").label
         app.buttons["part0"].tap()
@@ -80,9 +81,9 @@ final class PrologueEdgeUITests: XCTestCase {
         XCTAssertTrue(any(app, "coachHint").exists)
         app.buttons["coachSkip"].tap()
         app.buttons["skipYes"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         XCTAssertFalse(any(app, "coachHint").waitForExistence(timeout: 1.5))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertTrue(app.buttons["part0"].waitForExistence(timeout: 5))
         XCTAssertEqual(any(app, "stock0").label, stock)
         XCTAssertFalse(any(app, "coachHint").exists)
@@ -90,7 +91,7 @@ final class PrologueEdgeUITests: XCTestCase {
 
     func testRussianTheRematchPauseSurvivesTheBackgroundAndALostRematchIsRetriedOnManual() {
         let app = launch(language: "ru", locale: "ru_RU", save: save(step: "rematch", balance: 250), prologue: true)
-        app.buttons["track"].tap()
+        openSpot(app, "track")
         XCTAssertTrue(app.buttons["shiftUp"].waitForExistence(timeout: 10))
         app.buttons["gas"].press(forDuration: 5)
         XCTAssertEqual(hint(app), "Три лампы горят. Жми ВВЕРХ!")
