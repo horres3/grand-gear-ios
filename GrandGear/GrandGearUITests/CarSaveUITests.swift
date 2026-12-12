@@ -110,10 +110,10 @@ final class CarSaveUITests: XCTestCase {
         let parts = "\"ecu_connector\":[1,0,0],\"suspension_spring\":[1,0,0]"
         let save = save(parts: parts, cars: CarSaveUITests.androidApex, owned: "\"kaze_sx2\",\"apex_ultra\"")
         let app = launch(language: "en", locale: "en_US", save: save)
-        menu(app).buttons["carNext"].tap()
+        turnCar(app, 1)
         let apex = shares(app, "en-cars-4-apex-android")
         XCTAssertEqual(Array(apex.prefix(2)), ["0%", "50%"])
-        menu(app).buttons["carPrev"].tap()
+        turnCar(app, -1)
         XCTAssertEqual(shares(app, "en-cars-5-kaze-factory"), ["0%", "0%", "0%"])
 
         openSpot(app, "garage")
@@ -154,7 +154,7 @@ final class CarSaveUITests: XCTestCase {
         app.buttons["garageBack"].tap()
 
         XCTAssertEqual(shares(app, "en-cars-7-apex-same"), apex)
-        menu(app).buttons["carPrev"].tap()
+        turnCar(app, -1)
         let kaze = shares(app, "en-cars-8-kaze-master")
         XCTAssertNotEqual(kaze[0], "0%")
         XCTAssertEqual(Array(kaze.suffix(2)), ["0%", "0%"])
@@ -162,9 +162,9 @@ final class CarSaveUITests: XCTestCase {
 
         let again = launch(language: "en", locale: "en_US", save: nil)
         XCTAssertEqual(shares(again, "en-cars-9-kaze-relaunch"), kaze)
-        menu(again).buttons["carNext"].tap()
+        turnCar(again, 1)
         XCTAssertEqual(shares(again, "en-cars-10-apex-relaunch"), apex)
-        menu(again).buttons["carPrev"].tap()
+        turnCar(again, -1)
         openSpot(again, "garage")
         XCTAssertEqual(label(again, "garageCar"), "Kaze SX-2")
         again.buttons["dyno"].tap()

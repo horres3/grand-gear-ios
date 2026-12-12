@@ -161,9 +161,9 @@ final class SuspensionRigUITests: XCTestCase {
 
     func testEnglishAllWheelDriveRigKeepsTheBetterFactorySetupAndLeaveSpendsTheSpring() throws {
         let app = launch(language: "en", locale: "en_US", save: save(springs: [0, 1, 1], owned: ["kaze_sx2", "horizon_gtx"]))
-        for _ in 0..<3 { menu(app).buttons["carNext"].tap() }
-        XCTAssertEqual(label(app, "carName"), "Horizon GT-X")
         openSpot(app, "garage")
+        for _ in 0..<3 { app.buttons["garageNext"].tap() }
+        XCTAssertEqual(label(app, "garageCar"), "Horizon GT-X")
         XCTAssertEqual(label(app, "stock2"), "In stock: 2")
         enter(app)
         XCTAssertEqual(label(app, "rigTitle"), "SUSPENSION RIG: Horizon GT-X")

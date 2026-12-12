@@ -39,7 +39,7 @@ final class RewardsEdgeUITests: XCTestCase {
     func testRussianFullSlotsQueueTheSilverBoxSaySoonAndARaceGivesNoBox() {
         let full = [RewardsEdgeUITests.openingBox, RewardsEdgeUITests.waitingBox, RewardsEdgeUITests.waitingBox, RewardsEdgeUITests.waitingBox]
         let app = launch(language: "ru", locale: "ru_RU", save: RewardsEdgeUITests.save(dailyClaims: 5, boxes: full))
-        XCTAssertEqual(label(menu(app), "menuBox"), "слоты заняты")
+        XCTAssertEqual(menuText(app, "menuBox"), "слоты заняты")
         keep(XCUIScreen.main.screenshot(), "ru-edge-0-menu-full")
         openSpot(app, "rewards")
         app.buttons["claim"].tap()
@@ -65,7 +65,7 @@ final class RewardsEdgeUITests: XCTestCase {
         XCTAssertEqual(label(app, "resultBalance"), "Баланс 600")
         keep(XCUIScreen.main.screenshot(), "ru-edge-3-result-no-slot")
         app.buttons["toMenu"].tap()
-        XCTAssertEqual(label(app, "balance"), "600")
+        XCTAssertEqual(menuText(app, "balance"), "600")
         openBoxes(app)
         XCTAssertEqual((0..<4).map { label(app, "slotKind\($0)") }, ["БРОНЗОВЫЙ", "БРОНЗОВЫЙ", "БРОНЗОВЫЙ", "БРОНЗОВЫЙ"])
         XCTAssertEqual(label(app, "boxesHint"), "Ждут свободного слота: 1")
@@ -73,7 +73,7 @@ final class RewardsEdgeUITests: XCTestCase {
 
     func testEnglishTheBackgroundDuringTheRevealGivesTheBoxOnceAndTheSecondRaceGivesNoBox() throws {
         var app = launch(language: "en", locale: "en_US", save: RewardsEdgeUITests.save(boxes: [RewardsEdgeUITests.readyBox, nil, nil, nil]))
-        XCTAssertEqual(label(app, "balance"), "500")
+        XCTAssertEqual(menuText(app, "balance"), "500")
         openBoxes(app)
         XCTAssertTrue(app.buttons["slot0"].isSelected)
         app.buttons["slot0"].tap()
@@ -86,11 +86,11 @@ final class RewardsEdgeUITests: XCTestCase {
         app.buttons["revealClose"].tap()
         XCTAssertEqual(label(app, "slotEmpty0"), "EMPTY")
         app.buttons["rewardsBack"].tap()
-        XCTAssertEqual(label(app, "balance"), String(500 + paid))
+        XCTAssertEqual(menuText(app, "balance"), String(500 + paid))
         app.terminate()
 
         app = launch(language: "en", locale: "en_US", save: nil)
-        XCTAssertEqual(label(app, "balance"), String(500 + paid))
+        XCTAssertEqual(menuText(app, "balance"), String(500 + paid))
         openBoxes(app)
         XCTAssertEqual(label(app, "slotEmpty0"), "EMPTY")
         app.buttons["rewardsBack"].tap()
@@ -163,10 +163,10 @@ final class RewardsEdgeUITests: XCTestCase {
 
     func testEnglishASpoiltSaveStartsANewGameEachTime() {
         var app = launch(language: "en", locale: "en_US", save: "not a save")
-        XCTAssertEqual(label(app, "balance"), "1,000")
+        XCTAssertEqual(menuText(app, "balance"), "1,000")
         app.terminate()
         app = launch(language: "en", locale: "en_US", save: "{\"version\":1,\"economy\":")
-        XCTAssertEqual(label(app, "balance"), "1,000")
+        XCTAssertEqual(menuText(app, "balance"), "1,000")
         keep(XCUIScreen.main.screenshot(), "en-edge-7-spoilt-save")
     }
 }

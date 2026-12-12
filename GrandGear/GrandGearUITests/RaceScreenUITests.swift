@@ -205,12 +205,35 @@ extension XCTestCase {
         spot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    func menuText(_ app: XCUIApplication, _ id: String) -> String {
+        if app.buttons["start"].exists { return label(app, id) }
+        let text = label(menu(app), id)
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["freeRace"].waitForExistence(timeout: 5))
+        app.buttons["back"].tap()
+        XCTAssertTrue(atHub(app, 5))
+        return text
+    }
+
+    func turnCar(_ app: XCUIApplication, _ step: Int) {
+        openSpot(app, "garage")
+        XCTAssertTrue(app.buttons["garageBack"].waitForExistence(timeout: 5))
+        if app.buttons["coachNext"].waitForExistence(timeout: 1.5) { app.buttons["coachNext"].tap() }
+        for _ in 0..<abs(step) { app.buttons[step > 0 ? "garageNext" : "garagePrev"].tap() }
+        app.buttons["garageBack"].tap()
+        XCTAssertTrue(atHub(app, 5))
+    }
+
     @discardableResult
     func menu(_ app: XCUIApplication) -> XCUIApplication {
         if app.buttons["start"].exists { return app }
         openSpot(app, "track")
         let free = app.buttons["freeRace"]
         XCTAssertTrue(free.waitForExistence(timeout: 10))
+        while app.buttons["coachNext"].waitForExistence(timeout: 3) {
+            Thread.sleep(forTimeInterval: 0.4)
+            app.buttons["coachNext"].tap()
+        }
         free.tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         return app

@@ -7,9 +7,9 @@ final class GarageUITests: XCTestCase {
 
     func testRussianGarageSellsAConnectorOnceAndRefusesTheGear() throws {
         let app = launch(language: "ru", locale: "ru_RU")
-        XCTAssertEqual(label(app, "balance"), "1 000")
-        XCTAssertEqual(label(menu(app), "menuReward"), "+100 кредитов")
-        XCTAssertEqual(label(menu(app), "menuRewardsLeft"), "5 из 5")
+        XCTAssertEqual(menuText(app, "balance"), "1 000")
+        XCTAssertEqual(menuText(app, "menuReward"), "+100 кредитов")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "5 из 5")
         keep(XCUIScreen.main.screenshot(), "ru-garage-0-menu")
 
         openSpot(app, "garage")
@@ -98,14 +98,14 @@ final class GarageUITests: XCTestCase {
 
         app.buttons["garageBack"].tap()
         XCTAssertTrue(atHub(app, 5))
-        XCTAssertEqual(label(app, "balance"), "250")
+        XCTAssertEqual(menuText(app, "balance"), "250")
     }
 
     func testEnglishRacePaysOnceAndALeftRacePaysNothing() throws {
         let app = launch(language: "en", locale: "en_US")
-        XCTAssertEqual(label(app, "balance"), "1,000")
-        XCTAssertEqual(label(menu(app), "menuReward"), "+100 credits")
-        XCTAssertEqual(label(menu(app), "menuRewardsLeft"), "5 of 5")
+        XCTAssertEqual(menuText(app, "balance"), "1,000")
+        XCTAssertEqual(menuText(app, "menuReward"), "+100 credits")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "5 of 5")
         keep(XCUIScreen.main.screenshot(), "en-garage-0-menu")
 
         menu(app).buttons["start"].tap()
@@ -115,8 +115,8 @@ final class GarageUITests: XCTestCase {
         app.buttons["back"].tap()
         app.buttons["back"].tap()
         XCTAssertTrue(atHub(app, 5))
-        XCTAssertEqual(label(app, "balance"), "1,000")
-        XCTAssertEqual(label(menu(app), "menuRewardsLeft"), "5 of 5")
+        XCTAssertEqual(menuText(app, "balance"), "1,000")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "5 of 5")
 
         menu(app).buttons["start"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
@@ -127,8 +127,8 @@ final class GarageUITests: XCTestCase {
         keep(XCUIScreen.main.screenshot(), "en-garage-1-result")
         app.buttons["toMenu"].tap()
         XCTAssertTrue(atHub(app, 5))
-        XCTAssertEqual(label(app, "balance"), "1,100")
-        XCTAssertEqual(label(menu(app), "menuRewardsLeft"), "4 of 5")
+        XCTAssertEqual(menuText(app, "balance"), "1,100")
+        XCTAssertEqual(menuText(app, "menuRewardsLeft"), "4 of 5")
 
         openSpot(app, "garage")
         XCTAssertEqual(label(app, "garageCar"), "Kaze SX-2")

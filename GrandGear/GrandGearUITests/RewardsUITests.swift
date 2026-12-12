@@ -21,8 +21,8 @@ final class RewardsUITests: XCTestCase {
 
     func testRussianEntryRaceBoxAndStockSurviveARestart() throws {
         var app = launch(language: "ru", locale: "ru_RU")
-        XCTAssertEqual(label(app, "balance"), "1 000")
-        XCTAssertEqual(label(menu(app), "menuBox"), "первый заезд")
+        XCTAssertEqual(menuText(app, "balance"), "1 000")
+        XCTAssertEqual(menuText(app, "menuBox"), "первый заезд")
         openSpot(app, "rewards")
         passRay(app)
         XCTAssertEqual(label(app, "streak"), "Серия: 0 из 7")
@@ -57,7 +57,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertEqual(label(app, "resultBalance"), "Баланс 1 100")
         keep(XCUIScreen.main.screenshot(), "ru-rewards-3-result")
         app.buttons["toMenu"].tap()
-        XCTAssertEqual(label(menu(app), "menuBox"), "снова завтра")
+        XCTAssertEqual(menuText(app, "menuBox"), "снова завтра")
         openBoxes(app)
         XCTAssertEqual(label(app, "slotKind0"), "БРОНЗОВЫЙ")
         XCTAssertTrue(label(app, "slotTimer0").hasPrefix("00:5"), label(app, "slotTimer0"))
@@ -67,7 +67,7 @@ final class RewardsUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "ru", locale: "ru_RU", save: nil, clockOffsetMs: RewardsUITests.hourMs)
-        XCTAssertEqual(label(app, "balance"), "1 100")
+        XCTAssertEqual(menuText(app, "balance"), "1 100")
         openBoxes(app)
         XCTAssertTrue(app.buttons["slot0"].isSelected)
         keep(XCUIScreen.main.screenshot(), "ru-rewards-5-ready")
@@ -82,7 +82,7 @@ final class RewardsUITests: XCTestCase {
         app.buttons["rewardsBack"].tap()
         let paid = try XCTUnwrap(Int(credits.dropFirst().dropLast(" кредитов".count)))
         XCTAssertTrue((100...200).contains(paid), credits)
-        XCTAssertEqual(label(app, "balance").replacingOccurrences(of: " ", with: ""), String(1100 + paid))
+        XCTAssertEqual(menuText(app, "balance").replacingOccurrences(of: " ", with: ""), String(1100 + paid))
 
         openSpot(app, "garage")
         app.buttons["stock"].tap()
@@ -98,7 +98,7 @@ final class RewardsUITests: XCTestCase {
 
     func testEnglishStockAssemblesMergesAndTheNextDayGivesTheNextReward() throws {
         var app = launch(language: "en", locale: "en_US", save: RewardsUITests.stocked)
-        XCTAssertEqual(label(app, "balance"), "500")
+        XCTAssertEqual(menuText(app, "balance"), "500")
         openSpot(app, "rewards")
         XCTAssertEqual(label(app, "streak"), "Streak: 5 of 7")
         app.buttons["claim"].tap()
@@ -147,7 +147,7 @@ final class RewardsUITests: XCTestCase {
         app.terminate()
 
         app = launch(language: "en", locale: "en_US", save: nil, clockOffsetMs: RewardsUITests.dayMs)
-        XCTAssertEqual(label(app, "balance"), "500")
+        XCTAssertEqual(menuText(app, "balance"), "500")
         openSpot(app, "rewards")
         XCTAssertEqual(label(app, "streak"), "Streak: 6 of 7")
         XCTAssertEqual(app.buttons["claim"].label, "CLAIM")

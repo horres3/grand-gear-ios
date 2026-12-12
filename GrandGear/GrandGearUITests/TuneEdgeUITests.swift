@@ -82,8 +82,8 @@ final class TuneEdgeUITests: XCTestCase {
     }
 
     private func raceTime(_ app: XCUIApplication, _ shot: String) -> String {
-        XCTAssertEqual(label(app, "carName"), "Kaze SX-2")
-        menu(app).buttons["start"].tap()
+        XCTAssertEqual(label(menu(app), "carName"), "Kaze SX-2")
+        app.buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["problem"].exists)
