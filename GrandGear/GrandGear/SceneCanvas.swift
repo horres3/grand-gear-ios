@@ -7,6 +7,9 @@ final class SceneCanvas {
     let node = SKNode()
     private var sprites: [SKSpriteNode] = []
     private var used = 0
+    private var shapes: [SKShapeNode] = []
+    private var shapesUsed = 0
+    private var order = 0
 
     private struct RoundKey: Hashable {
         let w: CGFloat
@@ -30,10 +33,51 @@ final class SceneCanvas {
 
     func begin() {
         used = 0
+        shapesUsed = 0
+        order = 0
     }
 
     func end() {
         for i in used..<sprites.count where !sprites[i].isHidden { sprites[i].isHidden = true }
+        for i in shapesUsed..<shapes.count where !shapes[i].isHidden { shapes[i].isHidden = true }
+    }
+
+    func polygon(_ color: UIColor, _ points: [CGPoint], alpha: CGFloat = 1) {
+        guard points.count >= 3 else { return }
+        let s: SKShapeNode
+        if shapesUsed < shapes.count {
+            s = shapes[shapesUsed]
+            s.isHidden = false
+        } else {
+            s = SKShapeNode()
+            s.strokeColor = .clear
+            s.lineWidth = 0
+            s.isAntialiased = true
+            shapes.append(s)
+            node.addChild(s)
+        }
+        shapesUsed += 1
+        s.zPosition = CGFloat(order) * 0.0001
+        order += 1
+        let path = CGMutablePath()
+        path.addLines(between: points)
+        path.closeSubpath()
+        s.path = path
+        s.fillColor = color
+        s.alpha = alpha
+    }
+
+    func triangle(_ color: UIColor, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ x3: CGFloat, _ y3: CGFloat, alpha: CGFloat = 1) {
+        polygon(color, [CGPoint(x: x1, y: y1), CGPoint(x: x2, y: y2), CGPoint(x: x3, y: y3)], alpha: alpha)
+    }
+
+    func arc(_ color: UIColor, _ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ startDeg: CGFloat, _ degrees: CGFloat, segments: Int, alpha: CGFloat = 1) {
+        var points = [CGPoint(x: cx, y: cy)]
+        for i in 0...segments {
+            let a = (startDeg + degrees * CGFloat(i) / CGFloat(segments)) * .pi / 180
+            points.append(CGPoint(x: cx + cos(a) * r, y: cy + sin(a) * r))
+        }
+        polygon(color, points, alpha: alpha)
     }
 
     func rect(_ color: UIColor, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, alpha: CGFloat = 1) {
@@ -102,11 +146,12 @@ final class SceneCanvas {
         } else {
             s = SKSpriteNode()
             s.anchorPoint = .zero
-            s.zPosition = CGFloat(sprites.count) * 0.0001
             sprites.append(s)
             node.addChild(s)
         }
         used += 1
+        s.zPosition = CGFloat(order) * 0.0001
+        order += 1
         if s.zRotation != 0 { s.zRotation = 0 }
         if s.texture !== texture { s.texture = texture }
         s.colorBlendFactor = texture == nil ? 0 : 1

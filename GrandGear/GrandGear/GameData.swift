@@ -37,6 +37,8 @@ struct GameData {
     let balance: BalanceConfig
     let infobook: [InfobookPageSpec]
     let achievements: AchievementConfig
+    let hub: HubConfig
+    let van: CarArt
     private(set) var engines: [String: CarConfig] = [:]
     private(set) var flashed: [String: EcuMaps] = [:]
     var flashShare: [String: Double] = [:]
@@ -223,7 +225,9 @@ struct GameData {
             works: works,
             balance: try BalanceLoader.fromJson(try text("tune/balance.json")),
             infobook: try InfobookLoader.parse(try text("infobook/pages.json")),
-            achievements: achievements
+            achievements: achievements,
+            hub: try HubLoader.fromJson(try text("hub/hub.json")),
+            van: try CarArt(json: try text("hub/van.json"))
         )
     }
 

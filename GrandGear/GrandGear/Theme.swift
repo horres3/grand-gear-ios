@@ -30,6 +30,7 @@ enum Theme {
     static let tailLight = Palette.tailLight
     static let farWindowLit = Palette.nightWindowLit
     static let shiftLamps = [accent, stateEdge, stateRisk]
+    static let tagPaint = [accent2, tierEpic, tierRare, accent, stateEdge]
     static let sand = Palette.sand
     static let smoke = Palette.smoke
     static let tierCommon = Palette.tierCommon
