@@ -6,7 +6,7 @@ final class SettingsUITests: XCTestCase {
     }
 
     private func open(_ app: XCUIApplication) {
-        app.buttons["settings"].tap()
+        openSpot(app, "settings")
         XCTAssertTrue(app.buttons["settingsBack"].waitForExistence(timeout: 5))
     }
 
@@ -43,11 +43,11 @@ final class SettingsUITests: XCTestCase {
         app.buttons["infobookBack"].tap()
         XCTAssertTrue(app.buttons["settingsSound1"].isSelected)
         app.buttons["settingsBack"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(atHub(app, 10))
         open(app)
         XCTAssertTrue(app.buttons["settingsSound1"].isSelected)
         XCTAssertTrue(app.buttons["settingsVibration0"].isSelected)

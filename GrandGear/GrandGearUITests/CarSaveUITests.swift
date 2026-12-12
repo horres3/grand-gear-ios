@@ -21,7 +21,7 @@ final class CarSaveUITests: XCTestCase {
     }
 
     private func raceTime(_ app: XCUIApplication, _ shot: String) -> String {
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["problem"].exists)
@@ -31,18 +31,18 @@ final class CarSaveUITests: XCTestCase {
         app.buttons["retry"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 5))
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         return time
     }
 
     private func shares(_ app: XCUIApplication, _ shot: String) -> [String] {
-        app.buttons["track"].tap()
+        openSpot(app, "track")
         XCTAssertTrue(app.buttons["campaignStart"].waitForExistence(timeout: 10) || app.staticTexts["lockedText"].exists)
         XCTAssertFalse(app.staticTexts["problem"].exists)
         let shown = (0..<3).map { label(app, "tuneShare\($0)") }
         keep(XCUIScreen.main.screenshot(), shot)
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         return shown
     }
 
@@ -50,7 +50,7 @@ final class CarSaveUITests: XCTestCase {
         let parts = "\"ecu_connector\":[1,0,0],\"suspension_spring\":[1,0,0],\"final_drive_gear\":[1,0,0]"
         let app = launch(language: "ru", locale: "ru_RU", save: save(parts: parts, cars: ""), flashHits: "B", gearboxHits: "PPPB")
         XCTAssertEqual(shares(app, "ru-cars-0-factory"), ["0 %", "0 %", "0 %"])
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["part0"].tap()
         app.buttons["enterNovice"].tap()
         XCTAssertTrue(app.staticTexts["flashTitle"].waitForExistence(timeout: 5))
@@ -88,7 +88,7 @@ final class CarSaveUITests: XCTestCase {
         let again = launch(language: "ru", locale: "ru_RU", save: nil)
         XCTAssertEqual(shares(again, "ru-cars-3-relaunch"), tuned)
         XCTAssertEqual(raceTime(again, "ru-cars-4-race-after-relaunch"), time)
-        again.buttons["garage"].tap()
+        openSpot(again, "garage")
         XCTAssertEqual((0..<3).map { label(again, "stock\($0)") }, ["В наличии: 0", "В наличии: 0", "В наличии: 0"])
     }
 
@@ -110,13 +110,13 @@ final class CarSaveUITests: XCTestCase {
         let parts = "\"ecu_connector\":[1,0,0],\"suspension_spring\":[1,0,0]"
         let save = save(parts: parts, cars: CarSaveUITests.androidApex, owned: "\"kaze_sx2\",\"apex_ultra\"")
         let app = launch(language: "en", locale: "en_US", save: save)
-        app.buttons["carNext"].tap()
+        menu(app).buttons["carNext"].tap()
         let apex = shares(app, "en-cars-4-apex-android")
         XCTAssertEqual(Array(apex.prefix(2)), ["0%", "50%"])
-        app.buttons["carPrev"].tap()
+        menu(app).buttons["carPrev"].tap()
         XCTAssertEqual(shares(app, "en-cars-5-kaze-factory"), ["0%", "0%", "0%"])
 
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["part0"].tap()
         app.buttons["enterMaster"].tap()
         XCTAssertTrue(app.staticTexts["tuneTitle"].waitForExistence(timeout: 5))
@@ -154,7 +154,7 @@ final class CarSaveUITests: XCTestCase {
         app.buttons["garageBack"].tap()
 
         XCTAssertEqual(shares(app, "en-cars-7-apex-same"), apex)
-        app.buttons["carPrev"].tap()
+        menu(app).buttons["carPrev"].tap()
         let kaze = shares(app, "en-cars-8-kaze-master")
         XCTAssertNotEqual(kaze[0], "0%")
         XCTAssertEqual(Array(kaze.suffix(2)), ["0%", "0%"])
@@ -162,10 +162,10 @@ final class CarSaveUITests: XCTestCase {
 
         let again = launch(language: "en", locale: "en_US", save: nil)
         XCTAssertEqual(shares(again, "en-cars-9-kaze-relaunch"), kaze)
-        again.buttons["carNext"].tap()
+        menu(again).buttons["carNext"].tap()
         XCTAssertEqual(shares(again, "en-cars-10-apex-relaunch"), apex)
-        again.buttons["carPrev"].tap()
-        again.buttons["garage"].tap()
+        menu(again).buttons["carPrev"].tap()
+        openSpot(again, "garage")
         XCTAssertEqual(label(again, "garageCar"), "Kaze SX-2")
         again.buttons["dyno"].tap()
         XCTAssertTrue(again.staticTexts["dynoFactory"].waitForExistence(timeout: 5))

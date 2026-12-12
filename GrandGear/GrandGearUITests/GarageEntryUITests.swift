@@ -29,7 +29,7 @@ final class GarageEntryUITests: XCTestCase {
 
     func testRussianEnterCountsDownHoldsTheArrowsAndOpensTheGearbox() {
         let app = launch(language: "ru", locale: "ru_RU", save: GarageEntryUITests.stocked)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock1"), "В наличии: 12")
         app.buttons["part1"].tap()
         XCTAssertEqual(label(app, "enterStock"), "12 > 11")
@@ -64,7 +64,7 @@ final class GarageEntryUITests: XCTestCase {
 
     func testEnglishEveryCarShowsItsSpecs() {
         let app = launch(language: "en", locale: "en_US", save: GarageEntryUITests.stocked)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         everyCarShowsItsSpecs(app, "en", units: ["kg", "", "", "rpm", "Nm"])
     }
 }

@@ -34,7 +34,7 @@ final class SuspensionRigUITests: XCTestCase {
     }
 
     private func raceTime(_ app: XCUIApplication) -> String {
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["problem"].exists)
@@ -44,13 +44,13 @@ final class SuspensionRigUITests: XCTestCase {
         app.buttons["retry"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 5))
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         return time
     }
 
     func testRussianHintsBottomingPauseLeaveAndTheInstalledSetupDrivesTheRace() throws {
         let app = launch(language: "ru", locale: "ru_RU", save: save(springs: [2, 0, 0], connectors: 1), flashHits: "B")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock2"), "В наличии: 2")
         enter(app)
         XCTAssertEqual(label(app, "rigTitle"), "СТЕНД ПОДВЕСКИ: Kaze SX-2")
@@ -149,7 +149,7 @@ final class SuspensionRigUITests: XCTestCase {
         let now = try XCTUnwrap(half.components(separatedBy: " > ").last)
         XCTAssertEqual(raceTime(app), now)
 
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         app.buttons["part0"].tap()
         app.buttons["enterNovice"].tap()
         XCTAssertTrue(app.staticTexts["flashTitle"].waitForExistence(timeout: 5))
@@ -161,9 +161,9 @@ final class SuspensionRigUITests: XCTestCase {
 
     func testEnglishAllWheelDriveRigKeepsTheBetterFactorySetupAndLeaveSpendsTheSpring() throws {
         let app = launch(language: "en", locale: "en_US", save: save(springs: [0, 1, 1], owned: ["kaze_sx2", "horizon_gtx"]))
-        for _ in 0..<3 { app.buttons["carNext"].tap() }
+        for _ in 0..<3 { menu(app).buttons["carNext"].tap() }
         XCTAssertEqual(label(app, "carName"), "Horizon GT-X")
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock2"), "In stock: 2")
         enter(app)
         XCTAssertEqual(label(app, "rigTitle"), "SUSPENSION RIG: Horizon GT-X")
@@ -217,7 +217,7 @@ final class SuspensionRigUITests: XCTestCase {
 
     func testWithoutASpringTheSlotOffersToBuyOneAndNothingIsSpent() {
         let app = launch(language: "ru", locale: "ru_RU", save: save(springs: [0, 0, 0]))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock2"), "В наличии: 0")
         app.buttons["part2"].tap()
         if app.buttons["enterConfirm"].exists { app.buttons["enterConfirm"].tap() }

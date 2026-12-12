@@ -50,7 +50,7 @@ struct RootView: View {
     @StateObject private var wallet: Wallet
     @State private var carIndex = 0
     @State private var mile = false
-    @State private var place = Place.menu
+    @State private var place = Place.hub
     @Environment(\.scenePhase) private var phase
     @State private var race: RaceGame?
     @State private var dyno: DynoGame?
@@ -74,6 +74,7 @@ struct RootView: View {
     }
 
     private enum Place {
+        case hub
         case menu
         case garage
         case stock
@@ -460,6 +461,7 @@ struct RootView: View {
             return StreetLevel.silent
         }
         if case .engineBalance = place { return StreetLevel.silent }
+        if case .hub = place { return StreetLevel.street }
         return StreetLevel.indoors
     }
 
@@ -474,9 +476,11 @@ struct RootView: View {
                     race.close()
                     self.race = nil
                     if race.lesson != nil {
-                        if race.duelResult?.won == true { openCampaign() } else { place = .menu }
+                        if race.duelResult?.won == true { openCampaign() } else { place = .hub }
                     } else if race.duel != nil {
                         openCampaign(focus: race.mapFocus)
+                    } else {
+                        place = .hub
                     }
                 } toGarage: {
                     race.close()
@@ -492,7 +496,7 @@ struct RootView: View {
                     wallet.onboardingEvent(.skip)
                     dyno.close()
                     self.dyno = nil
-                    place = .menu
+                    place = .hub
                 }, plain: {
                     dyno.close()
                     openDyno(data.cars.firstIndex { $0.config.id == dyno.car.id } ?? carIndex, auto: dyno.run.auto)
@@ -504,7 +508,7 @@ struct RootView: View {
                 FlashBarView(game: flash, leave: { closeFlash(flash) }, practiceGo: flashForReal, skip: {
                     wallet.onboardingEvent(.skip)
                     closeFlash(flash)
-                    place = .menu
+                    place = .hub
                 })
             } else if let rig {
                 SuspensionRigView(game: rig, art: data.cars[carIndex].art, leave: { closeRig(rig) }, practiceGo: rigForReal)
@@ -512,22 +516,30 @@ struct RootView: View {
                 GearboxRunView(game: gearbox, leave: { closeGearbox(gearbox) }, practiceGo: gearboxForReal)
             } else {
                 switch place {
+                case .hub:
+                    HubView(data: data, wallet: wallet, open: { spot in
+                        switch spot {
+                        case .garage: place = .garage
+                        case .box: place = .rewards
+                        case .track: openTrack()
+                        case .settings: place = .settings
+                        }
+                    }, task: { task in
+                        if task.inGarage { place = .garage } else { openCampaign() }
+                    })
                 case .menu:
-                    MenuView(
-                        data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, garage: { place = .garage }, rewards: { place = .rewards }, settings: { place = .settings },
-                        track: openTrack, start: start
-                    )
+                    MenuView(data: data, wallet: wallet, carIndex: $carIndex, mile: $mile, back: { openCampaign() }, start: start)
                 case .garage:
                     GarageView(data: data, wallet: wallet, carIndex: $carIndex, stock: { place = .stock }, dyno: openDyno, tune: openTune, flash: openFlash, rig: openRig, gearbox: openGearbox, engine: {
                         engineNode = 0
                         place = .engine
-                    }) { place = .menu }
+                    }) { place = .hub }
                 case .stock:
                     StockView(texts: data.texts, wallet: wallet) { place = .garage }
                 case .rewards:
-                    RewardsView(texts: data.texts, wallet: wallet) { place = .menu }
+                    RewardsView(texts: data.texts, wallet: wallet) { place = .hub }
                 case .settings:
-                    SettingsView(texts: data.texts) { place = .menu }
+                    SettingsView(texts: data.texts) { place = .hub }
                 case .engine:
                     EngineView(
                         data: data, wallet: wallet, carIndex: carIndex, selected: $engineNode, back: { place = .garage }, order: { place = .engineOrder($0, $1) },
@@ -553,6 +565,9 @@ struct RootView: View {
                 case .campaign:
                     if let campaign {
                         CampaignView(game: campaign, back: {
+                            self.campaign = nil
+                            place = .hub
+                        }, free: {
                             self.campaign = nil
                             place = .menu
                         }, start: { startDuel(campaign) })
@@ -581,7 +596,12 @@ struct RootView: View {
         .onAppear { Sounds.shared.street(street) }
         .onChange(of: street) { Sounds.shared.street($0) }
         .onChange(of: phase) { now in
-            if now == .active { wallet.tick() } else { wallet.save() }
+            if now == .active {
+                wallet.tick()
+            } else {
+                wallet.save()
+                HubState.shared.save()
+            }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

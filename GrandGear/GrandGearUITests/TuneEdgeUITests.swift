@@ -83,7 +83,7 @@ final class TuneEdgeUITests: XCTestCase {
 
     private func raceTime(_ app: XCUIApplication, _ shot: String) -> String {
         XCTAssertEqual(label(app, "carName"), "Kaze SX-2")
-        app.buttons["start"].tap()
+        menu(app).buttons["start"].tap()
         let gas = app.buttons["gas"]
         XCTAssertTrue(gas.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["problem"].exists)
@@ -93,13 +93,13 @@ final class TuneEdgeUITests: XCTestCase {
         app.buttons["retry"].tap()
         XCTAssertTrue(gas.waitForExistence(timeout: 5))
         app.buttons["back"].tap()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(atHub(app, 5))
         return time
     }
 
     func testRussianBackOnEveryStepAsksStayKeepsTheSpotAndLeaveKeepsThePartSpent() {
         let app = launch(language: "ru", locale: "ru_RU", save: TuneEdgeUITests.save(connectors: 3))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock0"), "В наличии: 3")
         openTune(app)
 
@@ -156,7 +156,7 @@ final class TuneEdgeUITests: XCTestCase {
 
     func testRussianTheBackgroundDuringTheProbePausesUntilATap() {
         let app = launch(language: "ru", locale: "ru_RU", save: TuneEdgeUITests.save(connectors: 1))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         openTune(app)
         app.buttons["tuneSkip"].tap()
         Thread.sleep(forTimeInterval: 1)
@@ -179,7 +179,7 @@ final class TuneEdgeUITests: XCTestCase {
 
     func testEnglishFlashBelongsToItsCarASecondFlashReplacesTheFirstAndARelaunchKeepsIt() {
         var app = launch(language: "en", locale: "en_US", save: TuneEdgeUITests.save(connectors: 2))
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "garageCar"), "Kaze SX-2")
         XCTAssertEqual(flash(app, steps: 8, "en-tune-edge-0-first-result"), "371")
         let first = dynoPeak(app, "en-tune-edge-1-first-dyno")
@@ -203,7 +203,7 @@ final class TuneEdgeUITests: XCTestCase {
 
         app = launch(language: "en", locale: "en_US", save: nil)
         XCTAssertEqual(raceTime(app, "en-tune-edge-6-race-after-relaunch"), flashed)
-        app.buttons["garage"].tap()
+        openSpot(app, "garage")
         XCTAssertEqual(label(app, "stock0"), "In stock: 0")
         XCTAssertEqual(dynoPeak(app, "en-tune-edge-7-dyno-after-relaunch"), second)
         app.buttons["garagePrev"].tap()
