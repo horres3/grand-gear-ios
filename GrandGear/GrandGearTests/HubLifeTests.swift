@@ -100,6 +100,7 @@ final class HubLifeTests: XCTestCase {
         XCTAssertThrowsError(try load("\"north\"", "\"east\""))
         XCTAssertThrowsError(try load("\"dark\": 10", "\"dark\": -1"))
         XCTAssertThrowsError(try load("\"light\": 5", "\"light\": 2.5"))
+        XCTAssertThrowsError(try load("\"dark\": 10", "\"dark\": 1e30"))
         XCTAssertThrowsError(try load("\"garage\": 2", "\"garage\": 1"))
         XCTAssertThrowsError(try load("\"sprayS\": 8", "\"sprayS\": 0"))
         XCTAssertThrowsError(try load("\"dryS\": 10", "\"dryS\": 30"))

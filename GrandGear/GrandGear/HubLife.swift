@@ -105,6 +105,7 @@ enum HubLoader {
     private static func int(_ from: [String: JsonValue], _ key: String) throws -> Int {
         let value = try num(from, key)
         try need(value == value.rounded(.toNearestOrEven), "hub: \(key) must be a whole number")
+        try need(value >= Double(Int32.min) && value <= Double(Int32.max), "hub: \(key) is out of range")
         return Int(value)
     }
 
