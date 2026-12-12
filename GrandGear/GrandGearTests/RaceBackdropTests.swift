@@ -111,6 +111,33 @@ final class FarHousesTests: XCTestCase {
         }
     }
 
+    func testWindowsStayInsideTheHouseAndOneInNineIsLit() {
+        for k in -300...300 {
+            let h = FarHouses.height(k)
+            let w = FarHouses.width(k)
+            XCTAssertLessThan(30 + CGFloat(FarHouses.rows(h) - 1) * 36 + 16, h)
+            XCTAssertLessThan(12 + CGFloat(FarHouses.columns(w) - 1) * 28 + 12, w)
+        }
+        var lit = 0
+        var all = 0
+        for k in -40...40 {
+            for r in 0..<FarHouses.rows(FarHouses.height(k)) {
+                for c in 0..<FarHouses.columns(FarHouses.width(k)) {
+                    all += 1
+                    if FarHouses.lit(k, r, c) { lit += 1 }
+                }
+            }
+        }
+        XCTAssertEqual(Double(lit) / Double(all), 1.0 / 9.0, accuracy: 0.02)
+        XCTAssertFalse(FarHouses.lit(2, 0, 1))
+    }
+
+    func testAHouseStandsAtItsIndexMinusTheShift() {
+        XCTAssertEqual(FarHouses.left(3, 0), 390)
+        XCTAssertEqual(FarHouses.left(3, 250), 140)
+        XCTAssertEqual(FarHouses.left(0, 250), -250)
+    }
+
     func testHousesCoverTheFrameAtBothEdges() {
         for span: CGFloat in [1280, 1560, 2400] {
             var shift: CGFloat = -500

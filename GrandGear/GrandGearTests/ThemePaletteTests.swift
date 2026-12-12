@@ -35,11 +35,40 @@ final class ThemePaletteTests: XCTestCase {
             ("mentorOveralls", Theme.mentorOveralls, UIColor(hex: "34405E")),
             ("mentorBeard", Theme.mentorBeard, UIColor(hex: "AEBBB4")),
             ("mentorCap", Theme.mentorCap, UIColor(hex: "1D2A23")),
+            ("mentorSkin", Theme.mentorSkin, UIColor(hex: "D9A888")),
+            ("mentorMouth", Theme.mentorMouth, UIColor(hex: "8D5E44")),
+            ("farWindowLit", Theme.farWindowLit, UIColor(hex: "FF9A3C").withAlphaComponent(140.0 / 255.0)),
         ]
-        XCTAssertEqual(expected.count, 24)
+        XCTAssertEqual(expected.count, 27)
         for (name, actual, old) in expected {
             XCTAssertEqual(rgba(actual), rgba(old), name)
         }
+    }
+
+    func testTheStreetScenesAndTonesKeepTheValuesOfAndroid() {
+        XCTAssertEqual(Theme.skin.map(rgba), ["D9A888", "8D5E44", "EAC3A2", "6B4532"].map { rgba(UIColor(hex: $0)) })
+        let day = Theme.day
+        let dayValues: [(String, UIColor, String)] = [
+            ("skyTop", day.skyTop, "78B9EE"), ("skyBottom", day.skyBottom, "D5EBFA"), ("far", day.far, "A7BAC6"), ("farWindow", day.farWindow, "8EA3B1"),
+            ("farWindowLit", day.farWindowLit, "8EA3B1"), ("road", day.road, "5B676D"), ("walk", day.walk, "98A4A6"), ("curb", day.curb, "C7D0CD"),
+            ("mark", day.mark, "EEF2F0"), ("wall", day.wall, "D9E0DC"), ("wallShade", day.wallShade, "C6CFCA"), ("trim", day.trim, "8F9E98"),
+            ("opening", day.opening, "36423F"), ("shutter", day.shutter, "B4BFBA"), ("glass", day.glass, "BFD8E8"), ("lamp", day.lamp, "C9D1CF"),
+            ("cloud", day.cloud, "F4F8FA"),
+        ]
+        for (name, actual, hex) in dayValues { XCTAssertEqual(rgba(actual), rgba(UIColor(hex: hex)), name) }
+        XCTAssertEqual(day.cloth.map(rgba), ["3F7BFF", "D24D3C", "2F8A5C", "E0A43A", "5A5A6A", "F1F1EE"].map { rgba(UIColor(hex: $0)) })
+        XCTAssertFalse(day.lightsOn)
+        let night = Theme.night
+        let nightValues: [(String, UIColor, UIColor)] = [
+            ("skyTop", night.skyTop, Theme.bg), ("skyBottom", night.skyBottom, Theme.sky3), ("far", night.far, Theme.shade1), ("farWindow", night.farWindow, Theme.shade2),
+            ("farWindowLit", night.farWindowLit, UIColor(hex: "FF9A3C8C")), ("road", night.road, Theme.track), ("walk", night.walk, Theme.shade2), ("curb", night.curb, Theme.panel),
+            ("mark", night.mark, Theme.muted), ("wall", night.wall, Theme.panel), ("wallShade", night.wallShade, Theme.shade1), ("trim", night.trim, Theme.shade2),
+            ("opening", night.opening, Theme.bg), ("shutter", night.shutter, Theme.track), ("glass", night.glass, Theme.accent2), ("lamp", night.lamp, Theme.accent2),
+            ("cloud", night.cloud, UIColor(hex: "17251E")),
+        ]
+        for (name, actual, old) in nightValues { XCTAssertEqual(rgba(actual), rgba(old), name) }
+        XCTAssertEqual(night.cloth.map(rgba), ["2A3D33", "34405E", "5A3434", "55665C", "6B5D3A", "3A3A3A"].map { rgba(UIColor(hex: $0)) })
+        XCTAssertTrue(night.lightsOn)
     }
 
     func testTheUiMetricsMatchTheFontSizesOfTheScreens() {
