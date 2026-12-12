@@ -1,4 +1,5 @@
 @testable import GrandGear
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -69,6 +70,35 @@ final class ThemePaletteTests: XCTestCase {
         for (name, actual, old) in nightValues { XCTAssertEqual(rgba(actual), rgba(old), name) }
         XCTAssertEqual(night.cloth.map(rgba), ["2A3D33", "34405E", "5A3434", "55665C", "6B5D3A", "3A3A3A"].map { rgba(UIColor(hex: $0)) })
         XCTAssertTrue(night.lightsOn)
+    }
+
+    @MainActor
+    func testRayIsDrawnWithHisSkinAndMouthFromThePalette() throws {
+        let view = Drawing(side: 200) { $0.rayBust(-100, -100, 200) }.frame(width: 200, height: 200)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.uiImage)
+        let shot = XCTAttachment(image: image)
+        shot.name = "ray-bust"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let cg = try XCTUnwrap(image.cgImage)
+        let w = cg.width, h = cg.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func has(_ hex: String) -> Bool {
+            let rgb = rgba(UIColor(hex: hex)).prefix(3).map { Int(($0 * 255).rounded()) }
+            for i in stride(from: 0, to: bytes.count, by: 4) where bytes[i + 3] == 255 {
+                let r = abs(Int(bytes[i]) - rgb[0])
+                let g = abs(Int(bytes[i + 1]) - rgb[1])
+                let b = abs(Int(bytes[i + 2]) - rgb[2])
+                if r <= 2 && g <= 2 && b <= 2 { return true }
+            }
+            return false
+        }
+        XCTAssertTrue(has("D9A888"), "skin")
+        XCTAssertTrue(has("8D5E44"), "mouth")
     }
 
     func testTheUiMetricsMatchTheFontSizesOfTheScreens() {
